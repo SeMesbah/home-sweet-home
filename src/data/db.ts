@@ -73,6 +73,37 @@ export const DEFAULT_SETTINGS: Settings = {
   lastExportAt: null,
 };
 
+/**
+ * Each field is read on its own, so that one value from an older or newer build costs only that
+ * setting and not all of them.
+ */
+export function readSettings(record: unknown): Settings {
+  const stored = z.looseObject({}).safeParse(record).data ?? {};
+  const read = <K extends keyof Settings>(key: K): Settings[K] => {
+    const result = settingsRecord.shape[key].safeParse(stored[key]);
+    return result.success ? (result.data as Settings[K]) : DEFAULT_SETTINGS[key];
+  };
+  const keys = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
+  return Object.fromEntries(keys.map((key) => [key, read(key)])) as unknown as Settings;
+}
+
+/**
+ * A settings record as found in the database or a backup. Its frame has to be whole, its values do
+ * not. A higher version is accepted for the step back from a newer build.
+ */
+export const storedSettings = z
+  .looseObject({
+    id: z.literal('app'),
+    createdAt: base.createdAt,
+    schemaVersion: z.number().int().min(3),
+  })
+  .transform((record): SettingsRecord => ({
+    ...readSettings(record),
+    id: record.id,
+    createdAt: record.createdAt,
+    schemaVersion: 3,
+  }));
+
 const scale = (min: number, max: number) => z.number().int().min(min).max(max);
 const rating = scale(1, 5);
 
@@ -250,27 +281,20 @@ export class NookDatabase extends Dexie {
   }
 
   async loadSettings(): Promise<Settings> {
-    const { data } = settingsRecord.safeParse(await this.settings.get('app'));
-    if (!data) return DEFAULT_SETTINGS;
-    const { rhythm, custom, focusMix, breakMix, volume, floatOnStart } = data;
-    const { motion, checkIns, lastExportAt } = data;
-    return {
-      rhythm,
-      custom,
-      focusMix,
-      breakMix,
-      volume,
-      floatOnStart,
-      motion,
-      checkIns,
-      lastExportAt,
-    };
+    return readSettings(await this.settings.get('app'));
   }
 
+  /** Written over the stored record, so that fields added by a newer build are not deleted. */
   async saveSettings(settings: Settings, now: number): Promise<void> {
-    await this.settings.put(
-      settingsRecord.parse({ ...settings, id: 'app', createdAt: now, schemaVersion: 3 }),
-    );
+    const record = settingsRecord.parse({
+      ...settings,
+      id: 'app',
+      createdAt: now,
+      schemaVersion: 3,
+    });
+    await this.transaction('rw', this.settings, async () => {
+      await this.settings.put({ ...(await this.settings.get('app')), ...record });
+    });
   }
 }
 

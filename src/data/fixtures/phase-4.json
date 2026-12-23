@@ -1,0 +1,423 @@
+{
+  "app": "nook",
+  "format": 1,
+  "exportedAt": 1797613200000,
+  "sessions": [
+    {
+      "createdAt": 1797240600000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000001",
+      "type": "focus",
+      "round": 1,
+      "startedAt": 1797238800000,
+      "endedAt": 1797240600000,
+      "plannedMs": 1800000,
+      "actualMs": 1800000,
+      "outcome": "completed"
+    },
+    {
+      "createdAt": 1797240960000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000002",
+      "type": "break",
+      "round": 1,
+      "startedAt": 1797240600000,
+      "endedAt": 1797240960000,
+      "plannedMs": 360000,
+      "actualMs": 360000,
+      "outcome": "completed"
+    },
+    {
+      "createdAt": 1797242760000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000003",
+      "type": "focus",
+      "round": 2,
+      "startedAt": 1797240960000,
+      "endedAt": 1797242760000,
+      "plannedMs": 1800000,
+      "actualMs": 1800000,
+      "outcome": "completed"
+    },
+    {
+      "createdAt": 1797340320000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000004",
+      "type": "focus",
+      "round": 1,
+      "startedAt": 1797339600000,
+      "endedAt": 1797340320000,
+      "plannedMs": 1800000,
+      "actualMs": 720000,
+      "outcome": "stopped"
+    },
+    {
+      "createdAt": 1797345000000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000005",
+      "type": "focus",
+      "round": 1,
+      "startedAt": 1797343200000,
+      "endedAt": 1797345000000,
+      "plannedMs": 1800000,
+      "actualMs": 1800000,
+      "outcome": "completed"
+    },
+    {
+      "createdAt": 1797345060000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000006",
+      "type": "break",
+      "round": 1,
+      "startedAt": 1797345000000,
+      "endedAt": 1797345060000,
+      "plannedMs": 360000,
+      "actualMs": 60000,
+      "outcome": "skipped"
+    },
+    {
+      "createdAt": 1797417300000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000007",
+      "type": "focus",
+      "round": 4,
+      "startedAt": 1797415200000,
+      "endedAt": 1797417300000,
+      "plannedMs": 1800000,
+      "actualMs": 2100000,
+      "outcome": "completed"
+    },
+    {
+      "createdAt": 1797418380000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000008",
+      "type": "longBreak",
+      "round": 4,
+      "startedAt": 1797417300000,
+      "endedAt": 1797418380000,
+      "plannedMs": 1080000,
+      "actualMs": 1080000,
+      "outcome": "completed"
+    },
+    {
+      "createdAt": 1797525000000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000009",
+      "type": "focus",
+      "round": 1,
+      "startedAt": 1797523200000,
+      "endedAt": 1797525000000,
+      "plannedMs": 1800000,
+      "actualMs": 1800000,
+      "outcome": "completed"
+    },
+    {
+      "createdAt": 1797525000000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000010",
+      "type": "break",
+      "round": 1,
+      "startedAt": 1797525000000,
+      "endedAt": 1797525000000,
+      "plannedMs": 360000,
+      "actualMs": 0,
+      "outcome": "postponed"
+    },
+    {
+      "createdAt": 1797592080000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000011",
+      "type": "focus",
+      "round": 1,
+      "startedAt": 1797591600000,
+      "endedAt": 1797592080000,
+      "plannedMs": 1800000,
+      "actualMs": 480000,
+      "outcome": "interrupted"
+    },
+    {
+      "createdAt": 1797593520000,
+      "schemaVersion": 1,
+      "id": "10000000-0000-4000-8000-000000000012",
+      "type": "longBreak",
+      "round": 4,
+      "startedAt": 1797593400000,
+      "endedAt": 1797593520000,
+      "plannedMs": 1080000,
+      "actualMs": 120000,
+      "outcome": "skipped"
+    }
+  ],
+  "checkins": [
+    {
+      "createdAt": 1797240600000,
+      "schemaVersion": 1,
+      "id": "20000000-0000-4000-8000-000000000001",
+      "moment": "breakStart",
+      "pairId": null,
+      "anxiety": 4,
+      "energy": 3,
+      "extra": {
+        "kind": "focus",
+        "value": 4
+      },
+      "note": ""
+    },
+    {
+      "createdAt": 1797240960000,
+      "schemaVersion": 1,
+      "id": "20000000-0000-4000-8000-000000000002",
+      "moment": "breakEnd",
+      "pairId": "20000000-0000-4000-8000-000000000001",
+      "anxiety": 3,
+      "energy": 4,
+      "extra": {
+        "kind": "tension",
+        "value": 2
+      },
+      "note": "Stretched by the window."
+    },
+    {
+      "createdAt": 1797340320000,
+      "schemaVersion": 1,
+      "id": "20000000-0000-4000-8000-000000000003",
+      "moment": "anxious",
+      "pairId": null,
+      "anxiety": 8,
+      "energy": null,
+      "extra": {
+        "kind": "topic",
+        "value": "work"
+      },
+      "note": "Too many open tabs."
+    },
+    {
+      "createdAt": 1797340680000,
+      "schemaVersion": 1,
+      "id": "20000000-0000-4000-8000-000000000004",
+      "moment": "afterBreathing",
+      "pairId": "20000000-0000-4000-8000-000000000003",
+      "anxiety": 5,
+      "energy": null,
+      "extra": null,
+      "note": ""
+    },
+    {
+      "createdAt": 1797417300000,
+      "schemaVersion": 1,
+      "id": "20000000-0000-4000-8000-000000000005",
+      "moment": "breakStart",
+      "pairId": null,
+      "anxiety": 2,
+      "energy": 2,
+      "extra": {
+        "kind": "sleep",
+        "value": 3
+      },
+      "note": ""
+    },
+    {
+      "createdAt": 1797418380000,
+      "schemaVersion": 1,
+      "id": "20000000-0000-4000-8000-000000000006",
+      "moment": "breakEnd",
+      "pairId": "20000000-0000-4000-8000-000000000005",
+      "anxiety": 2,
+      "energy": 3,
+      "extra": {
+        "kind": "caffeine",
+        "value": 1
+      },
+      "note": "Tea, not coffee."
+    },
+    {
+      "createdAt": 1797525000000,
+      "schemaVersion": 1,
+      "id": "20000000-0000-4000-8000-000000000007",
+      "moment": "breakStart",
+      "pairId": null,
+      "anxiety": 6,
+      "energy": null,
+      "extra": {
+        "kind": "topic",
+        "value": "people"
+      },
+      "note": ""
+    },
+    {
+      "createdAt": 1797592080000,
+      "schemaVersion": 1,
+      "id": "20000000-0000-4000-8000-000000000008",
+      "moment": "anxious",
+      "pairId": null,
+      "anxiety": 7,
+      "energy": 1,
+      "extra": {
+        "kind": "topic",
+        "value": "nothing"
+      },
+      "note": ""
+    }
+  ],
+  "soundTests": [
+    {
+      "createdAt": 1797235200000,
+      "schemaVersion": 1,
+      "id": "30000000-0000-4000-8000-000000000001",
+      "options": ["fireside", "silence"],
+      "order": [0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],
+      "ratings": [
+        {
+          "at": 1797237000000,
+          "option": 0,
+          "rating": 4
+        },
+        {
+          "at": 1797238800000,
+          "option": 1,
+          "rating": 3
+        },
+        {
+          "at": 1797240600000,
+          "option": 1,
+          "rating": 2
+        },
+        {
+          "at": 1797242400000,
+          "option": 0,
+          "rating": 5
+        },
+        {
+          "at": 1797244200000,
+          "option": 1,
+          "rating": 3
+        },
+        {
+          "at": 1797246000000,
+          "option": 0,
+          "rating": 4
+        },
+        {
+          "at": 1797247800000,
+          "option": 0,
+          "rating": 4
+        },
+        {
+          "at": 1797249600000,
+          "option": 1,
+          "rating": 2
+        },
+        {
+          "at": 1797251400000,
+          "option": 0,
+          "rating": 4
+        },
+        {
+          "at": 1797253200000,
+          "option": 1,
+          "rating": 3
+        },
+        {
+          "at": 1797255000000,
+          "option": 1,
+          "rating": 2
+        },
+        {
+          "at": 1797256800000,
+          "option": 0,
+          "rating": 5
+        },
+        {
+          "at": 1797258600000,
+          "option": 0,
+          "rating": 3
+        },
+        {
+          "at": 1797260400000,
+          "option": 1,
+          "rating": 4
+        },
+        {
+          "at": 1797262200000,
+          "option": 1,
+          "rating": 4
+        },
+        {
+          "at": 1797264000000,
+          "option": 0,
+          "rating": 2
+        }
+      ],
+      "finishedAt": 1797264000000
+    },
+    {
+      "createdAt": 1797580800000,
+      "schemaVersion": 1,
+      "id": "30000000-0000-4000-8000-000000000002",
+      "options": ["quietHum", "musicOnly"],
+      "order": [0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],
+      "ratings": [
+        {
+          "at": 1797582600000,
+          "option": 0,
+          "rating": 4
+        },
+        {
+          "at": 1797584400000,
+          "option": 1,
+          "rating": 3
+        },
+        {
+          "at": 1797586200000,
+          "option": 1,
+          "rating": 2
+        }
+      ],
+      "finishedAt": null
+    }
+  ],
+  "settings": [
+    {
+      "createdAt": 1797613200000,
+      "schemaVersion": 3,
+      "id": "app",
+      "rhythm": "custom",
+      "custom": {
+        "focus": 30,
+        "rest": 6,
+        "longRest": 18
+      },
+      "focusMix": {
+        "preset": "custom",
+        "noise": "pink",
+        "levels": {
+          "noise": 0.4,
+          "rain": 0.6,
+          "fire": 0,
+          "stream": 0,
+          "birds": 0,
+          "music": 0.2
+        },
+        "pulse": true
+      },
+      "breakMix": {
+        "preset": "firesideMusic",
+        "noise": "brown",
+        "levels": {
+          "noise": 0,
+          "rain": 0,
+          "fire": 0.75,
+          "stream": 0,
+          "birds": 0,
+          "music": 0.92
+        },
+        "pulse": false
+      },
+      "volume": 0.35,
+      "floatOnStart": false,
+      "motion": "still",
+      "checkIns": false,
+      "lastExportAt": 1797613200000
+    }
+  ]
+}

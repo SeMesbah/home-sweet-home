@@ -2,8 +2,8 @@ import { z } from 'zod';
 import {
   checkInRecord,
   sessionRecord,
-  settingsRecord,
   soundTestRecord,
+  storedSettings,
   type CheckInRecord,
   type NookDatabase,
 } from './db';
@@ -16,7 +16,7 @@ const schemas = {
   sessions: sessionRecord,
   checkins: checkInRecord,
   soundTests: soundTestRecord,
-  settings: settingsRecord,
+  settings: storedSettings,
 };
 const TABLES = Object.keys(schemas) as (keyof typeof schemas)[];
 
@@ -27,7 +27,7 @@ const backupFile = z.object({
   sessions: z.array(sessionRecord),
   checkins: z.array(checkInRecord),
   soundTests: z.array(soundTestRecord),
-  settings: z.array(settingsRecord),
+  settings: z.array(storedSettings),
 });
 export type Backup = z.infer<typeof backupFile>;
 
@@ -52,7 +52,7 @@ export async function exportBackup(db: NookDatabase, now: number): Promise<Backu
     sessions: await read('sessions', sessionRecord),
     checkins: await read('checkins', checkInRecord),
     soundTests: await read('soundTests', soundTestRecord),
-    settings: await read('settings', settingsRecord),
+    settings: await read('settings', storedSettings),
   }));
 }
 
@@ -72,7 +72,7 @@ function parseBackup(json: string): Backup {
 
 /**
  * Checks the whole file before writing anything, then merges it by id in one transaction. Fields the
- * app does not know are dropped by the schemas.
+ * app does not know are dropped by the schemas, and an unknown setting gets its default.
  */
 export async function importBackup(db: NookDatabase, file: Blob): Promise<number> {
   if (file.size > MAX_IMPORT_BYTES) throw new ImportError('tooLarge');
