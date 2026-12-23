@@ -11,11 +11,13 @@ import * as hall from './hall';
 import * as kitchen from './kitchen';
 import * as music from './music';
 import * as outside from './outside';
+import { drawOutsideWide } from './wide/outside-wide';
+import { GROUND } from './wide/tools';
 
 /** The colour of the darkness before any lamp. */
 export const AMBIENT: Ambient = [0.55, 0.45, 0.62];
 
-/** Shows where nothing is drawn, outside the 480 x 270 of the picture. */
+/** Lies under everything; the wide world and the house cover all of it. */
 const NIGHT = 0x101436;
 
 export interface HouseOptions {
@@ -32,7 +34,9 @@ export function drawHouse(
   { overFire = true }: HouseOptions = {},
 ): { behind: Picture; front: Picture } {
   const behind = new Picture(frame, NIGHT);
-  outside.drawBehind(behind);
+  drawOutsideWide(behind, frame);
+  // the near trees reach a little over the edge; below the grass the earth hides them
+  behind.clipped({ bottom: GROUND }, () => outside.drawBehind(behind));
   building.drawBehind(behind);
   cellar.drawBehind(behind);
   kitchen.drawBehind(behind);

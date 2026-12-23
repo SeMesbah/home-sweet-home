@@ -1,0 +1,234 @@
+/**
+ * The light of the house with a strength for every room. The share of each group of lamps is
+ * computed once for a frame; combining them for other strengths is cheap. No browser code.
+ */
+
+import type { Still } from '../figures/still';
+import type { Mood } from '../mood';
+import { LightMap, type Ambient, type Lamp } from '../pixels/light';
+import type { Frame } from '../pixels/picture';
+import { atticTop, ROOMS } from './base';
+
+export const GROUPS = [
+  'outside',
+  'cellar',
+  'kitchen',
+  'music',
+  'hall',
+  'computer',
+  'balcony',
+  'attic',
+  'fire',
+] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** Rooms whose darkness can be deepened. The balcony is outdoors and stays with the night. */
+export const INDOORS = ['kitchen', 'music', 'computer', 'attic'] as const;
+export type Indoors = (typeof INDOORS)[number];
+
+export interface Levels {
+  /** Strength of each group of lamps, 1 = as in the finished picture. */
+  lamps: Record<Group, number>;
+  /** What is left of the ambient light inside a room, 1 = all of it. */
+  ambient: Record<Indoors, number>;
+}
+
+const MOST_LIGHT = 1.7;
+
+const record = <K extends string>(keys: readonly K[], value: (key: K) => number) =>
+  Object.fromEntries(keys.map((key) => [key, value(key)])) as Record<K, number>;
+
+/** In focus the other rooms: their lamps at this strength, and this much of the ambient light. */
+export const FOCUS_LAMPS = 0.15;
+export const FOCUS_AMBIENT = 0.55;
+
+export const MOOD_LEVELS: Record<Mood, Levels> = {
+  focus: {
+    lamps: record(GROUPS, (g) =>
+      g === 'hall' || g === 'fire' || g === 'outside' ? 1 : FOCUS_LAMPS,
+    ),
+    ambient: record(INDOORS, () => FOCUS_AMBIENT),
+  },
+  rest: { lamps: record(GROUPS, () => 1), ambient: record(INDOORS, () => 1) },
+  idle: { lamps: record(GROUPS, () => 0.6), ambient: record(INDOORS, () => 0.88) },
+};
+
+/** The fire is a little darker or brighter with each step of its flames. */
+const FIRE_STEPS = [0.97, 1, 1.03] as const;
+/** The light of the embers, whatever the mood's fire would be. */
+const EMBERS = 0.64;
+
+/** The strengths of one picture: the mood's, moved by the fire or by guided breathing. */
+export function lightFor(mood: Levels, fire: Still['fire'], breath?: number): Levels {
+  const lamps = { ...mood.lamps };
+  if (breath !== undefined) {
+    lamps.fire = 0.55 + 0.75 * breath;
+    lamps.hall *= 0.7 + 0.2 * breath;
+  } else if (fire.low) {
+    lamps.fire = EMBERS;
+  } else {
+    lamps.fire *= FIRE_STEPS[fire.step];
+  }
+  return { lamps, ambient: mood.ambient };
+}
+
+/** A mood change takes this many steps of this length. */
+const FADE_STEPS = 6;
+const FADE_STEP_MS = 200;
+
+const between = (a: Levels, b: Levels, t: number): Levels => ({
+  lamps: record(GROUPS, (g) => a.lamps[g] + (b.lamps[g] - a.lamps[g]) * t),
+  ambient: record(INDOORS, (r) => a.ambient[r] + (b.ambient[r] - a.ambient[r]) * t),
+});
+
+/** Moves the strengths from one mood to the next. */
+export class Fade {
+  private mood: Mood | undefined;
+  private from = MOOD_LEVELS.idle;
+  private since = -Infinity;
+
+  /** `holdMs`: for how long these strengths stay. */
+  at(mood: Mood, now: number, calm: boolean): { levels: Levels; holdMs: number } {
+    if (this.mood === undefined || calm) {
+      this.mood = mood;
+      this.since = -Infinity;
+      return { levels: MOOD_LEVELS[mood], holdMs: Infinity };
+    }
+    if (mood !== this.mood) {
+      this.from = this.levels(now);
+      this.mood = mood;
+      this.since = now;
+    }
+    const done = this.step(now) === FADE_STEPS;
+    const holdMs = done ? Infinity : FADE_STEP_MS - ((now - this.since) % FADE_STEP_MS);
+    return { levels: this.levels(now), holdMs };
+  }
+
+  private step(now: number): number {
+    return Math.min(FADE_STEPS, Math.floor((now - this.since) / FADE_STEP_MS) + 1);
+  }
+
+  private levels(now: number): Levels {
+    const to = MOOD_LEVELS[this.mood ?? 'idle'];
+    const step = this.step(now);
+    return step === FADE_STEPS ? to : between(this.from, to, step / FADE_STEPS);
+  }
+}
+
+/** The part two frames share; empty if they do not touch. */
+function overlap(a: Frame, b: Frame): Frame {
+  const left = Math.max(a.left, b.left);
+  const top = Math.max(a.top, b.top);
+  return {
+    left,
+    top,
+    width: Math.max(0, Math.min(a.left + a.width, b.left + b.width) - left),
+    height: Math.max(0, Math.min(a.top + a.height, b.top + b.height) - top),
+  };
+}
+
+/** The box around everything that a list of lamps and their haze reach. */
+function reach(lamps: readonly Lamp[]): Frame {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y, rx, ry, power, bloom } of lamps) {
+    const pools: [number, number][] = [];
+    if (power !== 0) pools.push([rx, ry]);
+    if (bloom) pools.push([bloom[0], bloom[2] ?? bloom[0]]);
+    for (const [w, h] of pools) {
+      x0 = Math.min(x0, Math.floor(x - w));
+      y0 = Math.min(y0, Math.floor(y - h));
+      x1 = Math.max(x1, Math.ceil(x + w) + 1);
+      y1 = Math.max(y1, Math.ceil(y + h) + 1);
+    }
+  }
+  return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+const roomBox = (room: Indoors): Frame => {
+  const { x0, x1, ceil, feet } = ROOMS[room];
+  return { left: x0, top: ceil, width: x1 - x0, height: feet + 2 - ceil };
+};
+
+const groupOf = (lamp: Lamp): Group =>
+  lamp.name === 'fire' ? 'fire' : (lamp.room as Exclude<Group, 'fire'>);
+
+export class LightGroups {
+  /** The combined light, ready for `develop`. */
+  readonly map: { frame: Frame; light: Float32Array; haze: Float32Array };
+  private readonly ambient: Ambient;
+  private readonly shares: { group: Group; share: LightMap }[];
+  /** Per pixel: 0, or 1 + the index in INDOORS. */
+  private readonly room: Uint8Array;
+
+  constructor(frame: Frame, ambient: Ambient, lamps: readonly Lamp[]) {
+    this.ambient = ambient;
+    const size = frame.width * frame.height;
+    this.map = {
+      frame: { ...frame },
+      light: new Float32Array(size * 3),
+      haze: new Float32Array(size * 3),
+    };
+    this.shares = GROUPS.map((group) => {
+      const own = lamps.filter((lamp) => groupOf(lamp) === group);
+      return { group, share: new LightMap(overlap(frame, reach(own)), [0, 0, 0], own) };
+    });
+    this.room = new Uint8Array(size);
+    INDOORS.forEach((name, n) => {
+      const box = overlap(frame, roomBox(name));
+      for (let y = box.top; y < box.top + box.height; y++) {
+        for (let x = box.left; x < box.left + box.width; x++) {
+          // the attic ends at the slope of the roof
+          if (name === 'attic' && y < atticTop(x)) continue;
+          this.room[(y - frame.top) * frame.width + (x - frame.left)] = n + 1;
+        }
+      }
+    });
+  }
+
+  /** Where the picture changes when the lamps of a group change. */
+  lampArea(group: Group): Frame {
+    return this.shares[GROUPS.indexOf(group)]?.share.frame ?? this.map.frame;
+  }
+
+  /** Where the picture changes when the darkness of a room changes. */
+  roomArea(room: Indoors): Frame {
+    return overlap(this.map.frame, roomBox(room));
+  }
+
+  /** Writes the light for these strengths into `map`, inside `area` (world coordinates). */
+  combine({ lamps, ambient }: Levels, area: Frame = this.map.frame): void {
+    const { frame, light, haze } = this.map;
+    const box = overlap(frame, area);
+    const kept = [1, ...INDOORS.map((name) => ambient[name])];
+    const [r, g, b] = this.ambient;
+    for (let y = box.top; y < box.top + box.height; y++) {
+      const row = (y - frame.top) * frame.width + (box.left - frame.left);
+      for (let n = row; n < row + box.width; n++) {
+        const k = kept[this.room[n] ?? 0] ?? 1;
+        light[n * 3] = r * k;
+        light[n * 3 + 1] = g * k;
+        light[n * 3 + 2] = b * k;
+      }
+      haze.fill(1, row * 3, (row + box.width) * 3);
+    }
+    for (const { group, share } of this.shares) {
+      const strength = lamps[group];
+      const part = overlap(box, share.frame);
+      for (let y = part.top; y < part.top + part.height; y++) {
+        let to = ((y - frame.top) * frame.width + (part.left - frame.left)) * 3;
+        let at = ((y - share.frame.top) * share.frame.width + (part.left - share.frame.left)) * 3;
+        for (const end = at + part.width * 3; at < end; at++, to++) {
+          light[to] = (light[to] as number) + strength * (share.light[at] as number);
+          const thick = 1 - (share.haze[at] as number);
+          if (thick !== 0) haze[to] = (haze[to] as number) * Math.max(0, 1 - strength * thick);
+        }
+      }
+    }
+    for (let y = box.top; y < box.top + box.height; y++) {
+      const row = ((y - frame.top) * frame.width + (box.left - frame.left)) * 3;
+      for (let i = row; i < row + box.width * 3; i++) {
+        if ((light[i] as number) > MOST_LIGHT) light[i] = MOST_LIGHT;
+      }
+    }
+  }
+}

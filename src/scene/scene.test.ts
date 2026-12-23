@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import { seededRandom } from '../core/random';
+import { stillAt } from './figures/still';
+import { AMBIENT } from './house/house';
+import { Fade, GROUPS, lightFor, LightGroups, MOOD_LEVELS } from './house/lighting';
+import { lamps, lampsFor } from './house/map';
+import * as house from './house/painter';
+import type { Mood, SceneState } from './mood';
+import { LightMap } from './pixels/light';
+import type { Frame } from './pixels/picture';
+import { createDrawer } from './scene';
+import type { View } from './view';
+
+const SIZE: Frame = { left: 0, top: 0, width: 480, height: 236 };
+const state = (mood: Mood, more: Partial<SceneState> = {}): SceneState => ({
+  mood,
+  calm: false,
+  endingSoon: false,
+  raining: false,
+  music: false,
+  ...more,
+});
+
+const buffer = (f: Frame) => new Uint8ClampedArray(f.width * f.height * 4);
+
+function differences(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let count = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) count++;
+  return count;
+}
+
+/** A canvas that only remembers what was put on it. */
+function fakeCanvas() {
+  const shown: ImageData[] = [];
+  const g = {
+    createImageData: (width: number, height: number) =>
+      ({ width, height, data: new Uint8ClampedArray(width * height * 4) }) as ImageData,
+    putImageData: (image: ImageData) => void shown.push(image),
+  } as unknown as CanvasRenderingContext2D;
+  return { g, shown };
+}
+
+describe('light groups', () => {
+  it('equals the one light map when everything is fully on', () => {
+    const frame = { left: -30, top: -20, width: 540, height: 310 };
+    const groups = new LightGroups(frame, AMBIENT, lamps);
+    groups.combine(MOOD_LEVELS.rest);
+    const whole = new LightMap(frame, AMBIENT, lamps);
+    for (const part of ['light', 'haze'] as const) {
+      let worst = 0;
+      whole[part].forEach((v, i) => {
+        worst = Math.max(worst, Math.abs(v - (groups.map[part][i] ?? 0)));
+      });
+      expect(worst).toBeLessThan(1e-5);
+    }
+  });
+
+  it('lights the cave of a tall window too', () => {
+    const frame = { left: -52, top: -362, width: 585, height: 1266 };
+    const groups = new LightGroups(frame, AMBIENT, lampsFor(frame));
+    groups.combine(MOOD_LEVELS.rest);
+    const whole = new LightMap(frame, AMBIENT, lampsFor(frame));
+    let worst = 0;
+    whole.light.forEach((v, i) => {
+      worst = Math.max(worst, Math.abs(v - (groups.map.light[i] ?? 0)));
+    });
+    expect(worst).toBeLessThan(1e-5);
+  });
+
+  it('dims the other rooms in focus and leaves the hall as it is', () => {
+    const groups = new LightGroups(SIZE, AMBIENT, lamps);
+    const red = (x: number, y: number) => groups.map.light[(y * 480 + x) * 3] ?? 0;
+    const places = [
+      [115, 130], // kitchen
+      [88, 180], // music
+      [405, 180], // computer
+      [260, 60], // attic
+      [216, 182], // sofa
+    ] as const;
+    groups.combine(MOOD_LEVELS.rest);
+    const rest = places.map(([x, y]) => red(x, y));
+    groups.combine(MOOD_LEVELS.focus);
+    const share = places.map(([x, y], i) => red(x, y) / (rest[i] ?? 1));
+    for (const other of share.slice(0, 4)) expect(other).toBeLessThan(0.65);
+    expect(share[4]).toBeGreaterThan(0.9);
+  });
+
+  it('lets breathing move the fire clearly', () => {
+    const fire = { step: 1, low: false } as const;
+    const empty = lightFor(MOOD_LEVELS.rest, fire, 0).lamps;
+    const full = lightFor(MOOD_LEVELS.rest, fire, 1).lamps;
+    expect(empty.fire).toBeCloseTo(0.55);
+    expect(full.fire).toBeCloseTo(1.3);
+    expect(empty.hall).toBeLessThan(full.hall);
+    expect(full.hall).toBeLessThan(1);
+    expect(lightFor(MOOD_LEVELS.rest, { step: 2, low: false }).lamps.fire).toBe(1.03);
+    expect(lightFor(MOOD_LEVELS.idle, { step: 1, low: true }).lamps.fire).toBe(0.64);
+  });
+
+  it('moves to another mood in 6 steps, or at once when calm', () => {
+    const fade = new Fade();
+    expect(fade.at('focus', 0, false).levels).toBe(MOOD_LEVELS.focus);
+    const seen = new Set<number>();
+    for (let now = 1000; now <= 2400; now += 20) {
+      seen.add(fade.at('rest', now, false).levels.lamps.kitchen);
+    }
+    expect(seen.size).toBe(6);
+    expect(fade.at('rest', 2200, false)).toEqual({ levels: MOOD_LEVELS.rest, holdMs: Infinity });
+    expect(fade.at('idle', 3000, true).levels).toBe(MOOD_LEVELS.idle);
+    expect(GROUPS.every((g) => MOOD_LEVELS.idle.lamps[g] === 0.6)).toBe(true);
+  });
+});
+
+describe('painting by areas', () => {
+  it.each([
+    ['the hall', { left: 130, top: 90, width: 220, height: 130 }],
+    ['a wide view', { left: -20, top: -10, width: 520, height: 240 }],
+    ['a tall view with the cave', { left: 120, top: 40, width: 240, height: 560 }],
+  ])(
+    'gives the same pixels as drawing everything, in %s',
+    (_, frame) => {
+      const kept = new house.Painter(frame);
+      const fresh = new house.Painter(frame);
+      const out = buffer(frame);
+      const fade = new Fade();
+      const random = seededRandom(7);
+      const moods = ['focus', 'rest', 'idle'] as const;
+      let current = state('focus');
+      let now = 0;
+      for (let n = 0; n < 200; n++) {
+        now += random() < 0.7 ? 60 + random() * 500 : random() * 60_000;
+        if (random() < 0.12) {
+          current = state(moods[Math.floor(random() * 3)] ?? 'idle', {
+            calm: random() < 0.2,
+            breath: random() < 0.3 ? Math.round(random() * 20) / 20 : undefined,
+          });
+        }
+        const still = stillAt(current, now);
+        // the small movements are rare, so they are forced in now and then
+        if (random() < 0.3) {
+          Object.assign(still, { blinkHer: true, turnHim: 1, sipHer: random() < 0.5 });
+        }
+        const mood = fade.at(current.mood, now, current.calm);
+        const levels = lightFor(mood.levels, still.fire, current.breath);
+        kept.paint(still, levels, out);
+        const all = buffer(frame);
+        fresh.paint(still, levels, all);
+        expect(differences(out, all), `state ${n}`).toBe(0);
+      }
+    },
+    60_000,
+  );
+});
+
+describe('the drawer', () => {
+  const view = (left: number): View => ({ scale: 4, width: 200, height: 120, left, top: 100 });
+
+  it('keeps one picture for each of three views and puts all of it', () => {
+    const draw = createDrawer(house, () => 0);
+    const { g, shown } = fakeCanvas();
+    for (const left of [100, 110, 100, 120, 130, 100, 110]) draw(g, state('focus'), view(left));
+    expect([shown[0]?.width, shown[0]?.height]).toEqual([200, 120]);
+    expect(shown[2]).toBe(shown[0]);
+    expect(shown[5]).toBe(shown[0]);
+    // 110 was the one unused longest when 130 came
+    expect(shown[6]).not.toBe(shown[1]);
+  });
+
+  it('asks to be called again when something changes', () => {
+    let now = 10_000;
+    const draw = createDrawer(house, () => now);
+    const { g } = fakeCanvas();
+    for (let n = 0; n < 50; n++) {
+      const wait = draw(g, state('rest'), view(100));
+      expect(wait).toBeGreaterThanOrEqual(60);
+      expect(wait).toBeLessThanOrEqual(500);
+      now += wait;
+    }
+    expect(draw(g, state('rest', { calm: true }), view(100))).toBeGreaterThanOrEqual(1000);
+    expect(draw(g, state('rest', { calm: true, breath: 0.5 }), view(100))).toBeLessThanOrEqual(100);
+  });
+
+  it('prints how long pictures take', () => {
+    const time = (work: () => void) => {
+      const start = performance.now();
+      work();
+      return (performance.now() - start).toFixed(1);
+    };
+    for (const [width, height] of [
+      [480, 236],
+      [688, 287],
+    ] as const) {
+      const size = { scale: 1, width, height, left: Math.round(240 - width / 2), top: 0 };
+      let now = 0;
+      const { g } = fakeCanvas();
+      const draw = createDrawer(house, () => now);
+      const first = time(() => draw(g, state('focus'), size));
+      const painter = new house.Painter(size);
+      const out = buffer(size);
+      const still = stillAt(state('focus', { calm: true }), 0);
+      const at = (step: 0 | 1 | 2) => lightFor(MOOD_LEVELS.focus, { step, low: false });
+      painter.paint(still, at(1), out);
+      const blink = time(() => painter.paint({ ...still, blinkHer: true }, at(1), out));
+      const fireStep = time(() =>
+        painter.paint({ ...still, fire: { step: 2, low: false } }, at(2), out),
+      );
+      now = 5000;
+      const moodStep = time(() => draw(g, state('rest'), size));
+      console.log(
+        `${width} x ${height}: first ${first} ms, blink ${blink} ms, fire step ${fireStep} ms, mood step ${moodStep} ms`,
+      );
+    }
+  });
+});

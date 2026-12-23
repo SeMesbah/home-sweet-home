@@ -13,6 +13,14 @@ export interface Frame {
   height: number;
 }
 
+/** A rectangle of the world, given by its edges. */
+interface Clip {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 /** Ordered dithering: thresholds between 0 and 1 in a 4 x 4 pattern. */
 const BAYER = Float64Array.from(
   [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5],
@@ -43,6 +51,8 @@ export class Picture {
   /** 1 = this pixel keeps its full colour when the picture is lit. */
   readonly glows: Uint8Array;
   private emit = 0;
+  /** Drawing calls leave everything outside this untouched. Right and bottom are not included. */
+  private clip: Clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
 
   constructor(frame: Frame, background?: Colour) {
     this.frame = { ...frame };
@@ -52,7 +62,11 @@ export class Picture {
 
   /** One pixel. */
   px(x: number, y: number, colour: Colour): void {
-    const i = this.index(Math.round(x), Math.round(y));
+    const wx = Math.round(x);
+    const wy = Math.round(y);
+    const { clip } = this;
+    if (wx < clip.left || wy < clip.top || wx >= clip.right || wy >= clip.bottom) return;
+    const i = this.index(wx, wy);
     if (i < 0) return;
     this.colour[i] = colour;
     this.glows[i] = this.emit;
@@ -68,11 +82,12 @@ export class Picture {
     const { left, top, width, height } = this.frame;
     const x0 = Math.round(x) - left;
     const y0 = Math.round(y) - top;
-    const from = Math.max(0, x0);
-    const to = Math.min(width, x0 + Math.ceil(w));
-    const end = Math.min(height, y0 + Math.ceil(h));
+    const { clip } = this;
+    const from = Math.max(0, x0, clip.left - left);
+    const to = Math.min(width, x0 + Math.ceil(w), clip.right - left);
+    const end = Math.min(height, y0 + Math.ceil(h), clip.bottom - top);
     if (from >= to) return;
-    for (let row = Math.max(0, y0); row < end; row++) {
+    for (let row = Math.max(0, y0, clip.top - top); row < end; row++) {
       this.colour.fill(colour, row * width + from, row * width + to);
       this.glows.fill(this.emit, row * width + from, row * width + to);
     }
@@ -144,6 +159,19 @@ export class Picture {
         this.px(x + (flip ? row.length - 1 - i : i), y + j, colour);
       }
     });
+  }
+
+  /** Draws with everything outside the area left untouched. Missing sides are open; clips nest. */
+  clipped(area: Partial<Clip>, draw: () => void): void {
+    const was = this.clip;
+    this.clip = {
+      left: Math.max(was.left, area.left ?? -Infinity),
+      top: Math.max(was.top, area.top ?? -Infinity),
+      right: Math.min(was.right, area.right ?? Infinity),
+      bottom: Math.min(was.bottom, area.bottom ?? Infinity),
+    };
+    draw();
+    this.clip = was;
   }
 
   /** Everything drawn inside keeps its full colour when lit: neon, lamps, screens, flames. */

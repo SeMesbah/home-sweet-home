@@ -82,21 +82,46 @@ export function drawTeaTable(p: Picture): void {
   }
   box(p, x, top, w, 2, wood[4], 0);
   p.rect(x + 3, top + 5, w - 6, 1, wood[2]);
-  /** s: the side of the handle. */
-  const mug = (a: number, c: number, s: number) => {
-    box(p, a, top - 5, 4, 4, c, 0);
-    p.rect(a + 2, top - 4, 2, 3, mix(c, 0x140a30, 0.25));
-    const handle = s > 0 ? a + 5 : a - 2;
-    p.px(handle, top - 4, c);
-    p.px(handle, top - 2, c);
-    p.px(handle + s, top - 3, c);
-    p.rect(a, top - 5, 4, 1, 0x4a1e18);
-  };
-  mug(x + 2, 0xe8dcc4, -1);
-  mug(x + w - 6, 0x3f8a80, 1);
+  drawPlate(p);
+}
+
+/** The plate between the mugs. */
+function drawPlate(p: Picture): void {
+  const { x, top } = TABLE;
   p.rect(x + 6, top - 1, 5, 1, 0xe8dcc4);
   p.rect(x + 7, top - 2, 3, 1, 0xd89a50);
-  // steam
+}
+
+/** s: the side of the handle. */
+function mug(p: Picture, a: number, c: number, s: number): void {
+  const { top } = TABLE;
+  box(p, a, top - 5, 4, 4, c, 0);
+  p.rect(a + 2, top - 4, 2, 3, mix(c, 0x140a30, 0.25));
+  const handle = s > 0 ? a + 5 : a - 2;
+  p.px(handle, top - 4, c);
+  p.px(handle, top - 2, c);
+  p.px(handle + s, top - 3, c);
+  p.rect(a, top - 5, 4, 1, 0x4a1e18);
+}
+
+/** The middle of each mug and the row of its rim: where its steam rises. */
+export const TABLE_MUGS = {
+  his: { x: TABLE.x + 4, y: TABLE.top - 5 },
+  hers: { x: TABLE.x + TABLE.w - 4, y: TABLE.top - 5 },
+};
+
+/** The mugs that stand on the table: his is the cream one, hers the teal one. */
+export function drawTableMugs(p: Picture, { hers, his }: { hers: boolean; his: boolean }): void {
+  const { x, w } = TABLE;
+  if (his) mug(p, x + 2, 0xe8dcc4, -1);
+  if (hers) mug(p, x + w - 6, 0x3f8a80, 1);
+  // the plate lies in front of their edges
+  drawPlate(p);
+}
+
+/** The steam of the two mugs as the finished picture has it. The house itself now has none. */
+export function drawFirstSteam(p: Picture): void {
+  const { x, w, top } = TABLE;
   p.glowing(() => {
     for (const a of [x + 3, x + w - 4]) {
       for (let j = 0; j < 3; j++) {

@@ -1,72 +1,60 @@
-import { SCENE, type SceneState } from './mood';
-import { paintLight, paintRoom } from './room';
+/** The one place that draws: the house, the two, the cat and the light, for exactly the view. */
+
+import { stillAt } from './figures/still';
+import type { Painter } from './house/painter';
+import type { SceneState } from './mood';
 import type { View } from './view';
 
 /** Draws the picture and says how many milliseconds it stays good for. */
 export type DrawScene = (g: CanvasRenderingContext2D, state: SceneState, view: View) => number;
 
-/** Only until the new room is drawn: the old picture, enlarged to fill the view. */
-function fill(g: CanvasRenderingContext2D, picture: HTMLCanvasElement, view: View) {
-  const size = Math.max(view.width / SCENE.width, view.height / SCENE.height);
-  const [width, height] = [SCENE.width * size, SCENE.height * size];
-  g.imageSmoothingEnabled = false;
-  g.drawImage(picture, (view.width - width) / 2, (view.height - height) / 2, width, height);
-}
+/** The tab and the floating window each have their own view; one more for a change of size. */
+const KEPT_VIEWS = 3;
+const SHORTEST_MS = 60;
+/** Guided breathing is asked for this often. */
+const BREATH_MS = 100;
+/** With less movement nothing needs to be drawn often. */
+const CALM_MS = { least: 1000, most: 5000 };
 
-/**
- * Every picture costs processor time, so there are only as many as the movement needs:
- * more while someone walks or dances, few while everyone is settled, and with reduced motion
- * only enough to keep up with the clock.
- */
-const FRAME_MS = { lively: 1000 / 8, settled: 1000 / 5, calm: 1000 };
 let shared: Promise<DrawScene> | undefined;
 
-/** The tab and the floating window share one 3D scene and copy the finished picture from it. */
+/** The tab and the floating window share one scene. It is loaded after the page has appeared. */
 export function loadScene(): Promise<DrawScene> {
-  shared ??= import('./library/library')
-    .then(({ createLibrary }) => libraryDrawer(createLibrary()))
-    .catch(() => flatDrawer());
+  shared ??= import('./house/painter').then((house) => createDrawer(house));
   return shared;
 }
 
-function libraryDrawer(library: {
-  canvas: HTMLCanvasElement;
-  draw(state: SceneState, now: number, hour: number): boolean;
-}): DrawScene {
-  let drawnAt = -Infinity;
-  let drawn = '';
-  let wait = FRAME_MS.settled;
-  return (g, state, view) => {
-    const now = performance.now();
-    const asked = Object.values(state).join();
-    // The other window may have drawn this picture a moment ago.
-    if (asked !== drawn || now - drawnAt > wait * 0.7) {
-      const lively = library.draw(state, now, new Date().getHours());
-      // Breathing is followed by eye, so it needs the pictures even when all else stands still.
-      const quick = lively || state.breath !== undefined;
-      wait = state.calm && !quick ? FRAME_MS.calm : quick ? FRAME_MS.lively : FRAME_MS.settled;
-      drawnAt = now;
-      drawn = asked;
-    }
-    fill(g, library.canvas, view);
-    return wait;
-  };
-}
+export function createDrawer(
+  house: typeof import('./house/painter'),
+  clock: () => number = () => performance.now(),
+): DrawScene {
+  const views = new Map<string, { painter: Painter; image: ImageData }>();
+  const fade = new house.Fade();
 
-function flatDrawer(): DrawScene {
-  const still = document.createElement('canvas');
-  still.width = SCENE.width;
-  still.height = SCENE.height;
-  const background = still.getContext('2d');
-  let paintedHour = -1;
-  return (g, { mood, calm }, view) => {
-    const hour = new Date().getHours();
-    if (background && hour !== paintedHour) {
-      paintRoom(background, hour);
-      paintedHour = hour;
-    }
-    fill(g, still, view);
-    paintLight(g, mood, calm ? 0 : Math.floor(performance.now() / FRAME_MS.lively));
-    return calm ? FRAME_MS.calm : FRAME_MS.settled;
+  return (g, state, view) => {
+    const { left, top, width, height } = view;
+    const key = [left, top, width, height].join();
+    const kept = views.get(key) ?? {
+      painter: new house.Painter({ left, top, width, height }),
+      image: g.createImageData(width, height),
+    };
+    // The view used last goes to the end, so the first one is the one to drop.
+    views.delete(key);
+    views.set(key, kept);
+    const oldest = views.keys().next().value;
+    if (views.size > KEPT_VIEWS && oldest !== undefined) views.delete(oldest);
+
+    const now = clock();
+    const still = stillAt(state, now);
+    const mood = fade.at(state.mood, now, state.calm);
+    const levels = house.lightFor(mood.levels, still.fire, state.breath);
+    kept.painter.paint(still, levels, kept.image.data);
+    // The whole picture: a change of size empties the canvas.
+    g.putImageData(kept.image, 0, 0);
+
+    const change = Math.min(still.holdMs, mood.holdMs);
+    if (state.breath !== undefined) return Math.max(SHORTEST_MS, Math.min(change, BREATH_MS));
+    if (state.calm) return Math.max(CALM_MS.least, Math.min(change, CALM_MS.most));
+    return Math.max(SHORTEST_MS, change);
   };
 }

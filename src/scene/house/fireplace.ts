@@ -1,12 +1,13 @@
 /** Fireplace with its chimney breast. The breast runs up to the hall ceiling, right below the chimney on the roof. */
 
-import type { Picture } from '../pixels/picture';
+import { Picture } from '../pixels/picture';
 import { box, brass, FIRE_X as X, mix, O, ROOMS, shadow, stone, wood } from './base';
 
 const { ceil, back } = ROOMS.hall;
 const MANTEL = 153;
 /** The line the fire stands on. */
 const BASE = back - 4;
+const DARK = 0x160810;
 
 /** 1 is the fire of the finished picture. */
 export type FireStep = 0 | 1 | 2;
@@ -36,6 +37,33 @@ function ship(p: Picture): void {
   p.px(X + 5, 116, 0xfff3cc);
 }
 
+/** The shape of the dark opening. */
+const inArch = (x: number, y: number) =>
+  y >= 177 || Math.hypot((x - X) / 11.5, (y - 177) / 11) <= 1;
+
+function archStones(p: Picture): void {
+  for (let k = 0; k <= 10; k++) {
+    const a = (k * Math.PI) / 10;
+    const x = X - Math.cos(a) * 12.5;
+    const y = 177 - Math.sin(a) * 12;
+    p.ellipse(x, y, 1.6, 1.6, stone[4]);
+    p.px(x + 1, y + 1, stone[2]);
+  }
+}
+
+/** Pixels of the opening that a fire may repaint: without the arch stones and the outline of the slab. */
+const OPENING: readonly (readonly [number, number])[] = (() => {
+  const stones = new Picture({ left: X - 16, top: 160, width: 33, height: 24 });
+  archStones(stones);
+  const free: [number, number][] = [];
+  for (let y = 166; y < back - 3; y++) {
+    for (let x = X - 11; x <= X + 11; x++) {
+      if (inArch(x, y) && stones.get(x, y) < 0) free.push([x, y]);
+    }
+  }
+  return free;
+})();
+
 function hearth(p: Picture): void {
   shadow(p, X, back + 1, 21, 2.5, 0.5);
   box(p, X - 16, MANTEL + 3, 33, back - MANTEL - 4, stone[2], 1);
@@ -49,17 +77,9 @@ function hearth(p: Picture): void {
   box(p, X - 19, MANTEL, 39, 3, wood[3], 1);
   // the dark opening and the arch of stones over it
   for (let y = 166; y < back - 2; y++) {
-    for (let x = X - 11; x <= X + 11; x++) {
-      if (y >= 177 || Math.hypot((x - X) / 11.5, (y - 177) / 11) <= 1) p.px(x, y, 0x160810);
-    }
+    for (let x = X - 11; x <= X + 11; x++) if (inArch(x, y)) p.px(x, y, DARK);
   }
-  for (let k = 0; k <= 10; k++) {
-    const a = (k * Math.PI) / 10;
-    const x = X - Math.cos(a) * 12.5;
-    const y = 177 - Math.sin(a) * 12;
-    p.ellipse(x, y, 1.6, 1.6, stone[4]);
-    p.px(x + 1, y + 1, stone[2]);
-  }
+  archStones(p);
   box(p, X - 18, back - 2, 37, 3, stone[3], 1);
 }
 
@@ -72,7 +92,7 @@ function logsAndGrate(p: Picture): void {
   for (let x = X - 11; x <= X + 11; x += 5) p.rect(x, BASE - 5, 1, 7, brass[2]);
 }
 
-function flame(p: Picture, x: number, w: number, h: number, c: number): void {
+function flame(p: Picture, x: number, w: number, h: number, c: number, lean = 0): void {
   for (let j = 0; j < h; j++) {
     const t = j / h;
     const half = Math.max(
@@ -81,29 +101,91 @@ function flame(p: Picture, x: number, w: number, h: number, c: number): void {
         (w / 2) * Math.sin(Math.min(1, t * 0.85 + 0.15) * Math.PI) ** 0.8 * (1 - t * 0.35),
       ),
     );
-    const sway = Math.round(Math.sin(j * 0.5 + x) * 1.4 * t);
+    const sway = Math.round(Math.sin(j * 0.5 + x + lean) * 1.4 * t);
     p.rect(x - half + sway, BASE - 1 - j, half * 2 + 1, 1, c);
   }
 }
 
+/** One tongue: where, how wide and high in each of the three steps, colour. */
+const FLAMES = [
+  { x: -4, w: [8, 8, 8], h: [14, 15, 17], c: 0xcc401e },
+  { x: 4, w: [8, 8, 9], h: [15, 17, 18], c: 0xcc401e },
+  { x: 0, w: [11, 11, 12], h: [20, 22, 24], c: 0xe05020 },
+  { x: -4, w: [5, 5, 5], h: [9, 10, 11], c: 0xf98f20 },
+  { x: 4, w: [5, 5, 6], h: [10, 12, 13], c: 0xf98f20 },
+  { x: 0, w: [8, 8, 9], h: [14, 16, 17], c: 0xf98f20 },
+  { x: 0, w: [5, 5, 5], h: [10, 11, 12], c: 0xffbe36 },
+  { x: 0, w: [3, 3, 3], h: [5, 6, 7], c: 0xfff0a0 },
+] as const;
+/** [from the middle, above the base] in each step. */
+const SPARKS = [
+  [
+    [-5, 24],
+    [7, 19],
+  ],
+  [
+    [-6, 21],
+    [5, 24],
+  ],
+  [
+    [-7, 18],
+    [4, 28],
+    [-3, 29],
+  ],
+] as const;
+const LEAN = [-0.3, 0, 0.3] as const;
+
+/** Takes the last fire out of the opening, so the next one can be painted on the same picture. */
+function empty(p: Picture): void {
+  for (const [x, y] of OPENING) p.px(x, y, DARK);
+}
+
 /**
  * Embers and flames, with the logs and the grate in front of them. Draw it over the finished hearth.
- * The steps 0 and 2 are not drawn yet: every step shows the same fire.
+ * Step 0 burns a bit lower, 1 is the fire of the finished picture, 2 a bit higher and wider.
  */
 export function drawFire(p: Picture, step: FireStep = 1): void {
-  void step;
+  empty(p);
   p.glowing(() => {
     p.ellipse(X, BASE, 9, 2, 0xa8301c);
-    flame(p, X - 4, 8, 15, 0xcc401e);
-    flame(p, X + 4, 8, 17, 0xcc401e);
-    flame(p, X, 11, 22, 0xe05020);
-    flame(p, X - 4, 5, 10, 0xf98f20);
-    flame(p, X + 4, 5, 12, 0xf98f20);
-    flame(p, X, 8, 16, 0xf98f20);
-    flame(p, X, 5, 11, 0xffbe36);
-    flame(p, X, 3, 6, 0xfff0a0);
-    p.px(X - 6, BASE - 21, 0xffb040);
-    p.px(X + 5, BASE - 24, 0xffb040);
+    for (const { x, w, h, c } of FLAMES) flame(p, X + x, w[step], h[step], c, LEAN[step]);
+    for (const [x, y] of SPARKS[step]) p.px(X + x, BASE - y, 0xffb040);
+  });
+  logsAndGrate(p);
+}
+
+/** Small tongues over the coals: [from the middle, width, height, colour, lean]. */
+const SMALL_FLAMES = [
+  [-5, 4, 6, 0xb8381c, 0],
+  [5, 4, 5, 0xb8381c, 0.4],
+  [-5, 2, 3, 0xe05020, 0],
+  [5, 2, 3, 0xe05020, 0],
+  [0, 6, 9, 0xcc401e, 0],
+  [0, 3, 6, 0xf98f20, 0],
+  [0, 1, 3, 0xffbe36, 0],
+] as const;
+/** [from the middle, above the base, colour] */
+const COALS = [
+  [-7, 1, 0xe05020],
+  [-5, 2, 0xf98f20],
+  [-2, 1, 0xffbe36],
+  [2, 2, 0xf98f20],
+  [6, 2, 0xe05020],
+  [8, 1, 0xcc401e],
+  [-8, 0, 0xcc401e],
+  [4, 0, 0xf98f20],
+] as const;
+
+/** Nothing is running: the fire has burned down to coals with three small tongues. */
+export function drawEmbers(p: Picture): void {
+  empty(p);
+  p.glowing(() => {
+    p.ellipse(X, BASE - 1, 9, 3, 0x4a1420);
+    p.ellipse(X, BASE, 9, 2, 0x8a2418);
+    for (const [x, w, h, c, lean] of SMALL_FLAMES) flame(p, X + x, w, h, c, lean);
+    for (const [x, y, c] of COALS) p.rect(X + x, BASE - y, 2, 1, c);
+    // one spark
+    p.px(X + 2, BASE - 15, 0xc06a30);
   });
   logsAndGrate(p);
 }

@@ -7,6 +7,7 @@ import { drawFire } from './fireplace';
 import { AMBIENT, drawHouse } from './house';
 import { CAT_BOOKS, lamps, SOFA } from './map';
 import { readPng } from './read-png';
+import { drawFirstSteam, drawTableMugs } from './sofa';
 
 const WORLD: Frame = { left: 0, top: 0, width: 480, height: 270 };
 
@@ -16,6 +17,8 @@ const fixture = (name: string) => readPng(new URL(`./fixtures/${name}`, import.m
 function scene(frame: Frame, people = false): Picture[] {
   const { behind, front } = drawHouse(frame);
   drawFire(behind, 1);
+  drawTableMugs(behind, { hers: true, his: true });
+  drawFirstSteam(behind);
   const figures = new Picture(frame);
   if (people) {
     const catX = CAT_BOOKS.x + CAT_BOOKS.w / 2;

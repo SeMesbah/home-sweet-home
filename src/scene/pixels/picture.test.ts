@@ -104,3 +104,18 @@ describe('develop', () => {
     expect(Math.min(...on.haze)).toBeLessThan(1);
   });
 });
+
+describe('Picture.clipped', () => {
+  it('leaves everything outside untouched, and nested clips intersect', () => {
+    const p = new Picture(whole);
+    p.clipped({ bottom: 2 }, () => {
+      p.clipped({ left: 1, bottom: 3 }, () => p.rect(0, 0, 4, 3, 1));
+      p.px(0, 2, 2);
+    });
+    expect(painted(p)).toBe(6);
+    expect(p.get(0, 0)).toBe(-1);
+    expect(p.get(1, 2)).toBe(-1);
+    p.px(0, 2, 3);
+    expect(p.get(0, 2)).toBe(3);
+  });
+});
