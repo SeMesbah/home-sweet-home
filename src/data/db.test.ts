@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   NookDatabase,
+  openCheckIn,
   summarize,
   type SessionRecord,
   type SoundTestRecord,
@@ -166,5 +167,51 @@ describe('database', () => {
       breaksTaken: 1,
       breaksOffered: 2,
     });
+  });
+});
+
+describe('the open check-in kept for a reload', () => {
+  const kept = {
+    round: 2,
+    breakStartedAt: 5000,
+    draft: {
+      step: 'energy',
+      question: 'topic',
+      anxiety: 4,
+      energy: null,
+      extra: null,
+      note: '',
+      pairId: null,
+    },
+  } as const;
+  const store = new Map<string, string>();
+
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('comes back as it was saved, and is gone once removed', () => {
+    openCheckIn.save(kept);
+    expect(openCheckIn.load()).toEqual(kept);
+    openCheckIn.save(null);
+    expect(openCheckIn.load()).toBeUndefined();
+    expect(store.size).toBe(0);
+  });
+
+  it.each([
+    'not json',
+    'null',
+    JSON.stringify({ ...kept, round: 0 }),
+    JSON.stringify({ ...kept, draft: { ...kept.draft, step: 'done' } }),
+    JSON.stringify({ ...kept, draft: { ...kept.draft, anxiety: 11 } }),
+  ])('ignores a broken one: %s', (value) => {
+    store.set('nook-checkin', value);
+    expect(openCheckIn.load()).toBeUndefined();
   });
 });

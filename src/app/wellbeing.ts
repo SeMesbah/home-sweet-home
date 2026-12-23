@@ -103,6 +103,12 @@ export function createWellbeing({ db, get, set, notSaved, pause }: Options) {
   return {
     closeCheckIn,
 
+    /** After a reload: the question that was open, with the support its rating had called for. */
+    restore(draft: Draft) {
+      set({ checkIn: draft });
+      if (draft.anxiety !== null) support(draft.anxiety);
+    },
+
     /** `quiet` breaks, such as those that ask about a sound test, get no check-in. */
     phaseStarted(phase: TimerState['phase'], quiet: boolean) {
       phaseNumber++;

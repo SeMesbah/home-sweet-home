@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PLACES } from './house/map';
 import { CORE, viewFor, type Framing } from './view';
 
 /** The middle of the sofa area, and the row of the floor. */
@@ -59,7 +60,33 @@ describe('the view of the house', () => {
     [2560, 1440, 6],
     [960, 944, 2],
     [1170, 2532, 2],
+    [813, 914, 2],
+    [800, 900, 2],
+    // too narrow even for the tight view
+    [799, 900, 1],
+    // too low: the timer bar would cover the couple
+    [813, 679, 1],
+    // 640 x 629 at 150% and two phones keep their scale
+    [960, 944, 2],
+    [1080, 2220, 2],
   ])('draws %i x %i at %i screen pixels per pixel', (width, height, scale) => {
     expect(viewFor(width, height, 'page').scale).toBe(scale);
+  });
+
+  it.each([
+    [800, 900],
+    [813, 914],
+    [828, 1792],
+    [1240, 1100],
+  ])('keeps every place in the picture when %i x %i is drawn larger', (width, height) => {
+    const view = viewFor(width, height, 'page');
+    // Half a standing person on each side of the middle.
+    const half = 10;
+    for (const [name, place] of Object.entries(PLACES)) {
+      // The cat alone goes out onto the bridge and up to the roof.
+      if (name === 'catBridge' || name === 'catRoof') continue;
+      expect(place.x - half).toBeGreaterThanOrEqual(view.left);
+      expect(place.x + half).toBeLessThanOrEqual(view.left + view.width);
+    }
   });
 });

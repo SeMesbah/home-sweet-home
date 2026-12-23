@@ -22,6 +22,14 @@ export const CORE: Record<Framing, Area> = {
   close: { x: 138, y: 100, width: 204, height: 112 },
 };
 
+/**
+ * A page that is only a little too narrow for the next larger scale shows less at the sides: only
+ * the bridge and, at the narrowest, a few pixels of the outer walls are cut, never a place where
+ * someone sits or stands. `centre` is the middle between those walls. `rows` keeps enough earth
+ * under the floor, so that the timer bar stays below the couple.
+ */
+const NARROW = { width: 400, centre: 242, rows: 340 };
+
 /** The lowest row a very low window shows: the floor and the boards under it. */
 const BELOW_FLOOR = 220;
 
@@ -42,7 +50,13 @@ export interface View {
 export function viewFor(deviceWidth: number, deviceHeight: number, framing: Framing): View {
   const core = CORE[framing];
   const fits = Math.min(deviceWidth / core.width, deviceHeight / core.height);
-  const scale = Math.max(1, Math.floor(fits));
+  const whole = Math.max(1, Math.floor(fits));
+  const narrow =
+    framing === 'page' &&
+    deviceWidth / (whole + 1) >= NARROW.width &&
+    deviceHeight / (whole + 1) >= NARROW.rows;
+  const scale = narrow ? whole + 1 : whole;
+  const centre = narrow ? NARROW.centre : core.x + core.width / 2;
   const width = Math.max(1, Math.ceil(deviceWidth / scale));
   const height = Math.max(1, Math.ceil(deviceHeight / scale));
   // A window too low for the core loses the roof, never the floor the couple sit on.
@@ -54,7 +68,7 @@ export function viewFor(deviceWidth: number, deviceHeight: number, framing: Fram
     scale,
     width,
     height,
-    left: Math.round(core.x + (core.width - width) / 2),
+    left: Math.round(centre - width / 2),
     top,
   };
 }

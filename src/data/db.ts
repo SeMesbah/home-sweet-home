@@ -315,6 +315,40 @@ export const runningSession = {
   },
 };
 
+const OPEN_CHECK_IN_KEY = 'nook-checkin';
+
+const openCheckInState = z.object({
+  /** The break it was asked in. It is restored into that break only. */
+  round: z.number().int().positive(),
+  breakStartedAt: z.number(),
+  draft: z.object({
+    step: z.enum(['anxiety', 'energy', 'extra', 'note', 'followUp']),
+    question: z.enum(['focus', 'tension', 'sleep', 'caffeine', 'topic']),
+    anxiety: checkInRecord.shape.anxiety.nullable(),
+    energy: checkInRecord.shape.energy,
+    extra: checkInRecord.shape.extra,
+    note: checkInRecord.shape.note,
+    pairId: checkInRecord.shape.pairId,
+  }),
+});
+export type OpenCheckIn = z.infer<typeof openCheckInState>;
+
+/** A check-in that is still being answered. Like the running session, it stays in this tab only. */
+export const openCheckIn = {
+  load(): OpenCheckIn | undefined {
+    try {
+      const kept: unknown = JSON.parse(sessionStorage.getItem(OPEN_CHECK_IN_KEY) ?? 'null');
+      return openCheckInState.safeParse(kept).data;
+    } catch {
+      return undefined;
+    }
+  },
+  save(value: OpenCheckIn | null): void {
+    if (value) sessionStorage.setItem(OPEN_CHECK_IN_KEY, JSON.stringify(value));
+    else sessionStorage.removeItem(OPEN_CHECK_IN_KEY);
+  },
+};
+
 export interface DaySummary {
   focusRounds: number;
   focusMinutes: number;

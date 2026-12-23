@@ -4,6 +4,7 @@ import { PRESETS, type RunningPhase, type TimerConfig } from '../core/timer/time
 import {
   DEFAULT_SETTINGS,
   NookDatabase,
+  openCheckIn,
   runningSession,
   summarize,
   type DaySummary,
@@ -83,8 +84,20 @@ export function createNook() {
   /** "5 more minutes" from a break continues the round, so its test sound stays. */
   let extending = false;
 
+  /** When the open phase began. A kept check-in belongs to the break with this start. */
+  let phaseStart: number | undefined;
+
+  /** Keeps the open check-in for a reload, or forgets it once it is closed. */
+  function keepCheckIn() {
+    const { checkIn: draft, view } = state;
+    const { timer } = view;
+    if (!draft || timer.phase === 'idle' || phaseStart === undefined) openCheckIn.save(null);
+    else openCheckIn.save({ round: timer.round, breakStartedAt: phaseStart, draft });
+  }
+
   function set(change: Partial<NookState>) {
     state = { ...state, ...change };
+    if ('checkIn' in change) keepCheckIn();
     for (const listener of listeners) listener();
   }
 
@@ -94,6 +107,18 @@ export function createNook() {
     const mood = soundNow(state.view.timer, state.listening, state.breather !== null);
     const mix = mood ? mixFor(state.settings, mood, state.testRound?.preset) : null;
     audio.play(mix, mood ?? 'focus', fadeSeconds).catch(() => set({ notice: 'soundFailed' }));
+  }
+
+  /** The same question again, but only in the break it was asked in. */
+  function restoreCheckIn() {
+    const kept = openCheckIn.load();
+    const { timer } = state.view;
+    const sameBreak =
+      (timer.phase === 'break' || timer.phase === 'longBreak') &&
+      kept?.round === timer.round &&
+      kept.breakStartedAt === phaseStart;
+    if (kept && sameBreak && state.settings.checkIns) wellbeing.restore(kept.draft);
+    else openCheckIn.save(null);
   }
 
   async function refreshToday() {
@@ -147,6 +172,7 @@ export function createNook() {
       config: () => timerConfig(state.settings),
       saved,
       onChange: (view, running) => {
+        phaseStart = running.open?.startedAt;
         set({ view });
         runningSession.save(running);
       },
@@ -161,6 +187,8 @@ export function createNook() {
     });
     if (session.view().timer.phase === 'focus') await beginRound();
     set({ status: 'ready', settings, view: session.view(), soundWaiting: saved !== undefined });
+    phaseStart = saved?.open.startedAt;
+    restoreCheckIn();
     stopBeats = startMetronome(() => {
       session?.beat();
       wellbeing.beat();
