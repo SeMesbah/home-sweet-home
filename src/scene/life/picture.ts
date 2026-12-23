@@ -1,0 +1,112 @@
+/** What the life code hands to whoever draws: names from the artists' agreement, no drawing. */
+
+import type { Facing, RoomName } from '../house/map';
+
+export type { Facing, RoomName };
+export type Who = 'her' | 'him';
+
+export type Hold =
+  'nothing' | 'mug' | 'teapot' | 'book' | 'record' | 'wateringCan' | 'log' | 'catFood' | 'tray';
+
+/** `sofaRead` and `sofaDrink`: one of them alone on the sofa. */
+export type PersonPose =
+  | 'stand'
+  | 'walk'
+  | 'climb'
+  | 'reach'
+  | 'crouch'
+  | 'pour'
+  | 'drink'
+  | 'wind'
+  | 'type'
+  | 'telescope'
+  | 'water'
+  | 'stretch'
+  | 'sitFloor'
+  | 'lean'
+  | 'wave'
+  | 'sofaRead'
+  | 'sofaDrink';
+
+export type PairPose = 'dance' | 'handOver' | 'hug' | 'stargaze' | 'playGame';
+
+export type CatPose =
+  | 'walk'
+  | 'climb'
+  | 'jump'
+  | 'sit'
+  | 'sleep'
+  | 'eat'
+  | 'drink'
+  | 'wash'
+  | 'stretch'
+  | 'play'
+  | 'gaze';
+
+export interface PersonPicture {
+  x: number;
+  feetY: number;
+  pose: PersonPose;
+  facing: Facing;
+  step: number;
+  hold: Hold;
+  blink: boolean;
+}
+
+export interface PairPicture {
+  x: number;
+  feetY: number;
+  pose: PairPose;
+  step: number;
+}
+
+/** Both on the sofa: the drawing of `drawPose` with its small movements. */
+export interface SofaPicture {
+  pose: 'read' | 'rest' | 'idle';
+  blinkHer: boolean;
+  blinkHim: boolean;
+  turnHer: 0 | 1 | 2;
+  turnHim: 0 | 1 | 2;
+  sipHer: boolean;
+  sipHim: boolean;
+  breath: boolean;
+}
+
+export interface CatPicture {
+  x: number;
+  feetY: number;
+  pose: CatPose;
+  facing: Facing;
+  step: number;
+}
+
+export interface CupPicture {
+  who: Who;
+  /** Middle of the mug and its rim. */
+  x: number;
+  y: number;
+  heat: 0 | 1 | 2;
+  /** `table`: the mug is to be drawn there. Otherwise a figure or the sofa drawing has it. */
+  where: 'hand' | 'sofa' | 'table';
+}
+
+export interface LifePicture {
+  her: PersonPicture;
+  him: PersonPicture;
+  /** Given: draw this instead of the two. */
+  pair?: PairPicture;
+  /** Given: draw this instead of the two. */
+  sofa?: SofaPicture;
+  cat: CatPicture;
+  cups: CupPicture[];
+  catFood: 0 | 1 | 2;
+  kettle: { boiling: boolean; lifted: boolean };
+  dancing: boolean;
+  playing: boolean;
+  screen: 'cat' | 'game' | 'off';
+  lit: Record<RoomName, boolean>;
+  /** Picture number 0 to 3 for steam, record, notes, kettle and screen. */
+  loop: number;
+  /** For how many milliseconds nothing here changes. Infinity: until the inputs change. */
+  holdMs: number;
+}

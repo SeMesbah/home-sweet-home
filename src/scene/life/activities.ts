@@ -1,11 +1,11 @@
 /**
- * What the three can do, as data. A new activity only needs an entry here: who takes part,
- * where, at which parts of the day, whether it belongs to work or to a break, and what they hold.
+ * What the three can do, as data: who, where, the steps one after the other, at which hours and in
+ * which mode. A new activity only needs an entry here.
  */
-import type { SpotName } from './places';
 
-export type ActorId = 'personA' | 'personB' | 'cat';
-export const ACTORS: readonly ActorId[] = ['personA', 'personB', 'cat'];
+import { groundRoom, PLACES, type Facing, type PlaceName } from '../house/map';
+import type { Mood } from '../mood';
+import type { CatPose, Hold, PairPose, PersonPose } from './picture';
 
 export type DayPart = 'morning' | 'midday' | 'afternoon' | 'evening' | 'night';
 
@@ -16,366 +16,394 @@ export function dayPart(hour: number): DayPart {
   return hour < 18 ? 'afternoon' : 'evening';
 }
 
-export type Pose =
-  | 'stand'
-  | 'walk'
-  | 'sit'
-  | 'kneel'
-  | 'reach'
-  | 'stretch'
-  | 'crouch'
-  | 'loaf'
-  | 'sleep'
-  | 'groom'
-  | 'pounce';
-
-/** What the hands are holding or doing. */
-export type Prop =
-  | 'none'
-  | 'closedBook'
-  | 'book'
-  | 'aloud'
-  | 'show'
-  | 'paper'
-  | 'cup'
-  | 'give'
-  | 'take'
-  | 'pot'
-  | 'kettle'
-  | 'pen'
-  | 'snack'
-  | 'duster'
-  | 'turn'
-  | 'talk'
-  | 'listen'
-  | 'lean'
-  | 'hug'
-  | 'dance'
-  | 'board'
-  | 'doze'
-  | 'stroke'
-  | 'toy';
-
-export interface Step {
-  at: SpotName;
+export interface Step<Pose = PersonPose> {
+  /** `sofa` is each one's own seat. */
+  at: PlaceName | 'sofa';
   pose: Pose;
-  prop?: Prop;
-  /** How long it takes. The last step has none: it lasts until something else starts. */
-  seconds?: number;
-  /** Wait here until the partner has reached the same point. */
+  /** Least and most seconds. The last step of a role lasts until something else is due. */
+  seconds: readonly [number, number];
+  hold?: Hold;
+  /** In the hands on the way there. */
+  carry?: Hold;
+  facing?: Facing;
+  /** Wait here for the partner. */
   meet?: boolean;
-  /** Held in the hands on the way there. */
-  carry?: Prop;
-  /** A blanket over the knees. */
-  cover?: boolean;
-  /** Steam rises from the counter. */
-  brew?: boolean;
-  /** Leaves the kettle on. */
-  boil?: boolean;
-}
-
-export interface Role {
-  who: 'person' | 'cat';
-  steps: readonly Step[];
-  /** Only for someone who is already there: the partner who does not get up. */
-  seated?: boolean;
+  /** Drawn as one picture of both, once both are there. */
+  pair?: PairPose;
+  /** What has happened when the step is over. */
+  does?: 'fill' | 'hand' | 'feed' | 'kettle';
 }
 
 export interface Activity {
   name: string;
-  /** Activities of one kind are not repeated soon after each other. */
-  kind: string;
-  rest: boolean;
-  /** Parts of the day; any when left out. */
+  modes: readonly Mood[];
+  /** Any hour when left out. */
   parts?: readonly DayPart[];
   weight: number;
-  /** At least this long before something else starts. */
-  lasts?: number;
-  roles: readonly Role[];
+  /** One person, both of them, or the cat. */
+  who: 'one' | 'both' | 'cat';
+  /** `one` and `cat`: a single role. `both`: her role, then his. */
+  roles: readonly (readonly Step<PersonPose>[])[];
+  catSteps?: readonly Step<CatPose>[];
+  /** `both`: the two may swap roles. */
+  swap?: boolean;
+  /** Only while music plays. */
+  needsMusic?: boolean;
+  /** Activities of one theme count as the same when looking for something new. */
+  theme?: string;
 }
 
-const step = (at: SpotName, pose: Pose, prop: Prop = 'none', more: Partial<Step> = {}): Step => ({
+type More = Partial<Omit<Step, 'at' | 'pose' | 'seconds'>>;
+const stepOf = <Pose>(
+  at: PlaceName | 'sofa',
+  pose: Pose,
+  seconds: number | readonly [number, number],
+  more: More = {},
+): Step<Pose> => ({
   at,
   pose,
-  prop,
+  seconds: typeof seconds === 'number' ? [seconds, seconds] : seconds,
   ...more,
 });
-const person = (...steps: Step[]): Role => ({ who: 'person', steps });
-const cat = (...steps: Step[]): Role => ({ who: 'cat', steps });
+const step = (
+  at: PlaceName | 'sofa',
+  pose: PersonPose,
+  seconds: number | readonly [number, number],
+  more: More = {},
+): Step => stepOf(at, pose, seconds, more);
 
-type More = Partial<Pick<Activity, 'parts' | 'weight' | 'lasts' | 'kind'>>;
-const make = (rest: boolean, name: string, roles: Role[], more: More = {}): Activity => ({
+const read = (seconds: readonly [number, number] = [60, 120], more: More = {}) =>
+  step('sofa', 'sofaRead', seconds, more);
+const drink = (seconds: readonly [number, number] = [50, 110], more: More = {}) =>
+  step('sofa', 'sofaDrink', seconds, more);
+const pourTea = step('counter', 'pour', [6, 9], { hold: 'teapot', does: 'fill' });
+
+type Extra = Partial<
+  Pick<Activity, 'parts' | 'weight' | 'swap' | 'catSteps' | 'needsMusic' | 'theme'>
+>;
+const one = (name: string, modes: readonly Mood[], steps: Step[], extra: Extra = {}): Activity => ({
   name,
-  kind: name,
-  rest,
+  modes,
+  who: 'one',
+  roles: [steps],
   weight: 1,
-  roles,
-  ...more,
+  ...extra,
 });
-const quiet = (name: string, roles: Role[], more?: More) => make(false, name, roles, more);
-const together = (name: string, roles: Role[], more?: More) => make(true, name, roles, more);
+const both = (name: string, her: Step[], him: Step[], extra: Extra = {}): Activity => ({
+  name,
+  modes: ['rest', 'idle'],
+  who: 'both',
+  roles: [her, him],
+  weight: 1,
+  ...extra,
+});
 
-const CHAIRS = [
-  { colour: 'green', seat: 'greenChair', lap: 'greenLap', beside: 'besideGreen' },
-  { colour: 'blue', seat: 'blueChair', lap: 'blueLap', beside: 'besideBlue' },
-] as const;
-type Chair = (typeof CHAIRS)[number];
-const eachChair = (build: (chair: Chair) => Activity) => CHAIRS.map(build);
+const FOCUS: readonly Mood[] = ['focus'];
+const IDLE: readonly Mood[] = ['idle'];
+const LATE: readonly DayPart[] = ['evening', 'night'];
+const DAYLIGHT: readonly DayPart[] = ['morning', 'midday', 'afternoon'];
 
-const MORNING: DayPart[] = ['morning'];
-const DAYLIGHT: DayPart[] = ['morning', 'midday', 'afternoon'];
-const LATE: DayPart[] = ['evening', 'night'];
-
-const brewing = step('brew', 'stand', 'pot', { seconds: 5, brew: true });
-
-/** Calm things done apart, while the person at the screen works. Shared ones are brief and rare. */
+/** While someone works: small, one at a time, and back to the book. */
 const QUIET: Activity[] = [
-  ...eachChair((c) =>
-    quiet(`read-${c.colour}`, [person(step(c.seat, 'sit', 'book'))], { kind: 'read', weight: 3 }),
-  ),
-  ...eachChair((c) =>
-    quiet(
-      `fetch-book-${c.colour}`,
-      [
-        person(
-          step(c.colour === 'green' ? 'ladder' : 'shelfRight', 'reach', 'closedBook', {
-            seconds: 4,
-          }),
-          step(c.seat, 'sit', 'book', { carry: 'closedBook' }),
-        ),
-      ],
-      { kind: 'fetch-book' },
-    ),
-  ),
-  ...eachChair((c) =>
-    quiet(`coffee-${c.colour}`, [person(brewing, step(c.seat, 'sit', 'cup', { carry: 'cup' }))], {
-      kind: 'coffee',
-      parts: DAYLIGHT,
-      weight: c.colour === 'green' ? 1.5 : 1,
-    }),
-  ),
-  ...eachChair((c) =>
-    quiet(
-      `bring-coffee-${c.colour}`,
-      [
-        person(
-          brewing,
-          step(c.beside, 'stand', 'give', { carry: 'cup', seconds: 4, meet: true }),
-          step(c.colour === 'green' ? 'blueChair' : 'greenChair', 'sit', 'book'),
-        ),
-        {
-          who: 'person',
-          seated: true,
-          steps: [
-            step(c.seat, 'sit', 'take', { seconds: 4, meet: true }),
-            step(c.seat, 'sit', 'cup'),
-          ],
-        },
-      ],
-      { kind: 'bring-coffee', parts: DAYLIGHT, weight: 0.8 },
-    ),
-  ),
-  ...eachChair((c) =>
-    quiet(
-      `show-page-${c.colour}`,
-      [
-        person(
-          step(c.beside, 'stand', 'show', { carry: 'closedBook', seconds: 6, meet: true }),
-          step(c.colour === 'green' ? 'blueChair' : 'greenChair', 'sit', 'book'),
-        ),
-        {
-          who: 'person',
-          seated: true,
-          steps: [
-            step(c.seat, 'sit', 'listen', { seconds: 6, meet: true }),
-            step(c.seat, 'sit', 'book'),
-          ],
-        },
-      ],
-      { kind: 'show-page', weight: 0.6 },
-    ),
-  ),
-  ...eachChair((c) =>
-    quiet(`newspaper-${c.colour}`, [person(step(c.seat, 'sit', 'paper'))], {
-      kind: 'newspaper',
-      parts: MORNING,
-    }),
-  ),
-  ...eachChair((c) =>
-    quiet(`doze-${c.colour}`, [person(step(c.seat, 'sit', 'doze', { cover: true }))], {
-      kind: 'doze',
-      parts: ['night'],
-    }),
-  ),
-  ...eachChair((c) =>
-    quiet(
-      `cocoa-${c.colour}`,
-      [person(brewing, step(c.seat, 'sit', 'cup', { carry: 'cup', cover: true }))],
-      {
-        kind: 'cocoa',
-        parts: ['night'],
-      },
-    ),
-  ),
-  ...eachChair((c) =>
-    quiet(
-      `lap-cat-${c.colour}`,
-      [
-        { who: 'person', seated: true, steps: [step(c.seat, 'sit', 'book')] },
-        cat(step(c.lap, 'sleep')),
-      ],
-      { kind: 'lap-cat', weight: 2 },
-    ),
-  ),
-  quiet('write', [person(step('cushion', 'kneel', 'pen'))], { parts: DAYLIGHT, weight: 1.5 }),
-  quiet('letter', [person(step('cushion', 'kneel', 'paper'))], { parts: MORNING }),
-  quiet('snack', [person(step('cushion', 'kneel', 'snack'))], { parts: ['midday'], weight: 2 }),
-  quiet('shelve-books', [person(step('shelfLeft', 'reach', 'closedBook'))], {
-    parts: ['midday', 'afternoon'],
-  }),
-  quiet('dust', [person(step('shelfRight', 'stand', 'duster'))], { parts: ['afternoon'] }),
-  quiet('ladder', [person(step('ladder', 'reach', 'closedBook'))], {
-    parts: ['morning', 'afternoon'],
-  }),
-  quiet('browse', [person(step('shelfRight', 'stand', 'book'))]),
-  quiet('globe', [person(step('globe', 'stand', 'turn'))], { parts: ['afternoon', 'evening'] }),
-  quiet('morning-stretch', [person(step('windowLeft', 'stretch'))], {
-    parts: MORNING,
-    weight: 1.5,
-  }),
-  quiet('star-gaze', [person(step('windowRight', 'stand', 'cup', { carry: 'cup' }))], {
-    parts: LATE,
-  }),
-  quiet('cat-sleeps-rug', [cat(step('rugRight', 'sleep'))], { weight: 2 }),
-  quiet('cat-sleeps-sofa', [cat(step('sofaMiddle', 'sleep'))], { weight: 2 }),
-  quiet('cat-sleeps-hearth', [cat(step('hearth', 'sleep'))], { weight: 2, parts: LATE }),
-  quiet('cat-on-book', [cat(step('onBook', 'loaf'))], { parts: DAYLIGHT }),
-  quiet('cat-asks', [cat(step('besideGreen', 'loaf'))]),
-  quiet('cat-follows', [cat(step('shelfCat', 'loaf'))]),
-  quiet('cat-grooms', [cat(step('rugLeft', 'groom'))], { weight: 2 }),
-  quiet('cat-washes-by-lamp', [cat(step('byLamp', 'groom'))]),
-  quiet('cat-sits-left-of-fire', [cat(step('leftOfFire', 'loaf'))]),
-  quiet('cat-sits-right-of-fire', [cat(step('rightOfFire', 'loaf'))]),
-  quiet('cat-goes-out-left', [cat(step('outLeft', 'stand'))], { kind: 'cat-out', weight: 0.15 }),
-  quiet('cat-goes-out-right', [cat(step('outRight', 'stand'))], { kind: 'cat-out', weight: 0.15 }),
-];
-
-const sofa = (side: 'Left' | 'Right', prop: Prop, more: Partial<Step> = {}) =>
-  person(step(`sofa${side}`, 'sit', prop, { meet: true, ...more }));
-const between = (pose: Pose = 'loaf') => cat(step('sofaMiddle', pose));
-const standing = (side: 'Left' | 'Right', pose: Pose, prop: Prop = 'none') =>
-  person(step(`meet${side}`, pose, prop, { meet: true }));
-
-/** Break time: the two do things with each other. */
-const TOGETHER: Activity[] = [
-  together('coffee-together', [sofa('Left', 'cup'), sofa('Right', 'cup'), between()], {
-    parts: DAYLIGHT,
-    weight: 3,
-  }),
-  together('tea-by-the-fire', [sofa('Left', 'cup'), sofa('Right', 'cup'), between()], {
-    parts: ['afternoon', 'evening'],
-    weight: 3,
-  }),
-  together(
-    'cocoa-blanket',
-    [sofa('Left', 'cup', { cover: true }), sofa('Right', 'cup', { cover: true }), between('sleep')],
-    { parts: ['night'], weight: 3 },
-  ),
-  together(
-    'coffee-handover',
-    [
-      person(
-        brewing,
-        step('meetLeft', 'stand', 'give', { carry: 'cup', seconds: 5, meet: true }),
-        step('sofaLeft', 'sit', 'cup', { carry: 'cup' }),
-      ),
-      person(
-        step('meetRight', 'stand', 'take', { seconds: 5, meet: true }),
-        step('sofaRight', 'sit', 'cup', { carry: 'cup' }),
-      ),
-    ],
-    { parts: DAYLIGHT, weight: 4, lasts: 30 },
-  ),
-  together('talk', [sofa('Left', 'talk'), sofa('Right', 'listen'), between()], { weight: 3 }),
-  together('read-aloud', [sofa('Left', 'aloud'), sofa('Right', 'lean'), between('sleep')], {
-    parts: LATE,
-    weight: 3,
-  }),
-  together('share-a-page', [sofa('Left', 'show'), sofa('Right', 'listen'), between()], {
-    weight: 2,
-  }),
-  together('lean-together', [sofa('Left', 'lean'), sofa('Right', 'lean'), between('sleep')], {
-    weight: 2,
-  }),
-  together(
-    'doze-and-read',
-    [
-      sofa('Left', 'book', { cover: true }),
-      sofa('Right', 'doze', { cover: true }),
-      between('sleep'),
-    ],
-    { parts: ['night'], weight: 3 },
-  ),
-  together(
-    'cat-on-lap',
-    [sofa('Left', 'stroke'), sofa('Right', 'talk'), cat(step('sofaLapLeft', 'sleep'))],
+  one(
+    'fetch-book',
+    FOCUS,
+    [step('bookshelf', 'reach', [5, 8]), read(undefined, { carry: 'book' })],
     { weight: 3 },
   ),
-  together('pet-the-cat', [sofa('Left', 'stroke'), sofa('Right', 'stroke'), between()], {
-    weight: 2,
-  }),
-  together(
-    'board-game',
-    [
-      person(step('cushion', 'kneel', 'board', { meet: true })),
-      person(step('cushionRight', 'kneel', 'board', { meet: true })),
-    ],
-    { parts: ['evening', 'midday'], weight: 3, lasts: 60 },
-  ),
-  together(
-    'slow-dance',
-    [standing('Left', 'stand', 'dance'), standing('Right', 'stand', 'dance')],
-    { parts: LATE, weight: 3, lasts: 40 },
-  ),
-  together('hug', [standing('Left', 'stand', 'hug'), standing('Right', 'stand', 'hug')], {
-    lasts: 15,
-  }),
-  together(
-    'stretch-together',
-    [standing('Left', 'stretch'), standing('Right', 'stretch'), cat(step('sofaMiddle', 'pounce'))],
-    { weight: 1.5 },
-  ),
-  together(
-    'window-together',
-    [
-      person(step('windowLeft', 'stand', 'none', { meet: true })),
-      person(step('windowRight', 'stand', 'none', { meet: true })),
-      cat(step('hearth', 'loaf')),
-    ],
-    { weight: 1.5 },
-  ),
-  together(
-    'play-with-the-cat',
-    [
-      sofa('Left', 'cup'),
-      person(step('cushionRight', 'kneel', 'toy', { meet: true })),
-      cat(step('playCat', 'pounce')),
-    ],
-    { weight: 2 },
-  ),
-  together('cat-curls-up', [cat(step('rugRight', 'sleep'))]),
-  together('cat-watches', [cat(step('rugLeft', 'loaf'))]),
-  together('cat-washes', [cat(step('rightOfFire', 'groom'))]),
+  one('log-on-the-fire', FOCUS, [
+    step('fire', 'crouch', [4, 6], { carry: 'log', hold: 'log' }),
+    read(),
+  ]),
+  one('warm-the-hands', FOCUS, [step('fire', 'crouch', [8, 14]), read()]),
+  one('wave-at-the-moon', FOCUS, [step('window', 'wave', [3, 4]), read()], { weight: 0.5 }),
+  one('look-outside', FOCUS, [step('window', 'stand', [8, 14]), read()], { weight: 1.5 }),
+  one('stretch', FOCUS, [step('byWindow', 'stretch', [4, 6]), read()], { weight: 1.5 }),
+  one('fetch-tea', FOCUS, [pourTea, read(undefined, { carry: 'mug' })], { weight: 0.6 }),
 ];
 
-export const CATALOGUE: readonly Activity[] = [...QUIET, ...TOGETHER];
-
-/** Said by one of them in the last minute of focus. */
-export const PUT_KETTLE_ON = quiet('kettle', [
-  person(
-    step('kettle', 'crouch', 'kettle', { carry: 'kettle', seconds: 3, boil: true }),
-    step('kettle', 'stand'),
+/** Each for themselves, while nothing runs. */
+const ALONE: Activity[] = [
+  one('read', IDLE, [read([60, 150])], { weight: 3 }),
+  one('tea', IDLE, [pourTea, drink(undefined, { carry: 'mug' })], { weight: 2 }),
+  one(
+    'put-on-a-record',
+    IDLE,
+    [
+      step('recordShelf', 'reach', 5),
+      step('gramophone', 'wind', [6, 9], { carry: 'record' }),
+      step('danceFloor', 'stand', [20, 40]),
+    ],
+    { weight: 1.5 },
   ),
-]);
+  one('old-computer', IDLE, [step('deskChair', 'type', [40, 90])], { weight: 2 }),
+  one('telescope', IDLE, [step('telescope', 'telescope', [30, 60])], { parts: LATE, weight: 2 }),
+  one(
+    'water-the-flowers',
+    IDLE,
+    [
+      step('flowers', 'water', [10, 16], { carry: 'wateringCan', hold: 'wateringCan' }),
+      step('rail', 'lean', [20, 45]),
+    ],
+    { weight: 1.5 },
+  ),
+  one(
+    'coffee-at-the-window',
+    IDLE,
+    [pourTea, step('window', 'drink', [20, 35], { carry: 'mug', hold: 'mug' }), read()],
+    { parts: DAYLIGHT, weight: 1.5 },
+  ),
+  one('feed-the-cat-alone', IDLE, [
+    step('feeding', 'crouch', [5, 7], { carry: 'catFood', hold: 'catFood', does: 'feed' }),
+    read(),
+  ]),
+  one('on-the-balcony', IDLE, [step('railRight', 'lean', [30, 60])]),
+  one('cushion-in-the-attic', IDLE, [
+    step('atticShelf', 'reach', 5),
+    step('atticCushion', 'sitFloor', [40, 80], { carry: 'book', hold: 'book' }),
+  ]),
+  one(
+    'morning-stretch',
+    IDLE,
+    [step('byWindow', 'stretch', 6), step('window', 'stand', [15, 30])],
+    {
+      parts: ['morning'],
+      weight: 2,
+    },
+  ),
+  one('tend-the-fire', IDLE, [
+    step('fire', 'crouch', [6, 10], { carry: 'log', hold: 'log' }),
+    read(),
+  ]),
+  one('browse-records', IDLE, [
+    step('recordShelf', 'reach', [8, 14]),
+    read(undefined, { carry: 'book' }),
+  ]),
+];
 
-export const named = (name: string): Activity => CATALOGUE.find((a) => a.name === name) as Activity;
+/** Together. The last step of each is where they stay for a while. */
+const TOGETHER: Activity[] = [
+  both(
+    'tea-for-you',
+    [
+      read([12, 12]),
+      step('besideSofa', 'stand', 3, { pair: 'handOver' }),
+      drink(undefined, { carry: 'mug' }),
+    ],
+    [
+      pourTea,
+      step('besideSofa', 'stand', 3, { carry: 'mug', pair: 'handOver', does: 'hand' }),
+      read(),
+    ],
+    { weight: 3 },
+  ),
+  both(
+    'coffee-together',
+    [
+      step('counter', 'pour', [7, 9], { hold: 'teapot', does: 'fill', meet: true }),
+      drink(undefined, { carry: 'mug' }),
+    ],
+    [
+      step('mugs', 'reach', [7, 9], { does: 'fill', meet: true }),
+      drink(undefined, { carry: 'mug' }),
+    ],
+    { parts: DAYLIGHT, weight: 3 },
+  ),
+  both(
+    'cocoa-under-the-blanket',
+    [
+      step('counter', 'pour', [7, 9], { hold: 'teapot', does: 'fill', meet: true }),
+      drink([70, 130], { carry: 'mug' }),
+    ],
+    [
+      step('mugs', 'reach', [7, 9], { does: 'fill', meet: true }),
+      drink([70, 130], { carry: 'mug' }),
+    ],
+    { parts: LATE, weight: 3, swap: true },
+  ),
+  both(
+    'bake-biscuits',
+    [step('stove', 'crouch', [14, 20], { meet: true }), drink(undefined)],
+    [step('counter', 'pour', [14, 20], { meet: true }), drink(undefined, { carry: 'tray' })],
+    { weight: 2, swap: true },
+  ),
+  both(
+    'feed-the-cat',
+    [
+      step('feeding', 'crouch', [6, 8], { carry: 'catFood', hold: 'catFood', does: 'feed' }),
+      step('mugs', 'stand', 20, { facing: 'right' }),
+    ],
+    [
+      step('counter', 'pour', [8, 10], { hold: 'teapot' }),
+      step('counter', 'stand', 20, { facing: 'right' }),
+    ],
+    { weight: 1, swap: true },
+  ),
+  both(
+    'slow-dance',
+    [step('danceFloor', 'stand', [45, 80], { pair: 'dance' })],
+    [
+      step('gramophone', 'wind', [5, 7], { carry: 'record' }),
+      step('danceFloor', 'stand', [45, 80], { pair: 'dance' }),
+    ],
+    { weight: 3 },
+  ),
+  both(
+    'old-game',
+    [step('desk', 'stand', [50, 100], { pair: 'playGame' })],
+    [step('desk', 'stand', [50, 100], { pair: 'playGame' })],
+    { weight: 2.5 },
+  ),
+  both(
+    'telescope-for-two',
+    [
+      step('telescope', 'telescope', [18, 25], { meet: true }),
+      step('besideTelescope', 'wave', 4, { meet: true }),
+      step('roundWindow', 'stand', [25, 40], { pair: 'stargaze' }),
+    ],
+    [
+      step('besideTelescope', 'stand', [18, 25], { meet: true }),
+      step('telescope', 'telescope', 4, { meet: true }),
+      step('roundWindow', 'stand', [25, 40], { pair: 'stargaze' }),
+    ],
+    { parts: LATE, weight: 3, swap: true, theme: 'stars' },
+  ),
+  both(
+    'stars-from-the-balcony',
+    [step('railMiddle', 'lean', [45, 80], { pair: 'stargaze' })],
+    [step('railMiddle', 'lean', [45, 80], { pair: 'stargaze' })],
+    { weight: 2, theme: 'stars' },
+  ),
+  both(
+    'flowers-and-air',
+    [
+      step('flowers', 'water', [14, 20], { carry: 'wateringCan', hold: 'wateringCan' }),
+      step('railRight', 'lean', [30, 60], { meet: true }),
+    ],
+    [
+      step('rail', 'lean', [30, 60], { meet: true }),
+      step('rail', 'wave', 4),
+      step('rail', 'lean', [20, 30]),
+    ],
+    { weight: 2, swap: true },
+  ),
+  both(
+    'board-game',
+    [step('cushionLeft', 'sitFloor', [60, 110], { meet: true })],
+    [step('cushionRight', 'sitFloor', [60, 110], { meet: true })],
+    { weight: 2, swap: true },
+  ),
+  both(
+    'read-aloud',
+    [read([80, 130], { meet: true })],
+    [step('bookshelf', 'reach', 5), read([80, 130], { carry: 'book', meet: true })],
+    { parts: LATE, weight: 2 },
+  ),
+  both(
+    'a-hug',
+    [step('byWindow', 'stand', [7, 10], { pair: 'hug' }), read()],
+    [step('byWindow', 'stand', [7, 10], { pair: 'hug' }), read()],
+    { weight: 1.5 },
+  ),
+  both(
+    'play-with-the-cat',
+    [step('cushionLeft', 'sitFloor', [45, 70], { meet: true })],
+    [step('cushionRight', 'crouch', [45, 70], { meet: true })],
+    {
+      weight: 1.5,
+      swap: true,
+      catSteps: [stepOf<CatPose>('catRug', 'play', [40, 60])],
+    },
+  ),
+];
+
+const cat = (name: string, steps: Step<CatPose>[], weight = 1, extra: Extra = {}): Activity => ({
+  name,
+  modes: ['focus', 'rest', 'idle'],
+  who: 'cat',
+  roles: [],
+  catSteps: steps,
+  weight,
+  ...extra,
+});
+const doing = (at: PlaceName, pose: CatPose, seconds: readonly [number, number]) =>
+  stepOf(at, pose, seconds);
+
+const CAT: Activity[] = [
+  cat('cat-on-the-books', [doing('catOnBooks', 'sleep', [90, 200])], 3),
+  cat(
+    'cat-by-the-fire',
+    [doing('catByFire', 'stretch', [4, 6]), doing('catByFire', 'sleep', [80, 180])],
+    2,
+  ),
+  cat(
+    'cat-on-the-sofa',
+    [doing('catOnSofa', 'wash', [8, 14]), doing('catOnSofa', 'sleep', [60, 150])],
+    2,
+  ),
+  cat('cat-washes', [doing('catRug', 'wash', [12, 24]), doing('catRug', 'sit', [20, 50])], 1.5),
+  cat('cat-plays', [doing('rugLeft', 'play', [10, 20]), doing('rugLeft', 'sit', [20, 40])]),
+  cat('cat-at-the-window', [doing('catWindow', 'gaze', [30, 70])]),
+  cat('cat-on-the-keyboard', [
+    doing('catKeyboard', 'sit', [8, 15]),
+    doing('catKeyboard', 'sleep', [40, 90]),
+  ]),
+  cat('cat-on-the-records', [doing('catRecords', 'sit', [30, 70])], 3, { needsMusic: true }),
+  cat(
+    'cat-in-the-music-room',
+    [doing('catMusic', 'stretch', [4, 6]), doing('catMusic', 'sit', [20, 45])],
+    0.7,
+  ),
+  cat(
+    'cat-in-the-study',
+    [doing('catStudy', 'wash', [10, 20]), doing('catStudy', 'sit', [20, 45])],
+    0.7,
+  ),
+  cat(
+    'cat-eats',
+    [
+      doing('catBowls', 'eat', [12, 18]),
+      doing('catBowls', 'drink', [5, 8]),
+      doing('catKitchen', 'wash', [10, 20]),
+    ],
+    2,
+  ),
+  cat(
+    'cat-goes-outside',
+    [doing('catBridge', 'sit', [4, 6]), doing('catBridge', 'gaze', [35, 75])],
+    1.5,
+  ),
+  cat(
+    'cat-on-the-roof',
+    [doing('catRoof', 'sit', [5, 8]), doing('catRoof', 'gaze', [35, 75])],
+    1.5,
+  ),
+  cat(
+    'cat-on-the-balcony',
+    [doing('catRail', 'sit', [5, 8]), doing('catRail', 'gaze', [35, 75])],
+    1.5,
+  ),
+  cat(
+    'cat-in-the-attic',
+    [doing('catAttic', 'gaze', [20, 40]), doing('catCushion', 'sleep', [40, 90])],
+    1,
+  ),
+];
+
+export const ACTIVITIES: readonly Activity[] = [...QUIET, ...ALONE, ...TOGETHER, ...CAT];
+
+export const named = (name: string): Activity => {
+  const found = ACTIVITIES.find((a) => a.name === name);
+  if (!found) throw new Error(`no activity ${name}`);
+  return found;
+};
+
+const outsideHall = (at: PlaceName | 'sofa') => {
+  if (at === 'sofa') return false;
+  const { floor, x } = PLACES[at];
+  return floor !== 'ground' || groundRoom(x) !== 'hall';
+};
+
+/** A trip leaves the hall. It follows from the places, so it cannot be forgotten. */
+export const isTrip = ({ roles, catSteps = [] }: Activity): boolean =>
+  [...roles.flat(), ...catSteps].some((s) => outsideHall(s.at));

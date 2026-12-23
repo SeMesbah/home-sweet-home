@@ -1,0 +1,284 @@
+/** Turns where everyone is and what they are at into the description of the picture. */
+
+import { groundRoom, PLACES, SOFA, type RoomName } from '../house/map';
+import { TABLE_MUGS } from '../house/sofa';
+import type { Mood } from '../mood';
+import { PATIENCE, secondsOf, startOf, stepNow, type Cat, type Person } from './agents';
+import type {
+  CatPicture,
+  CupPicture,
+  Hold,
+  LifePicture,
+  PairPicture,
+  PairPose,
+  PersonPicture,
+  PersonPose,
+  SofaPicture,
+  Who,
+} from './picture';
+import { BLINK_HER, BLINK_HIM, clockAt, sofaMoves, stillSofa, type Clock } from './rhythms';
+import { onLink, pointOf, stepOf } from './ways';
+
+/** Everything the picture depends on. */
+export interface Scene {
+  now: number;
+  mood: Mood;
+  calm: boolean;
+  music: boolean;
+  endingSoon: boolean;
+  her: Person;
+  him: Person;
+  cat: Cat;
+  /** When each one's cup was filled. */
+  cups: Partial<Record<Who, number | undefined>>;
+  catFood: 0 | 1 | 2;
+  kettleOn: boolean;
+  /** When the next change is due, if a time is set. */
+  nextChange: number;
+}
+
+export const HOT_SECONDS = 120;
+export const WARM_SECONDS = 300;
+/** Loop pictures for steam, record and screen: under 3 changes a second. */
+const LOOP_MS = 400;
+/** One pixel of walking takes this long. */
+const MOVING_MS = 55;
+const BREATH_MS = 1750;
+
+/** Milliseconds per step picture and how many there are. */
+const PERSON_STEPS: Partial<Record<PersonPose, readonly [number, number]>> = {
+  pour: [600, 2],
+  drink: [900, 2],
+  wind: [400, 2],
+  type: [340, 2],
+  telescope: [1500, 2],
+  water: [600, 2],
+  wave: [400, 2],
+};
+const PAIR_STEPS: Partial<Record<PairPose, readonly [number, number]>> = {
+  dance: [700, 4],
+  handOver: [900, 2],
+  playGame: [500, 2],
+};
+const CAT_STEPS: Partial<Record<CatPicture['pose'], readonly [number, number]>> = {
+  eat: [400, 2],
+  drink: [400, 2],
+  wash: [500, 2],
+  play: [400, 2],
+  gaze: [1200, 2],
+};
+
+const seatedNow = (person: Person) => person.plan.at !== undefined && stepNow(person).at === 'sofa';
+
+function holdOf(person: Person): Hold {
+  const step = stepNow(person);
+  if (step.at === 'sofa')
+    return person.plan.at === undefined ? (step.carry ?? 'nothing') : 'nothing';
+  if (person.plan.at === undefined) return step.carry ?? 'nothing';
+  return step.hold ?? (step.meet || step.pair ? step.carry : undefined) ?? 'nothing';
+}
+
+function personPicture(scene: Scene, clock: Clock, person: Person): PersonPicture {
+  const step = stepNow(person);
+  const pose: PersonPose = onLink(person.pos)
+    ? 'climb'
+    : person.motion === 'walk'
+      ? 'walk'
+      : person.plan.at === undefined
+        ? 'stand'
+        : step.pose;
+  const timing = PERSON_STEPS[pose];
+  return {
+    ...pointOf(person.pos),
+    pose,
+    facing: person.facing,
+    step: timing && !scene.calm ? clock.count(timing[0]) % timing[1] : stepOf(person),
+    hold: holdOf(person),
+    blink: !scene.calm && clock.on(person.id === 'her' ? BLINK_HER : BLINK_HIM),
+  };
+}
+
+function pairPicture(scene: Scene, clock: Clock): PairPicture | undefined {
+  const { her, him } = scene;
+  const pose = stepNow(her).pair;
+  if (!pose || stepNow(him).pair !== pose || scene.calm) return undefined;
+  if (her.plan.at === undefined || him.plan.at === undefined) return undefined;
+  if (her.plan.occasion !== him.plan.occasion || startOf(her) === undefined) return undefined;
+  const a = pointOf(her.pos);
+  const b = pointOf(him.pos);
+  const timing = PAIR_STEPS[pose];
+  return {
+    x: Math.round((a.x + b.x) / 2),
+    feetY: a.feetY,
+    pose,
+    step: timing ? clock.count(timing[0]) % timing[1] : 0,
+  };
+}
+
+function sofaPicture(scene: Scene, clock: Clock): SofaPicture | undefined {
+  const { her, him } = scene;
+  if (!seatedNow(her) || !seatedNow(him)) return undefined;
+  const hers = stepNow(her).pose;
+  const his = stepNow(him).pose;
+  const pose =
+    hers === 'sofaRead' && his === 'sofaRead'
+      ? 'read'
+      : hers === 'sofaDrink' && his === 'sofaRead'
+        ? 'idle'
+        : 'rest';
+  return scene.calm ? stillSofa(pose) : sofaMoves(clock, pose);
+}
+
+function catPicture(scene: Scene, clock: Clock): CatPicture {
+  const { cat } = scene;
+  const step = stepNow(cat);
+  const at = pointOf(cat.pos);
+  const feetY = Math.round(at.feetY - cat.lift);
+  const here = PLACES[step.at as keyof typeof PLACES];
+  const jumping = !onLink(cat.pos) && cat.motion === 'still' && cat.plan.at === undefined;
+  let pose: CatPicture['pose'] = onLink(cat.pos)
+    ? 'climb'
+    : cat.motion === 'walk'
+      ? 'walk'
+      : jumping && (cat.lift > 0 || here.floor === cat.pos.floor)
+        ? 'jump'
+        : step.pose;
+  if (pose === 'eat' && scene.catFood === 0) pose = 'sit';
+  let picture = pose === 'walk' || pose === 'climb' ? stepOf(cat) : 0;
+  const timing = CAT_STEPS[pose];
+  if (!scene.calm) {
+    if (timing) picture = clock.count(timing[0]) % timing[1];
+    if (pose === 'sleep') picture = clock.count(BREATH_MS) % 2;
+    if (pose === 'jump') picture = cat.lift > 4 ? 1 : 0;
+  }
+  return { x: at.x, feetY, pose, facing: cat.facing, step: picture };
+}
+
+function cups(
+  scene: Scene,
+  clock: Clock,
+  sofa: SofaPicture | undefined,
+  pair: PairPicture | undefined,
+) {
+  const list: CupPicture[] = [];
+  for (const who of ['her', 'him'] as const) {
+    const filled = scene.cups[who];
+    if (filled === undefined) continue;
+    const person = scene[who];
+    const age = scene.calm ? 0 : scene.now - filled;
+    let heat: CupPicture['heat'] = age < HOT_SECONDS ? 2 : age < WARM_SECONDS ? 1 : 0;
+    if (heat) clock.until((filled + (heat === 2 ? HOT_SECONDS : WARM_SECONDS)) * 1000);
+
+    const side = who === 'her' ? -1 : 1;
+    const drinks = seatedNow(person) && stepNow(person).pose === 'sofaDrink';
+    const inSofa = sofa ? (who === 'her' ? sofa.pose !== 'read' : sofa.pose === 'rest') : drinks;
+    let where: CupPicture['where'] = 'table';
+    let { x, y } = who === 'her' ? TABLE_MUGS.hers : TABLE_MUGS.his;
+    if (inSofa) {
+      where = 'sofa';
+      x = SOFA.x + (who === 'her' ? (sofa?.pose === 'idle' ? -12 : -9) : 6);
+      y = SOFA.seat - (who === 'her' ? 1 : 2);
+      if (sofa && (who === 'her' ? sofa.sipHer : sofa.sipHim)) heat = 0;
+    } else if (holdOf(person) === 'mug') {
+      where = 'hand';
+      const at = pointOf(person.pos);
+      const facing = person.facing === 'left' ? -1 : person.facing === 'right' ? 1 : side;
+      x = pair?.pose === 'handOver' ? pair.x : Math.round(at.x) + facing * 6;
+      y = Math.round(at.feetY) - 20;
+      // No steam across a face.
+      if (stepNow(person).pose === 'drink' && person.plan.at !== undefined) heat = 0;
+    }
+    list.push({ who, x, y, heat, where });
+  }
+  return list;
+}
+
+export function roomOf(person: Person): RoomName {
+  const { pos } = person;
+  if (onLink(pos)) {
+    const { x, feetY } = pointOf(pos);
+    if (pos.link === 'kitchenLadder') return feetY < 178 ? 'kitchen' : 'music';
+    if (pos.link === 'balconyLadder') return feetY < 178 ? 'balcony' : 'computer';
+    return feetY < 150 ? 'attic' : groundRoom(x);
+  }
+  // Only the cat gets onto the roof.
+  return pos.floor === 'ground' || pos.floor === 'roof' ? groundRoom(pos.x) : pos.floor;
+}
+
+/** Focus: the hall, and a small room while someone is in it. A break: everywhere. Else half. */
+function lamps(scene: Scene): Record<RoomName, boolean> {
+  const rest = scene.mood === 'rest';
+  const half = scene.mood === 'idle';
+  const lit = {
+    hall: true,
+    kitchen: rest || (scene.mood === 'focus' && scene.endingSoon),
+    music: rest || half,
+    computer: rest || half,
+    balcony: rest,
+    attic: rest,
+  };
+  lit[roomOf(scene.her)] = true;
+  lit[roomOf(scene.him)] = true;
+  return lit;
+}
+
+export function compose(scene: Scene): LifePicture {
+  const clock = clockAt(Math.round(scene.now * 1000));
+  const her = personPicture(scene, clock, scene.her);
+  const him = personPicture(scene, clock, scene.him);
+  // Two who pass each other: the one behind is drawn a little higher.
+  if (her.pose === 'walk' && him.pose === 'walk' && her.feetY === him.feetY) {
+    if (her.facing !== him.facing && Math.abs(her.x - him.x) < 14) him.feetY -= 3;
+  }
+  const pair = pairPicture(scene, clock);
+  const sofa = sofaPicture(scene, clock);
+  const cat = catPicture(scene, clock);
+  const mugs = cups(scene, clock, sofa, pair);
+
+  const lifted = her.hold === 'teapot' || him.hold === 'teapot';
+  const boiling = scene.kettleOn && !lifted;
+  const dancing = pair?.pose === 'dance';
+  const playing = pair?.pose === 'playGame' || her.pose === 'type' || him.pose === 'type';
+  const loops = boiling || dancing || playing || scene.music || mugs.some((cup) => cup.heat > 0);
+
+  let holdMs = Infinity;
+  let loop = 0;
+  if (!scene.calm) {
+    if (loops) loop = clock.count(LOOP_MS) % 4;
+    for (const person of [scene.her, scene.him]) {
+      const start = startOf(person);
+      const step = stepNow(person);
+      if (person.plan.done || person.plan.at === undefined) continue;
+      const end =
+        start === undefined
+          ? person.plan.at + PATIENCE
+          : start + secondsOf(step, person.plan.occasion.share);
+      clock.until(end * 1000);
+    }
+    const { plan } = scene.cat;
+    if (!plan.done && plan.at !== undefined) {
+      clock.until((plan.at + secondsOf(stepNow(scene.cat), plan.occasion.share)) * 1000);
+    }
+    if (scene.nextChange > scene.now) clock.until(scene.nextChange * 1000);
+    const moving =
+      [scene.her, scene.him, scene.cat].some((a) => a.motion !== 'still') || cat.pose === 'jump';
+    holdMs = moving ? MOVING_MS : clock.holdMs;
+  }
+
+  return {
+    her,
+    him,
+    ...(pair ? { pair } : {}),
+    ...(sofa ? { sofa } : {}),
+    cat,
+    cups: mugs,
+    catFood: scene.catFood,
+    kettle: { boiling, lifted },
+    dancing,
+    playing,
+    screen: playing ? 'game' : scene.mood === 'focus' ? 'cat' : 'off',
+    lit: lamps(scene),
+    loop,
+    holdMs,
+  };
+}

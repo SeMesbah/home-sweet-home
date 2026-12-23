@@ -1,227 +1,321 @@
 import { describe, expect, it } from 'vitest';
+import { LINKS, PLACES, WALKS, type FloorId } from '../house/map';
 import type { Mood } from '../mood';
-import { ACTORS, CATALOGUE, dayPart, type Activity, type ActorId } from './activities';
-import { BODY, MAX_STEP, PATIENCE, WALK_SPEED, createLife, nearest, type Life } from './life';
-import { SPOTS, type Spot } from './places';
-import { inSight } from './sight';
-import { blocked, findRoute } from './routes';
+import { ACTIVITIES, named } from './activities';
+import { PAIR_APART } from './agents';
+import { createLife, TRIP_EVERY, type Life, type LifeInputs } from './life';
+import type { LifePicture, PersonPicture } from './picture';
+import { WAIT_ASIDE } from './ways';
 
-const DT = 0.2;
+const WHO = ['her', 'him'] as const;
 
-/** A real day: 25 minutes of focus, 5 of rest, a long rest after every fourth round, pauses now and then. */
+/** 25 minutes of focus, 5 of rest, a long rest after every fourth round, pauses now and then. */
 function day(hours: number): { mood: Mood; seconds: number }[] {
-  const phases: { mood: Mood; seconds: number }[] = [{ mood: 'idle', seconds: 120 }];
-  for (let round = 1, total = 120; total < hours * 3600; round++) {
+  const phases: { mood: Mood; seconds: number }[] = [{ mood: 'idle', seconds: 400 }];
+  for (let round = 1, total = 400; total < hours * 3600; round++) {
     const rest = round % 4 ? 300 : 900;
     phases.push({ mood: 'focus', seconds: 1500 }, { mood: 'rest', seconds: rest });
-    if (round % 3 === 0) phases.push({ mood: 'idle', seconds: 200 });
+    if (round % 3 === 0) phases.push({ mood: 'idle', seconds: 600 });
     total += 1500 + rest;
   }
   return phases;
 }
 
-const SEATS: Spot[] = Object.values(SPOTS).filter(
-  (s: Spot) => s.y > 0 || s.from.x !== s.x || s.from.z !== s.z,
-);
-
-/** Positions are free floor unless someone is on a seat or stepping on or off one. */
-const onFurniture = (life: Life, id: ActorId) => {
-  const { x, z } = life.actors[id];
-  return SEATS.some((s) => {
-    const dx = s.x - s.from.x;
-    const dz = s.z - s.from.z;
-    const along = ((x - s.from.x) * dx + (z - s.from.z) * dz) / (dx * dx + dz * dz || 1);
-    const t = Math.max(0, Math.min(1, along));
-    return Math.hypot(x - s.from.x - dx * t, z - s.from.z - dz * t) < 0.01;
-  });
-};
-
-const shared = (activity: Activity) => activity.roles.filter((r) => r.who === 'person').length > 1;
-
-function simulate(seed: number, hours: number, startHour: number) {
-  const life = createLife(seed);
-  const problems: string[] = [];
-  const trace: string[] = [];
-  const kettles: number[] = [];
-  const seen = new Set<string>();
-  let changes = 0;
-  let steps = 0;
-  let catSeen = 0;
-  let now = 0;
-  for (const { mood, seconds } of day(hours)) {
-    let previous = ACTORS.map((id) => life.actors[id].activity);
-    let lastChange: number | undefined;
-    let busyFor = 0;
-    let kettleAt: number | undefined;
-    let arrivedAt: number | undefined;
-    for (let t = DT; t <= seconds; t += DT) {
-      now += DT;
-      const hour = Math.floor(startHour + now / 3600) % 24;
-      const endingSoon = mood === 'focus' && seconds - t <= 60;
-      const before = ACTORS.map((id) => ({ x: life.actors[id].x, z: life.actors[id].z }));
-      life.update(DT, { mood, endingSoon, calm: false, hour });
-      const report = (text: string) =>
-        problems.push(`seed ${seed} ${mood} at ${now.toFixed(1)}: ${text}`);
-
-      const changed = ACTORS.filter((id, i) => life.actors[id].activity !== previous[i]);
-      previous = ACTORS.map((id) => life.actors[id].activity);
-      if (changed.length) {
-        const started = [...new Set(changed.map((id) => life.actors[id].activity))];
-        for (const activity of started) {
-          seen.add(activity.name);
-          if (activity.name !== 'kettle' && activity.rest !== (mood === 'rest'))
-            report(`${activity.name} does not fit the mood`);
-          if (activity.parts && !activity.parts.includes(dayPart(hour)))
-            report(`${activity.name} does not fit ${dayPart(hour)}`);
-          // Partners arrive in an activity together.
-          const members = ACTORS.filter((id) => life.actors[id].activity === activity);
-          if (shared(activity) && members.filter((id) => id !== 'cat').length !== 2)
-            report(`${activity.name} has ${members.join()}`);
-        }
-        if (mood !== 'rest' && t > DT * 1.5) {
-          if (started.length > 1)
-            report(`${started.map((a) => a.name).join(' and ')} started together`);
-          changes++;
-          if (mood === 'focus' && lastChange !== undefined) {
-            const gap = t - lastChange;
-            if (gap < 39.9 || (!endingSoon && gap > 150))
-              report(`${gap.toFixed(1)} s between changes`);
-          }
-        }
-        lastChange = t;
-      }
-
-      ACTORS.forEach((id, i) => {
-        const actor = life.actors[id];
-        const speed =
-          Math.hypot(
-            actor.x - (before[i] as { x: number; z: number }).x,
-            actor.z - (before[i] as { x: number; z: number }).z,
-          ) / DT;
-        if (now > DT && speed > WALK_SPEED + 1e-6) report(`${id} moved at ${speed.toFixed(2)}`);
-        if (actor.pose === 'walk' && !onFurniture(life, id)) {
-          if (blocked(actor.x, actor.z, BODY[id] - 0.06)) report(`${id} walks into furniture`);
-        }
-        for (const other of ACTORS.slice(i + 1)) {
-          const o = life.actors[other];
-          const d = Math.hypot(actor.x - o.x, actor.z - o.z);
-          // The cat may climb onto someone's lap.
-          const onLap = other === 'cat' && o.y > 0.2 && actor.y > 0;
-          if (d < nearest(id, other) - 0.03 && !onLap)
-            report(
-              `${id} inside ${other}: ${d.toFixed(2)} ${actor.activity.name} ${actor.pose} ${actor.x.toFixed(2)},${actor.z.toFixed(2)},${actor.y.toFixed(2)} / ${o.activity.name} ${o.pose} ${o.x.toFixed(2)},${o.z.toFixed(2)},${o.y.toFixed(2)}`,
-            );
-        }
-      });
-      const { cat } = life.actors;
-      steps++;
-      if (inSight(cat.x, cat.y, cat.z)) catSeen++;
-      const laps = [life.actors.personA, life.actors.personB];
-      if (cat.y > 0.7 && !cat.busy && !laps.some((p) => Math.hypot(p.x - cat.x, p.z - cat.z) < 0.5))
-        problems.push(`seed ${seed} at ${now.toFixed(1)}: the cat sits on nobody's lap`);
-      if (!ACTORS.some((id) => life.actors[id].busy)) arrivedAt ??= t;
-      busyFor = ACTORS.some((id) => life.actors[id].busy) ? busyFor + DT : 0;
-      if (busyFor > PATIENCE * 2.5) {
-        report(`stuck: ${ACTORS.map((id) => life.actors[id].activity.name).join()}`);
-        busyFor = 0;
-      }
-      if (endingSoon && life.kettle) kettleAt ??= 60 - (seconds - t);
-      if (t % 20 < DT) trace.push(ACTORS.map((id) => life.actors[id].x.toFixed(3)).join());
-    }
-    // Everyone has arrived soon after the mood changed.
-    if ((arrivedAt ?? Infinity) > 21)
-      problems.push(`seed ${seed} ${mood} until ${now.toFixed(0)}: settled after ${arrivedAt} s`);
-    if (mood === 'focus') kettles.push(kettleAt ?? Infinity);
+/** Where someone may stand still: at a named place, in a pair, or waiting beside a link. */
+const stops = new Set<string>();
+for (const { floor, x } of Object.values(PLACES)) {
+  for (const dx of [0, -PAIR_APART, PAIR_APART]) stops.add(`${floor} ${x + dx}`);
+}
+for (const { lower, upper, footX, topX } of Object.values(LINKS)) {
+  for (const dx of [0, -WAIT_ASIDE, WAIT_ASIDE]) {
+    stops.add(`${lower} ${footX + dx}`);
+    stops.add(`${upper} ${topX + dx}`);
   }
-  return {
-    problems: problems.slice(0, 8),
-    trace: trace.join(),
-    changes,
-    kettles,
-    seen,
-    catSeen: catSeen / steps,
-  };
 }
 
-describe('life in the library', () => {
-  const seenAnywhere = new Set<string>();
+const floorAt = (feetY: number) =>
+  (Object.keys(WALKS) as FloorId[]).find(
+    (f) => WALKS[f].feetY === feetY && (f !== 'balcony' || feetY === 147),
+  );
 
-  it.each([
-    [1, 8],
-    [7, 9],
-    [42, 16],
-    [1234, 21],
-  ])(
-    'lives through 8 hours without trouble (seed %i, from %i:00)',
+const linkAt = ({ feetY, x }: PersonPicture) =>
+  Object.entries(LINKS).find(([, { lower, upper, footX, topX }]) => {
+    const share = (WALKS[lower].feetY - feetY) / (WALKS[lower].feetY - WALKS[upper].feetY);
+    return share > -0.01 && share < 1.01 && Math.abs(footX + (topX - footX) * share - x) < 1;
+  })?.[0];
+
+/** What must hold in every picture, whatever happens. */
+function faults({ her, him, cups, pair }: LifePicture): string[] {
+  const found: string[] = [];
+  for (const one of [her, him]) {
+    if (one.pose === 'climb') {
+      if (!linkAt(one)) found.push(`climbs in the air at ${one.x},${one.feetY}`);
+      continue;
+    }
+    const seated = one.pose === 'sofaRead' || one.pose === 'sofaDrink';
+    // Passing each other, the one behind is drawn 3 pixels higher.
+    const behind = one.pose === 'walk' && !floorAt(one.feetY) ? 3 : 0;
+    const floor = floorAt(seated ? 208 : one.feetY + behind);
+    if (!floor) {
+      found.push(`${one.pose} on no floor at ${one.x},${one.feetY}`);
+      continue;
+    }
+    const { x0, x1 } = WALKS[floor];
+    if (one.x < x0 || one.x > x1) found.push(`${one.pose} outside ${floor} at ${one.x}`);
+    if (one.pose !== 'walk' && !stops.has(`${floor} ${one.x}`))
+      found.push(`${one.pose} stops at ${floor} ${one.x}`);
+  }
+  if (her.pose === 'climb' && him.pose === 'climb' && linkAt(her) === linkAt(him))
+    found.push(`two on the ${linkAt(her)}`);
+  if (new Set(cups.map((c) => c.who)).size !== cups.length) found.push('two cups in one hand');
+  for (const cup of cups) {
+    if (cup.where === 'hand' && !pair && (cup.who === 'her' ? her : him).hold !== 'mug')
+      found.push(`${cup.who}: a floating cup`);
+  }
+  return found;
+}
+
+interface Seen {
+  faults: string[];
+  activities: Set<string>;
+  /** How often the cat ate and went out, by mode. */
+  eats: Record<Mood, number>;
+  outings: Record<Mood, number>;
+}
+
+function simulate(seed: number, startHour: number, hours = 8): Seen {
+  const life = createLife(seed);
+  const seen: Seen = {
+    faults: [],
+    activities: new Set(),
+    eats: { focus: 0, rest: 0, idle: 0 },
+    outings: { focus: 0, rest: 0, idle: 0 },
+  };
+  let now = 0;
+  let wasEating = false;
+  let wasOut = false;
+  for (const { mood, seconds } of day(hours)) {
+    const inHall = { her: false, him: false, cat: false };
+    const lastTrip = { people: 0, cat: 0 };
+    let same = { doing: '', since: 0 };
+    const walking = { her: 0, him: 0, cat: 0 };
+    for (let t = 1; t <= seconds; t++) {
+      now++;
+      const hour = Math.floor(startHour + now / 3600) % 24;
+      const endingSoon = mood === 'focus' && seconds - t <= 60;
+      const music = Math.floor(now / 1800) % 2 === 1;
+      life.update(1, { mood, endingSoon, calm: false, hour, music });
+      const { picture, doing } = life;
+      const say = (text: string) =>
+        seen.faults.push(`seed ${seed} ${mood} ${now} s (+${t}): ${text}`);
+      faults(picture).forEach(say);
+
+      for (const id of [...WHO, 'cat'] as const) {
+        const name = doing[id];
+        seen.activities.add(name);
+        if (name !== 'home' && name !== 'kettle' && !named(name).modes.includes(mood))
+          say(`${name} during ${mood}`);
+        const { x, feetY, pose } = picture[id];
+        walking[id] = pose === 'walk' || pose === 'climb' ? walking[id] + 1 : 0;
+        if (walking[id] === 90) say(`${id} walks for ever`);
+
+        const here = (feetY === 208 || feetY === 205 || feetY === 197) && x >= 131 && x < 349;
+        // The cat on the books or the keyboard is still where it was.
+        const hall = id === 'cat' ? here || (x >= 131 && x < 349 && feetY > 150) : here;
+        if (mood === 'focus' && inHall[id] && !hall && pose !== 'jump' && name !== 'kettle') {
+          const kind = id === 'cat' ? 'cat' : 'people';
+          if (t - lastTrip[kind] < TRIP_EVERY) say(`${id} leaves the hall again for ${name}`);
+          lastTrip[kind] = t;
+        }
+        inHall[id] = hall;
+      }
+
+      const { cat } = picture;
+      if (mood === 'focus' && t === 45) {
+        if (picture.sofa?.pose !== 'read')
+          say(`not settled: ${picture.her.pose} ${picture.him.pose}`);
+        if (cat.pose === 'walk' || cat.pose === 'climb') say('the cat is still on its way');
+      }
+      if (mood === 'rest' && t === 45 && doing.her !== doing.him) say('they have not met');
+      const all = `${doing.her} ${doing.him}`;
+      if (all !== same.doing) same = { doing: all, since: t };
+      if (mood !== 'focus' && t - same.since === 420) say(`nothing new for 7 minutes: ${all}`);
+
+      const eating = cat.pose === 'eat';
+      const out = cat.pose === 'gaze' && (cat.x < 80 || cat.feetY < 140);
+      if (eating && !wasEating) seen.eats[mood]++;
+      if (out && !wasOut) seen.outings[mood]++;
+      wasEating = eating;
+      wasOut = out;
+    }
+  }
+  seen.faults = seen.faults.slice(0, 8);
+  return seen;
+}
+
+describe('a day in the house', () => {
+  const runs: Seen[] = [];
+
+  it.each(Array.from({ length: 20 }, (_, i) => [i + 1, (i * 7 + 8) % 24]))(
+    'goes by without trouble (seed %i, from %i:00)',
     (seed, hour) => {
-      const { problems, changes, kettles, seen, catSeen } = simulate(seed, 8, hour);
-      expect(catSeen).toBeGreaterThan(0.8);
-      seen.forEach((name) => seenAnywhere.add(name));
-      expect(problems).toEqual([]);
-      expect(changes).toBeGreaterThan(200);
-      expect(Math.max(...kettles)).toBeLessThan(58);
-      expect(seen.size).toBeGreaterThanOrEqual(8);
+      const seen = simulate(seed, hour);
+      runs.push(seen);
+      expect(seen.faults).toEqual([]);
     },
-    60_000,
+    30_000,
   );
 
   it('gets round to every activity', () => {
-    expect(CATALOGUE.map((a) => a.name).filter((n) => !seenAnywhere.has(n))).toEqual([]);
+    const all = new Set(runs.flatMap((r) => [...r.activities]));
+    expect(ACTIVITIES.map((a) => a.name).filter((n) => !all.has(n))).toEqual([]);
+  });
+
+  it('has the cat eat and go out in every mode', () => {
+    for (const mood of ['focus', 'rest', 'idle'] as const) {
+      const total = (count: 'eats' | 'outings') => runs.reduce((sum, r) => sum + r[count][mood], 0);
+      expect(total('eats'), `eats in ${mood}`).toBeGreaterThan(5);
+      expect(total('outings'), `goes out in ${mood}`).toBeGreaterThan(5);
+    }
+  });
+});
+
+const INPUTS: LifeInputs = { mood: 'rest', endingSoon: false, calm: false, hour: 20 };
+
+/** Runs until the picture shows what is asked for, and says after how long. */
+function runUntil(life: Life, inputs: LifeInputs, wanted: (p: LifePicture) => boolean) {
+  for (let steps = 0; steps < 200_000; steps++) {
+    life.update(0.2, inputs);
+    if (wanted(life.picture)) return steps;
+  }
+  throw new Error('it never happened');
+}
+
+/** The bell: nobody jumps, nothing floats, and 45 seconds later both sit and read. */
+function ringAndCheck(life: Life) {
+  let before = life.picture;
+  for (let step = 1; step <= 225; step++) {
+    life.update(0.2, { ...INPUTS, mood: 'focus' });
+    const after = life.picture;
+    expect(faults(after)).toEqual([]);
+    expect(after.pair).toBeUndefined();
+    for (const id of WHO) {
+      // Sitting down and getting up are the only jumps.
+      if (after[id].pose.startsWith('sofa') || before[id].pose.startsWith('sofa')) continue;
+      const moved = Math.hypot(after[id].x - before[id].x, after[id].feetY - before[id].feetY);
+      expect(moved).toBeLessThanOrEqual(18 * 0.2 + 3.01);
+    }
+    before = after;
+  }
+  expect(before.sofa?.pose).toBe('read');
+}
+
+describe('a change of mode', () => {
+  it('finds someone halfway up a ladder and brings them home', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const life = createLife(seed);
+      runUntil(life, INPUTS, (p) =>
+        WHO.some((id) => p[id].pose === 'climb' && p[id].feetY > 165 && p[id].feetY < 190),
+      );
+      ringAndCheck(life);
+    }
+  });
+
+  it.each(['handOver', 'dance'] as const)(
+    'leaves two whole people at every moment of a %s',
+    (pose) => {
+      // The seed that gets there first, so that replaying it stays quick.
+      const first = [1, 2, 3, 4, 5, 6, 7, 8]
+        .map((seed) => ({
+          seed,
+          at: runUntil(createLife(seed), INPUTS, (p) => p.pair?.pose === pose),
+        }))
+        .reduce((a, b) => (b.at < a.at ? b : a));
+      const probe = createLife(first.seed);
+      for (let i = 0; i <= first.at; i++) probe.update(0.2, INPUTS);
+      let lasts = 1;
+      while (probe.picture.pair?.pose === pose) {
+        probe.update(0.2, INPUTS);
+        lasts++;
+      }
+      expect(lasts).toBeGreaterThan(5);
+      // Every 0.2 s of a handover; a dance is long and alike, so its start and every second.
+      for (let k = 0; k <= lasts; k += k < 20 ? 1 : 5) {
+        const life = createLife(first.seed);
+        for (let i = 0; i <= first.at + k; i++) life.update(0.2, INPUTS);
+        ringAndCheck(life);
+      }
+    },
+  );
+});
+
+describe('the rest of life', () => {
+  it('places everyone at once after a long pause', () => {
+    const life = createLife(5);
+    runUntil(life, INPUTS, (p) => p.her.pose === 'climb' || p.him.pose === 'climb');
+    life.update(3600, { ...INPUTS, mood: 'focus' });
+    expect(life.picture.sofa?.pose).toBe('read');
+    expect(life.picture.cat.pose).toBe('sleep');
+    life.update(60, INPUTS);
+    expect(life.picture.sofa?.pose).toBe('rest');
+  });
+
+  it('shows one fixed picture with less movement', () => {
+    const life = createLife(5);
+    for (const [mood, pose] of [
+      ['focus', 'read'],
+      ['rest', 'rest'],
+      ['idle', 'idle'],
+    ] as const) {
+      life.update(1, { ...INPUTS, mood, calm: true });
+      const before = life.picture;
+      expect(before.sofa?.pose).toBe(pose);
+      expect(before.holdMs).toBe(Infinity);
+      for (let i = 0; i < 100; i++) life.update(3, { ...INPUTS, mood, calm: true });
+      expect(life.picture).toEqual(before);
+    }
+    life.update(1, { ...INPUTS, mood: 'focus', endingSoon: true, calm: true });
+    expect(life.picture.kettle.boiling).toBe(true);
+    expect(life.picture.lit.kitchen).toBe(true);
+  });
+
+  it('puts the kettle on before the bell', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const life = createLife(seed);
+      for (let t = 0; t < 1500; t += 0.5) {
+        life.update(0.5, { ...INPUTS, mood: 'focus', endingSoon: t >= 1440 });
+      }
+      expect(life.picture.kettle.boiling, `seed ${seed}`).toBe(true);
+    }
+  });
+
+  it('gives hot coffee that cools down', () => {
+    const life = createLife(5);
+    const focus = { ...INPUTS, mood: 'focus' } as const;
+    // Placed in a break: both have just filled their mugs, and stay on the sofa at the bell.
+    life.update(0.2, INPUTS);
+    const heats = () => life.picture.cups.map((c) => c.heat);
+    expect(heats()).toEqual([2, 2]);
+    const wait = (seconds: number) => {
+      for (let t = 0; t < seconds; t++) life.update(1, focus);
+    };
+    wait(121);
+    expect(heats().every((h) => h <= 2)).toBe(true);
+    wait(200);
+    expect(heats().every((h) => h === 0 || h === 2)).toBe(true);
   });
 
   it('gives the same life for the same seed, and another for another', () => {
-    expect(simulate(3, 1, 9).trace).toBe(simulate(3, 1, 9).trace);
-    expect(simulate(3, 1, 9).trace).not.toBe(simulate(4, 1, 9).trace);
-  });
-
-  const inputs = { mood: 'focus', endingSoon: false, calm: false, hour: 10 } as const;
-
-  it('does not jump after a long pause', () => {
-    const life = createLife(5);
-    life.update(DT, inputs);
-    life.update(DT, { ...inputs, mood: 'rest' });
-    const before = ACTORS.map((id) => ({ x: life.actors[id].x, z: life.actors[id].z }));
-    life.update(3600, { ...inputs, mood: 'rest' });
-    ACTORS.forEach((id, i) => {
-      const moved = Math.hypot(
-        life.actors[id].x - (before[i] as { x: number; z: number }).x,
-        life.actors[id].z - (before[i] as { x: number; z: number }).z,
-      );
-      expect(moved).toBeLessThanOrEqual(WALK_SPEED * MAX_STEP + 1e-6);
-    });
-  });
-
-  it('places everyone at once when motion is reduced', () => {
-    const life = createLife(5);
-    life.update(DT, { ...inputs, calm: true });
-    expect(life.actors.personA.pose).toBe('sit');
-    life.update(DT, { ...inputs, calm: true, mood: 'rest' });
-    for (const id of ACTORS) expect(life.actors[id].activity.rest).toBe(true);
-    expect([life.actors.personA.x, life.actors.personB.x].sort((a, b) => a - b)).toEqual([
-      SPOTS.sofaLeft.x,
-      SPOTS.sofaRight.x,
-    ]);
-    expect(ACTORS.some((id) => life.actors[id].busy)).toBe(false);
-    life.update(DT, { ...inputs, calm: true, endingSoon: true });
-    expect(life.kettle).toBe(true);
-  });
-
-  it('keeps every place of the cat in plain sight, except the ways out', () => {
-    const places = CATALOGUE.flatMap((a) => a.roles.filter((r) => r.who === 'cat'))
-      .map((r) => (r.steps[r.steps.length - 1] as { at: keyof typeof SPOTS }).at)
-      .filter((at) => !at.startsWith('out'));
-    const hidden = [...new Set(places)].filter((at) => {
-      const { x, y, z } = SPOTS[at] as Spot;
-      return !inSight(x, y, z);
-    });
-    expect(hidden).toEqual([]);
-  });
-
-  it('can walk from every spot to every other', () => {
-    for (const [a, from] of Object.entries(SPOTS)) {
-      for (const [b, to] of Object.entries(SPOTS)) {
-        expect(findRoute(from.from, to.from, BODY.personA), `${a} to ${b}`).toBeDefined();
+    const trace = (seed: number) => {
+      const life = createLife(seed);
+      const lines: string[] = [];
+      for (let i = 0; i < 1800; i++) {
+        life.update(1, INPUTS);
+        lines.push(JSON.stringify(life.picture));
       }
-    }
+      return lines.join();
+    };
+    expect(trace(3)).toBe(trace(3));
+    expect(trace(3)).not.toBe(trace(4));
   });
 });

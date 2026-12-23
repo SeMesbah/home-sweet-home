@@ -1,516 +1,384 @@
+/**
+ * The life in the house, without drawing. It decides what the couple and the cat do; `ways` takes
+ * them there and `compose` says what is to be seen. The same seed gives the same life.
+ */
+
 import { seededRandom } from '../../core/random';
 import type { Mood } from '../mood';
+import { dayPart, isTrip, named, type Activity, type DayPart, type Step } from './activities';
 import {
-  ACTORS,
-  CATALOGUE,
-  PUT_KETTLE_ON,
-  dayPart,
-  named,
-  type Activity,
-  type ActorId,
-  type DayPart,
-  type Pose,
-  type Prop,
-  type Role,
-  type Step,
-} from './activities';
-import { SPOTS, type Point, type Spot, type SpotName } from './places';
-import { findRoute, type Avoid } from './routes';
-
-export const WALK_SPEED = 0.7;
-/** After a long pause only this much time passes, so that nobody jumps. */
-export const MAX_STEP = 0.25;
-export const BODY: Record<ActorId, number> = { personA: 0.22, personB: 0.22, cat: 0.14 };
-/** How close two may come. */
-export const nearest = (a: ActorId, b: ActorId): number =>
-  a === 'cat' || b === 'cat' ? 0.32 : 0.45;
-/** Nobody waits longer than this for a partner. */
-export const PATIENCE = 30;
-/** This many activities pass before one of a kind comes round again, if there is a choice. */
-const MEMORY = 6;
-
-export interface Actor {
-  id: ActorId;
-  x: number;
-  y: number;
-  z: number;
-  face: number;
-  pose: Pose;
-  prop: Prop;
-  cover: boolean;
-  /** Steam rises from what they are doing. */
-  brewing: boolean;
-  activity: Activity;
-  /** True while on the way or busy with something that ends by itself. */
-  busy: boolean;
-}
-
-/** One walk to a place and what is done there. */
-type Task =
-  | { kind: 'walk'; to: Point; carry: Prop; path?: Point[] }
-  | { kind: 'enter'; spot: Spot; carry: Prop }
-  | { kind: 'leave'; to: Point }
-  | { kind: 'do'; step: Step; left: number; meeting?: number };
-
-interface Body extends Actor {
-  tasks: Task[];
-  /** Where to step out to, while inside furniture. */
-  exit: Point | null;
-  waited: number;
-  retryAt: number;
-  /** Those sharing the activity. */
-  partners: Body[];
-  /** How many meeting points have been reached. */
-  met: number;
-}
+  live,
+  liveCat,
+  plan,
+  putAt,
+  stepNow,
+  isLast,
+  type Cat,
+  type Occasion,
+  type Person,
+} from './agents';
+import { Chooser, crowds, fitting, uses } from './choose';
+import { compose, type Scene } from './compose';
+import type { CatPose, LifePicture, PersonPose, Who } from './picture';
+import type { Locks } from './ways';
 
 export interface LifeInputs {
   mood: Mood;
+  /** The last minute of focus. */
   endingSoon: boolean;
   calm: boolean;
   /** Local hour, 0 to 23. */
   hour: number;
+  /** Music is playing. */
+  music?: boolean;
 }
 
 export interface Life {
-  actors: Readonly<Record<ActorId, Actor>>;
-  /** The kettle stands on its hob and steams. */
-  kettle: boolean;
+  readonly picture: Readonly<LifePicture>;
   update(dt: number, inputs: LifeInputs): void;
+  /** The activities under way, by name. For tests and timelines. */
+  readonly doing: Readonly<Record<Who | 'cat', string>>;
 }
 
-function weighted<T>(random: () => number, list: readonly T[], weight: (item: T) => number): T {
-  let left = random() * list.reduce((sum, item) => sum + weight(item), 0);
-  return list.find((item) => (left -= weight(item)) <= 0) ?? (list[list.length - 1] as T);
-}
+/** After more than this without an update everyone is simply where they belong. */
+export const PAUSE_SECONDS = 5;
+const TICK = 0.25;
+/** At most one trip out of the hall in this time of focus; the cat has its own count. */
+export const TRIP_EVERY = 480;
+/** The walk to the door of the hall varies by some seconds, so the next trip is chosen later. */
+const TRIP_CHOICE = TRIP_EVERY + 30;
+/** A shared scene lasts at least this long once both are there. */
+const SCENE_SECONDS = 45;
+/** Within the last minute, the kettle waits this long for someone to be free. */
+const KETTLE_PATIENCE = 15;
+/** A kettle that is on keeps steaming this long into the break. */
+const KETTLE_AFTER = 40;
+const CUP_GONE = 900;
 
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
-const inside = (spot: Spot) => spot.y > 0 || distance(spot, spot.from) > 0.01;
-const fits = (activity: Activity, part: DayPart) => activity.parts?.includes(part) ?? true;
-const lastStep = (role: Role) => role.steps[role.steps.length - 1] as Step;
+/** Where they are when nothing has been decided: on the sofa, as the mode wants them. */
+const home = (mood: Mood, who: Who): Step<PersonPose> => ({
+  at: 'sofa',
+  pose: mood === 'rest' || (mood === 'idle' && who === 'her') ? 'sofaDrink' : 'sofaRead',
+  seconds: mood === 'focus' ? [Infinity, Infinity] : [SCENE_SECONDS, SCENE_SECONDS],
+});
+const occasionOf = (name: string, mood: Mood, share = 0): Occasion => ({
+  activity: { name, modes: [mood], who: 'one', roles: [], weight: 1 },
+  share,
+});
+const KETTLE: Step<PersonPose>[] = [
+  { at: 'stove', pose: 'stand', seconds: [2, 2], does: 'kettle' },
+  { at: 'stove', pose: 'stand', seconds: [Infinity, Infinity] },
+];
 
-/** The couple and their cat. The same seed gives the same life. */
 export function createLife(seed: number): Life {
   const random = seededRandom(seed);
   const between = (from: number, to: number) => from + random() * (to - from);
-  const body = (id: ActorId): Body => ({
+  const people = new Chooser(random);
+  const cats = new Chooser(random);
+  const locks: Locks = {};
+
+  const person = (id: Who): Person => ({
     id,
-    x: 0,
-    y: 0,
-    z: 0,
-    face: 0,
-    pose: 'stand',
-    prop: 'none',
-    cover: false,
-    brewing: false,
-    activity: named(id === 'cat' ? 'cat-sleeps-rug' : 'read-green'),
-    busy: false,
-    tasks: [],
-    exit: null,
-    waited: 0,
-    retryAt: 0,
-    partners: [],
-    met: 0,
+    small: false,
+    pos: { floor: 'ground', x: 206 },
+    facing: 'front',
+    walked: 0,
+    motion: 'still',
+    plan: plan(occasionOf('home', 'idle'), [home('idle', id)]),
+    partner: () => (id === 'her' ? scene.him : scene.her),
   });
-  const actors = { personA: body('personA'), personB: body('personB'), cat: body('cat') };
-  const everyone = ACTORS.map((id) => actors[id]);
-
-  let mood: Mood | undefined;
-  let soon = false;
-  let part: DayPart = 'morning';
-  let now = 0;
-  let changedAt = 0;
-  let gap = 0;
-  let lastChanged: ActorId = 'cat';
-  let kettleAsked = false;
-  let kettleUntil = 0;
-  const recent: string[] = [];
-
-  const changed = (activity: Activity) => {
-    changedAt = now;
-    const next = mood === 'focus' ? between(40, 90) : between(20, 45);
-    gap = Math.max(next, activity.lasts ?? 0);
-    recent.push(activity.kind);
-    if (recent.length > MEMORY) recent.shift();
+  const cat: Cat = {
+    id: 'cat',
+    small: true,
+    pos: { floor: 'ground', x: 240 },
+    facing: 'right',
+    walked: 0,
+    motion: 'still',
+    lift: 0,
+    plan: plan(occasionOf('cat-on-the-books', 'idle'), named('cat-on-the-books').catSteps ?? []),
   };
-  const busy = () => everyone.some((a) => a.busy);
-  /** Where each one is, or is heading. */
-  const spots = new Map<Body, SpotName>();
-  const lastSpotOf = (actor: Body): SpotName => spots.get(actor) ?? 'rugRight';
+  const scene: Scene = {
+    now: 0,
+    mood: 'idle',
+    calm: false,
+    music: false,
+    endingSoon: false,
+    her: person('her'),
+    him: person('him'),
+    cat,
+    cups: {},
+    catFood: 1,
+    kettleOn: false,
+    nextChange: 0,
+  };
+  const couple = [scene.her, scene.him] as const;
 
-  function start(actor: Body, activity: Activity, role: Role, partners: Body[]) {
-    const tasks: Task[] = [];
-    if (actor.exit) tasks.push({ kind: 'leave', to: actor.exit });
-    let at: SpotName | undefined;
-    for (const step of role.steps) {
-      const spot = SPOTS[step.at];
-      const carry = step.carry ?? 'none';
-      if (step.at !== at && !(role.seated && !at)) {
-        if (at && inside(SPOTS[at])) tasks.push({ kind: 'leave', to: SPOTS[at].from });
-        tasks.push({ kind: 'walk', to: spot.from, carry }, { kind: 'enter', spot, carry });
-      }
-      at = step.at;
-      tasks.push({ kind: 'do', step, left: step.seconds ?? Infinity });
-    }
-    // Someone already in place stays there.
-    if (role.seated && actor.exit) tasks.shift();
-    Object.assign(actor, { activity, tasks, partners, busy: true, waited: 0, met: 0 });
-    actor.brewing = false;
-    actor.cover = false;
-    actor.prop = 'none';
+  let started = false;
+  let part: DayPart = 'morning';
+  let lastTrip = 0;
+  let lastCatTrip = 0;
+  let soonSince: number | undefined;
+  let cook: Person | undefined;
+  let kettleUntil = 0;
+
+  const catBusyAt = (...places: string[]) => uses(scene.cat.plan.steps, ...places);
+
+  function give(who: Person, occasion: Occasion, steps: readonly Step<PersonPose>[]) {
+    who.plan = plan(occasion, steps);
+    // The warm spot and the keyboard belong to the people again.
+    const sofa = uses(steps, 'sofa') && catBusyAt('catOnSofa');
+    const desk = uses(steps, 'deskChair', 'desk') && catBusyAt('catKeyboard');
+    if (sofa || desk) giveCat(named('cat-on-the-books'));
   }
 
-  /** Puts someone straight into the finished pose, for the first picture and for reduced motion. */
-  function place(actor: Body, activity: Activity, role: Role) {
-    const step = lastStep(role);
-    const spot = SPOTS[step.at];
-    Object.assign(actor, {
-      activity,
-      x: spot.x,
-      y: spot.y,
-      z: spot.z,
-      face: spot.face,
-      pose: step.pose,
-      prop: step.prop ?? 'none',
-      cover: step.cover ?? false,
-      brewing: false,
-      busy: false,
-      tasks: [],
-      partners: [],
-      exit: inside(spot) ? spot.from : null,
-    });
+  function giveCat(activity: Activity) {
+    cat.plan = plan({ activity, share: random() }, activity.catSteps ?? []);
   }
 
-  /** Whether these spots are clear of everyone who is not taking part. */
-  function free(id: ActorId, role: Role, members: readonly Body[]) {
-    return role.steps.every(({ at }) => {
-      const spot = SPOTS[at];
-      return everyone.every((other) => {
-        if (other.id === id || members.includes(other)) return true;
-        const theirs = SPOTS[lastSpotOf(other)];
-        const room = nearest(id, other.id) + 0.12;
-        return [spot, spot.from].every(
-          (p) => distance(p, theirs) >= room && distance(p, theirs.from) >= room,
-        );
-      });
-    });
-  }
-
-  /** Nobody gets up while the cat is on their lap; the cat moves first. */
-  function pinned(actor: Body) {
-    if (mood === 'rest' || actor.id === 'cat') return false;
-    const theirs = SPOTS[lastSpotOf(actor)];
-    const cats = SPOTS[lastSpotOf(actors.cat)];
-    return cats.y > 0.6 && distance(cats, theirs) < 0.5;
-  }
-
-  /** Finds someone for every role, or nothing when it cannot be done now. */
-  function cast(activity: Activity, order: readonly Body[]): [Body, Role][] | undefined {
-    const cast: [Body, Role][] = [];
-    for (const role of activity.roles) {
-      const who = order.find((a) => {
-        if (cast.some(([taken]) => taken === a)) return false;
-        if ((a.id === 'cat') !== (role.who === 'cat')) return false;
-        const first = role.steps[0] as Step;
-        if (!role.seated) return !pinned(a);
-        return !a.busy && lastSpotOf(a) === first.at;
-      });
-      if (!who) return undefined;
-      cast.push([who, role]);
-    }
-    const members = cast.map(([a]) => a);
-    const clear = cast.every(([a, role]) => free(a.id, role, members));
-    return clear ? cast : undefined;
-  }
-
-  function perform(
-    activity: Activity,
-    roles: [Body, Role][],
-    set: (actor: Body, activity: Activity, role: Role, partners: Body[]) => void,
-  ) {
-    const members = roles.map(([a]) => a);
-    for (const [actor, role] of roles) {
-      spots.set(actor, lastStep(role).at);
-      set(actor, activity, role, members);
-    }
-  }
-
-  /** During a break each keeps to their own side, so that they never have to pass each other. */
-  const shuffled = () =>
-    everyone
-      .map((a) => ({
-        a,
-        key: mood === 'rest' ? a.x : random() + (a.id === lastChanged ? 1 : 0),
-      }))
-      .sort((x, y) => x.key - y.key)
-      .map(({ a }) => a);
-
-  /** Picks something new that fits the hour, preferring what has not been seen for a while. */
-  function pick(candidates: readonly Activity[]): [Activity, [Body, Role][]] | undefined {
-    const order = shuffled();
-    const possible = candidates
-      .filter((a) => fits(a, part))
-      .map((a) => [a, cast(a, order)] as const)
-      .filter((pair): pair is readonly [Activity, [Body, Role][]] => {
-        const roles = pair[1];
-        // Something has to change for someone.
-        return !!roles && roles.some(([actor]) => actor.activity !== pair[0]);
-      });
-    if (!possible.length) return undefined;
-    const fresh = possible.filter(([a]) => !recent.includes(a.kind));
-    const [activity, roles] = weighted(random, fresh.length ? fresh : possible, ([a]) => a.weight);
-    return [activity, roles];
-  }
-
-  /** The break scene, with the cat doing its own thing when the scene has no part for it. */
-  function scene(activity: Activity, roles: [Body, Role][], set: Parameters<typeof perform>[2]) {
-    perform(activity, roles, set);
-    if (roles.some(([a]) => a.id === 'cat')) return;
-    const alone = CATALOGUE.filter((a) => a.rest && a.roles.length === 1 && fits(a, part));
-    for (const other of [...alone].sort(() => random() - 0.5)) {
-      const role = cast(other, [actors.cat]);
-      if (!role) continue;
-      perform(other, role, set);
+  /** Starts an activity of one or both. */
+  function start(activity: Activity, who: Person = scene.her) {
+    const occasion: Occasion = { activity, share: random() };
+    if (activity.who === 'one') {
+      give(who, occasion, activity.roles[0] ?? []);
       return;
     }
+    const swapped = activity.swap === true && random() < 0.5;
+    const [hers, his] = swapped ? [...activity.roles].reverse() : activity.roles;
+    give(scene.her, occasion, hers ?? []);
+    give(scene.him, occasion, his ?? []);
+    if (activity.catSteps) giveCat(activity);
   }
 
-  function walkLength(actor: Body, to: SpotName) {
-    let from: Point = actor.exit ?? actor;
-    let length = 0;
-    for (const point of findRoute(from, SPOTS[to].from, BODY[actor.id]) ?? []) {
-      length += distance(from, point);
-      from = point;
-    }
-    return length;
+  const wanted = (activity: Activity) => {
+    let weight = activity.weight;
+    const does = activity.roles.flat().map((s) => s.does);
+    if (does.includes('feed') && scene.catFood === 0) weight *= 5;
+    if (scene.music && activity.roles.flat().some((s) => s.pair === 'dance')) weight *= 3;
+    if (scene.kettleOn && uses(activity.roles.flat(), 'counter', 'mugs', 'stove')) weight *= 4;
+    return weight;
+  };
+
+  function sharedScene() {
+    const found = people.pick(fitting(scene.mood, part, 'both'), wanted);
+    if (found) start(found);
   }
 
-  /** Everyone takes up something that fits the new mood. */
-  function regroup(set: Parameters<typeof perform>[2]) {
-    const byName = (name: string, order: Body[]) => {
-      const activity = named(name);
-      perform(
-        activity,
-        activity.roles.map((role, i) => [order[i] as Body, role]),
-        set,
-      );
-    };
-    // Each takes the side that keeps the longer of the two walks short.
-    const [a, b] = [actors.personA, actors.personB];
-    const [first, second] =
-      mood === 'rest' ? ['sofaLeft', 'sofaRight'] : ['greenChair', 'blueChair'];
-    const longest = (left: Body, right: Body) =>
-      Math.max(walkLength(left, first as SpotName), walkLength(right, second as SpotName));
-    const [left, right] = longest(a, b) <= longest(b, a) ? [a, b] : [b, a];
-    if (mood === 'rest') {
-      const drink =
-        part === 'night'
-          ? 'cocoa-blanket'
-          : part === 'evening'
-            ? 'tea-by-the-fire'
-            : 'coffee-together';
-      byName(drink, [left, right, actors.cat]);
-      changed(named(drink));
-    } else {
-      byName('read-green', [left]);
-      byName('read-blue', [right]);
-      byName('cat-sleeps-rug', [actors.cat]);
-      changed(named('read-green'));
-    }
+  function alone(who: Person): boolean {
+    const other = who.partner();
+    const list = fitting(scene.mood, part, 'one').filter((a) => !crowds(a, other));
+    const found = people.pick(list, wanted);
+    if (found) start(found, who);
+    return !!found;
   }
 
-  /** While someone works, one thing changes at a time. */
-  function quietChange() {
-    if (busy() || now - changedAt < gap) return;
-    // A trip out of the picture is short: the next change brings the cat back.
-    const away = actors.cat.activity.kind === 'cat-out';
-    const found = pick(
-      CATALOGUE.filter(
-        (a) => !a.rest && (!away || (a.kind !== 'cat-out' && a.roles.some((r) => r.who === 'cat'))),
-      ),
-    );
-    if (!found) return;
-    const [activity, roles] = found;
-    perform(activity, roles, start);
-    lastChanged = (roles[0] as [Body, Role])[0].id;
-    changed(activity);
-  }
-
-  function togetherChange() {
-    if (busy() || now - changedAt < gap) return;
-    const found = pick(CATALOGUE.filter((a) => a.rest && a.roles.length > 1));
-    if (!found) return;
-    scene(found[0], found[1], start);
-    changed(found[0]);
-  }
-
-  /** The kettle waits its turn like every other change, but goes before them. */
-  function putKettleOn() {
-    if (busy() || now - changedAt < Math.min(gap, 40)) return;
-    const roles = cast(PUT_KETTLE_ON, shuffled());
-    if (!roles) return;
-    perform(PUT_KETTLE_ON, roles, start);
-    kettleAsked = true;
-    changed(PUT_KETTLE_ON);
-  }
-
-  const others = (actor: Body): Avoid[] =>
-    everyone
-      .filter((o) => o !== actor)
-      .map((o) => ({ x: o.x, z: o.z, r: nearest(actor.id, o.id) + 0.04 }));
-
-  const inTheWay = (actor: Body, to: Point) =>
-    everyone.some((o) => {
-      if (o === actor) return false;
-      const d = distance(to, o);
-      return d < nearest(actor.id, o.id) && d < distance(actor, o);
+  function catNext(): boolean {
+    const focus = scene.mood === 'focus';
+    const list = fitting(scene.mood, part, 'cat').filter((a) => {
+      const steps = a.catSteps ?? [];
+      if (a.name === cat.plan.occasion.activity.name) return false;
+      if (a.needsMusic && !scene.music && !dancing()) return false;
+      if (uses(steps, 'catOnSofa') && couple.some((p) => uses(p.plan.steps, 'sofa'))) return false;
+      if (uses(steps, 'catKeyboard') && couple.some((p) => uses(p.plan.steps, 'deskChair', 'desk')))
+        return false;
+      return !focus || !isTrip(a) || (!scene.endingSoon && scene.now - lastCatTrip >= TRIP_CHOICE);
     });
-
-  /** Moves straight towards a point on or off a seat. Returns the time left over, or -1. */
-  function glide(actor: Body, to: Point, y: number, dt: number): number {
-    const d = Math.hypot(to.x - actor.x, to.z - actor.z, y - actor.y);
-    const reach = WALK_SPEED * dt;
-    const share = d <= reach ? 1 : reach / d;
-    actor.x += (to.x - actor.x) * share;
-    actor.y += (y - actor.y) * share;
-    actor.z += (to.z - actor.z) * share;
-    return d <= reach ? dt - d / WALK_SPEED : -1;
+    const found = cats.pick(list, (a) => a.weight);
+    if (!found) return false;
+    giveCat(found);
+    if (focus && isTrip(found)) lastCatTrip = scene.now;
+    return true;
   }
 
-  function walk(actor: Body, task: Task & { kind: 'walk' }, dt: number): number {
-    if (!task.path && now >= actor.retryAt) {
-      task.path = findRoute(actor, task.to, BODY[actor.id], others(actor));
-      // Searching the whole floor is not free, so a closed way is tried again a little later.
-      if (!task.path) actor.retryAt = now + 0.6;
-    }
-    if (!task.path) {
-      actor.waited += dt;
-      actor.pose = 'stand';
-      return -1;
-    }
-    const next = task.path[0];
-    if (!next) return dt;
-    const d = distance(actor, next);
-    const reach = WALK_SPEED * dt;
-    const share = d <= reach ? 1 : reach / d;
-    const to = { x: actor.x + (next.x - actor.x) * share, z: actor.z + (next.z - actor.z) * share };
-    if (inTheWay(actor, to)) {
-      actor.waited += dt;
-      actor.pose = 'stand';
-      // Look for a way around.
-      if (actor.waited > 0.4) delete task.path;
-      return -1;
-    }
-    actor.pose = 'walk';
-    if (d > 0.01) actor.face = Math.atan2(next.x - actor.x, next.z - actor.z);
-    actor.waited = 0;
-    actor.x = to.x;
-    actor.z = to.z;
-    if (share < 1) return -1;
-    task.path.shift();
-    return task.path.length ? -1 : dt - d / WALK_SPEED;
-  }
+  const dancing = () => couple.every((p) => stepNow(p).pair === 'dance');
+  const free = (who: Person) => isLast(who) && who.plan.at !== undefined;
+  const catDone = () => cat.plan.done;
 
-  /** Does what the step says. Returns the time left over once it is done, or -1. */
-  function act(actor: Body, task: Task & { kind: 'do' }, dt: number): number {
-    const { step } = task;
-    actor.pose = step.pose;
-    actor.face = SPOTS[step.at].face;
-    actor.cover = step.cover ?? false;
-    if (step.meet) {
-      task.meeting ??= ++actor.met;
-      const meeting = task.meeting;
-      const waiting = actor.partners.some(
-        (p) => p !== actor && p.activity === actor.activity && p.id !== 'cat' && p.met < meeting,
+  /** While someone works, one thing changes at a time, and not often. */
+  function quietChange() {
+    if (scene.now < scene.nextChange) return;
+    if (!couple.every((p) => free(p) || p === cook)) return;
+    let changed = false;
+    if (catDone() && random() < 0.45) changed = catNext();
+    if (!changed && !scene.endingSoon) {
+      const who = random() < 0.5 ? scene.her : scene.him;
+      const list = fitting('focus', part, 'one').filter(
+        (a) => !isTrip(a) || scene.now - lastTrip >= TRIP_CHOICE,
       );
-      if (waiting && actor.waited < PATIENCE) {
-        actor.waited += dt;
-        // What is in the hands stays there while waiting.
-        actor.prop = step.carry ?? 'none';
-        return -1;
+      const found = people.pick(list, wanted);
+      if (found) {
+        start(found, who);
+        if (isTrip(found)) lastTrip = scene.now;
+        changed = true;
       }
     }
-    actor.prop = step.prop ?? 'none';
-    actor.brewing = step.brew ?? false;
-    if (task.left === Infinity) {
-      actor.busy = false;
-      return -1;
-    }
-    task.left -= dt;
-    if (task.left > 0) return -1;
-    actor.brewing = false;
-    actor.waited = 0;
-    if (step.boil) kettleUntil = Infinity;
-    return -task.left;
+    if (changed) scene.nextChange = scene.now + between(50, 95);
   }
 
-  function move(actor: Body, dt: number) {
-    let left = dt;
-    while (left >= 0) {
-      const task = actor.tasks[0];
-      if (!task) return;
-      if (task.kind === 'walk') {
-        actor.prop = task.carry;
-        actor.cover = false;
-        left = walk(actor, task, left);
-      } else if (task.kind === 'leave') {
-        actor.pose = 'stand';
-        actor.cover = false;
-        left = glide(actor, task.to, 0, left);
-        if (left >= 0) actor.exit = null;
-      } else if (task.kind === 'enter') {
-        if (inside(task.spot)) actor.exit = task.spot.from;
-        actor.pose = 'stand';
-        actor.prop = task.carry;
-        actor.face = task.spot.face;
-        left = glide(actor, task.spot, task.spot.y, left);
-      } else {
-        left = act(actor, task, left);
+  /** The kettle goes on in the last minute, by whoever is free and nearest. */
+  function putKettleOn() {
+    soonSince ??= scene.now;
+    if (cook) return;
+    const hurry = scene.now - soonSince >= KETTLE_PATIENCE;
+    const able = couple.filter((p) => hurry || free(p));
+    const inKitchen = (p: Person) => 'floor' in p.pos && p.pos.floor === 'kitchen';
+    cook = able.find(inKitchen) ?? able[Math.floor(random() * able.length)];
+    if (cook) give(cook, occasionOf('kettle', 'focus'), KETTLE);
+  }
+
+  function breakChange() {
+    const [a, b] = couple;
+    const occasion = a.plan.occasion;
+    if (occasion !== b.plan.occasion) {
+      // Two different things: each comes to an end, then they do something together.
+      if (couple.every((p) => p.plan.done)) sharedScene();
+      return;
+    }
+    if (couple.every(free)) occasion.settledAt ??= scene.now;
+    if (occasion.settledAt === undefined || scene.now - occasion.settledAt < SCENE_SECONDS) return;
+    if (couple.every((p) => p.plan.done)) sharedScene();
+  }
+
+  function idleChange() {
+    for (const who of couple) {
+      if (!who.plan.done) continue;
+      const other = who.partner();
+      if (who.plan.occasion.activity.who === 'both') {
+        const same = who.plan.occasion === other.plan.occasion;
+        if (same && !other.plan.done) continue;
       }
-      if (left >= 0) actor.tasks.shift();
+      if (other.plan.done && random() < 0.3) sharedScene();
+      else if (!alone(who)) who.plan.done = false;
     }
   }
+
+  const finished = (who: Person) => (step: Step<PersonPose>) => {
+    if (step.does === 'fill') {
+      scene.cups[who.id] = scene.now;
+      scene.kettleOn = false;
+    }
+    if (step.does === 'hand') {
+      const other = who.partner();
+      const cup = scene.cups[who.id];
+      if (cup !== undefined) scene.cups[other.id] = cup;
+      scene.cups[who.id] = undefined;
+    }
+    if (step.does === 'feed') scene.catFood = 2;
+    if (step.does === 'kettle') {
+      scene.kettleOn = true;
+      kettleUntil = Infinity;
+    }
+  };
+  const catFinished = (step: Step<CatPose>) => {
+    if (step.pose === 'eat' && scene.catFood > 0) scene.catFood = scene.catFood === 2 ? 1 : 0;
+  };
+
+  /** A mug on the way or in a standing hand goes with the old mode; one on the sofa stays. */
+  function dropCarried() {
+    for (const who of couple) {
+      const step = stepNow(who);
+      const carried = who.plan.at === undefined ? step.carry : (step.hold ?? step.carry);
+      const seated = step.at === 'sofa' && who.plan.at !== undefined;
+      if (carried === 'mug' && !seated) scene.cups[who.id] = undefined;
+    }
+  }
+
+  function newMode() {
+    cook = undefined;
+    soonSince = undefined;
+    if (scene.mood === 'rest') {
+      kettleUntil = Math.min(kettleUntil, scene.now + KETTLE_AFTER);
+      sharedScene();
+      return;
+    }
+    scene.kettleOn = false;
+    if (scene.mood === 'idle') {
+      // One after the other, so that the second sees where the first goes.
+      for (const who of couple) who.plan = plan(occasionOf('home', 'idle'), [home('idle', who.id)]);
+      for (const who of couple) alone(who);
+      return;
+    }
+    for (const who of couple) give(who, occasionOf('home', 'focus'), [home('focus', who.id)]);
+    lastTrip = lastCatTrip = scene.now;
+    scene.nextChange = scene.now + between(45, 90);
+    const { activity } = cat.plan.occasion;
+    if (isTrip(activity) || !activity.modes.includes('focus')) giveCat(named('cat-on-the-books'));
+  }
+
+  /** Everyone at once where the mode wants them: at the start, after a pause and without motion. */
+  function placeAll() {
+    const { mood, now } = scene;
+    cook = undefined;
+    soonSince = undefined;
+    scene.kettleOn = false;
+    const occasion = occasionOf('home', mood);
+    occasion.settledAt = now;
+    for (const who of couple) {
+      who.plan = plan(occasion, [home(mood, who.id)]);
+      putAt(who, locks, now);
+      if (home(mood, who.id).pose === 'sofaDrink') scene.cups[who.id] ??= now;
+    }
+    giveCat(named(mood === 'idle' ? 'cat-by-the-fire' : 'cat-on-the-books'));
+    putAt(cat, locks, now);
+    cat.lift = mood === 'idle' ? 0 : 22;
+    if (mood === 'focus' && scene.endingSoon) {
+      cook = scene.him;
+      give(cook, occasionOf('kettle', 'focus'), KETTLE);
+      putAt(cook, locks, now);
+      scene.kettleOn = true;
+      kettleUntil = Infinity;
+    }
+    lastTrip = lastCatTrip = now;
+    scene.nextChange = mood === 'focus' ? now + between(45, 90) : 0;
+  }
+
+  function tick(dt: number) {
+    scene.now += dt;
+    for (const who of couple) live(who, scene.now, dt, locks, finished(who));
+    liveCat(cat, scene.now, dt, catFinished);
+    if (scene.mood === 'focus') {
+      if (scene.endingSoon) putKettleOn();
+      quietChange();
+    } else {
+      if (scene.mood === 'rest') breakChange();
+      else idleChange();
+      if (catDone()) catNext();
+    }
+    if (scene.now >= kettleUntil) scene.kettleOn = false;
+    for (const id of ['her', 'him'] as const) {
+      const filled = scene.cups[id];
+      if (filled !== undefined && scene.now - filled > CUP_GONE) scene.cups[id] = undefined;
+    }
+  }
+
+  let picture: LifePicture | undefined;
 
   return {
-    actors,
-    get kettle() {
-      return now < kettleUntil;
+    get picture() {
+      return (picture ??= compose(scene));
     },
-    update(dt, { mood: next, endingSoon, calm, hour }) {
-      const step = Math.min(Math.max(dt, 0), MAX_STEP);
-      now += step;
-      const first = mood === undefined;
-      const moodChanged = next !== mood;
-      const soonChanged = endingSoon !== soon;
-      if (moodChanged) {
-        // A kettle that is on keeps steaming for the start of the break.
-        kettleUntil = next === 'rest' ? Math.min(kettleUntil, now + 40) : 0;
-        kettleAsked = false;
-      }
-      mood = next;
-      soon = endingSoon;
+    get doing() {
+      return {
+        her: scene.her.plan.occasion.activity.name,
+        him: scene.him.plan.occasion.activity.name,
+        cat: cat.plan.occasion.activity.name,
+      };
+    },
+    update(dt, { mood, endingSoon, calm, hour, music = false }) {
+      const modeChanged = mood !== scene.mood;
+      const changed = modeChanged || endingSoon !== scene.endingSoon || calm !== scene.calm;
+      if (modeChanged) dropCarried();
+      Object.assign(scene, { mood, endingSoon, calm, music });
       part = dayPart(hour);
 
-      // Without motion, everyone simply appears where they belong.
-      if (first || calm) {
-        if (moodChanged || soonChanged || busy()) {
-          regroup(place);
-          if (next === 'focus') {
-            if (endingSoon) {
-              place(actors.personB, PUT_KETTLE_ON, PUT_KETTLE_ON.roles[0] as Role);
-              spots.set(actors.personB, 'kettle');
-            }
-            kettleUntil = endingSoon ? Infinity : 0;
-            kettleAsked = endingSoon;
-          }
-        }
-        return;
+      if (!started || calm || dt > PAUSE_SECONDS) {
+        scene.now += Math.max(0, dt);
+        if (!started || changed || dt > PAUSE_SECONDS) placeAll();
+        started = true;
+      } else {
+        if (modeChanged) newMode();
+        for (let left = dt; left > 1e-9; left -= TICK) tick(Math.min(TICK, left));
       }
-      if (moodChanged) regroup(start);
-      else if (next === 'rest') togetherChange();
-      else if (next === 'focus' && endingSoon && !kettleAsked) putKettleOn();
-      else quietChange();
-      for (const actor of everyone) move(actor, step);
+      picture = undefined;
     },
   };
 }
