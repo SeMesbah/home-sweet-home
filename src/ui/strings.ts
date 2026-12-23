@@ -95,7 +95,7 @@ export const text = {
     `${rounds} focus ${rounds === 1 ? 'round' : 'rounds'}, ${minutes} min`,
   todayBreaks: (taken: number, offered: number) => `${taken} of ${offered} breaks taken`,
   todayEmpty: 'Nothing yet.',
-  room: 'A grand library with tall bookshelves, arched windows, a curved staircase and a fireplace',
+  room: 'A storybook house at night, cut open: a library with a fireplace, a kitchen, a music room, an attic, an old computer and a balcony, with a couple and their cat',
   anxiousNow: 'I’m anxious now',
   patterns: 'Your patterns',
   opening: 'Opening…',

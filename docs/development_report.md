@@ -172,13 +172,41 @@ The limit in the plan is 5%. It is not reached; the realistic floor is about 5 t
 
 **Ready for the next phase:** yes, for the two-week trial. Phase 4 is not done until the trial ends. Phase 5 needs your decision after the trial.
 
+## Phases 5 and 6, so far: the house fills the page and lives
+
+Phase 6 was moved before the menus of Phase 5, because the user wanted the daily life first.
+
+**What works**
+
+- The storybook house fills the page: night sky, forest and earth go on beyond it in every window size. A slim bar shows the timer, MENU is at the top right. The real menus are not built yet; MENU leads down to the old settings.
+- The couple and the cat live in all rooms. They walk and climb (8 pictures for a step), and pour tea, bake, hand over a cup, play at the computer, look through the telescope, dance, watch the stars, play a board game, hug, water the flowers, feed the cat, put wood on the fire and read.
+- One of the four activities the user asked for (tea, computer, telescope, dancing) starts in the first minute of every break, all four within four breaks. In focus they stay in the hall, with at most one trip every 8 minutes.
+- Steam rises from hot cups, thinner after 2 minutes and gone after 5. It never covers a face.
+- The cat eats, drinks, plays, sleeps and watches the sky from the roof, the bridge and the balcony.
+- The record turns and notes rise when music really plays in a break, or when they dance.
+- He has short, wavy black hair since 23 December 2026 (before: curls).
+
+**Tests on 23 December 2026:** 300 logic tests and 75 browser tests in Chrome pass. Drawing a picture in Node takes 1 to 2 ms while someone walks, the first one on a phone size about 240 ms. Edge, Firefox and the real load on the laptop were not measured yet.
+
+**Learned**
+
+- Windows cannot open files whose path is longer than 259 characters. The project path is long, so Playwright's results must not lie in a deeper folder than `test-results`, or the import test fails.
+- Standby stops browser tests halfway. Keep the computer awake for them.
+
+**Known problems**
+
+- In a window about 800 pixels wide the house is small, with much sky and earth (task "Narrow windows").
+- The bridge and the way to the roof lie outside the area that always fits, so narrow windows can cut off the cat there.
+
 ## What comes next
 
 On 23 December 2026 the 3D library was judged too much like Minecraft. The new look is the storybook house in `docs/looks/library/house.png`: a corrected version of the chosen picture, with an old computer instead of the arcade machine, a smaller couple with new hair and clothes, and rooms that people can walk through. `docs/plan.md` was rewritten for it, tested with a wargame, and waits for approval. Nothing of it is built yet.
 
 New phase numbers: 5 the house fills the page, 6 they live in the house, 7 sounds for long nights, 8 two weeks of real use, 9 public release (was 5), 10 AI reflection (was 6). Phase numbers in the sections above are the old ones.
 
-Already prepared, not used by the app yet: `src/scene/view.ts`, `src/scene/portrait.ts`, the frame argument in `src/scene/scene.ts`, `archive/3d-library/` (the old look), `archive/storybook-picture/` (the first version of the picture) and `archive/storybook-house/` (the code that draws the corrected house, with `map.json` for all positions and `proof.png` with standing test figures).
+`archive/3d-library/` holds the old look, `archive/storybook-picture/` the first version of the picture and `archive/storybook-house/` the first drawings of the corrected house, the couple and the cat.
+
+Next: the user looks at the living house. Then the real MENU and SETTINGS and the rest of Phase 5, then the open tasks of Phase 6 (rain and clouds, floating window follows, measuring on the laptop).
 
 The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.
 
