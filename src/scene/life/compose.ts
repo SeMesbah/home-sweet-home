@@ -54,12 +54,17 @@ const PERSON_STEPS: Partial<Record<PersonPose, readonly [number, number]>> = {
   telescope: [1500, 2],
   water: [600, 2],
   wave: [400, 2],
+  stretch: [900, 2],
+  sitFloor: [2500, 2],
 };
 const PAIR_STEPS: Partial<Record<PairPose, readonly [number, number]>> = {
   dance: [700, 4],
   handOver: [900, 2],
   playGame: [500, 2],
+  hug: [1750, 2],
 };
+/** A move in the board game. */
+const BOARD_MS = 2500;
 const CAT_STEPS: Partial<Record<CatPicture['pose'], readonly [number, number]>> = {
   eat: [400, 2],
   drink: [400, 2],
@@ -88,7 +93,9 @@ function personPicture(scene: Scene, clock: Clock, person: Person): PersonPictur
         ? 'stand'
         : step.pose;
   const timing = PERSON_STEPS[pose];
+  const moves = pose === 'sofaRead' || pose === 'sofaDrink' ? alone(scene, clock, person) : {};
   return {
+    ...moves,
     ...pointOf(person.pos),
     pose,
     facing: person.facing,
@@ -96,6 +103,32 @@ function personPicture(scene: Scene, clock: Clock, person: Person): PersonPictur
     hold: holdOf(person),
     blink: !scene.calm && clock.on(person.id === 'her' ? BLINK_HER : BLINK_HIM),
   };
+}
+
+/** The page and the sip of one who sits alone. */
+function alone(scene: Scene, clock: Clock, person: Person) {
+  if (scene.calm || seatedNow(scene.her) === seatedNow(scene.him)) return {};
+  const her = person.id === 'her';
+  if (stepNow(person).pose === 'sofaRead') {
+    const { turnHer, turnHim } = sofaMoves(clock, 'read');
+    return { turn: her ? turnHer : turnHim };
+  }
+  const { sipHer, sipHim } = sofaMoves(clock, 'rest');
+  return { sip: her ? sipHer : sipHim };
+}
+
+/** The tray that was carried to the sofa, or the game between the two cushions. */
+function onTable(scene: Scene, clock: Clock): LifePicture['table'] {
+  const { her, him } = scene;
+  if (her.plan.occasion !== him.plan.occasion) return undefined;
+  const { name } = her.plan.occasion.activity;
+  const two = [her, him];
+  const there = (p: Person) => p.plan.at !== undefined;
+  if (name === 'board-game' && two.some(there))
+    return { what: 'game', step: scene.calm ? 0 : clock.count(BOARD_MS) % 2 };
+  const set = (p: Person) =>
+    there(p) && p.plan.index === p.plan.steps.length - 1 && stepNow(p).carry === 'tray';
+  return name === 'bake-biscuits' && two.some(set) ? { what: 'biscuits' } : undefined;
 }
 
 function pairPicture(scene: Scene, clock: Clock): PairPicture | undefined {
@@ -165,6 +198,7 @@ function cups(
   clock: Clock,
   sofa: SofaPicture | undefined,
   pair: PairPicture | undefined,
+  drawn: Record<Who, PersonPicture>,
 ) {
   const list: CupPicture[] = [];
   for (const who of ['her', 'him'] as const) {
@@ -183,7 +217,7 @@ function cups(
       where = 'sofa';
       x = SOFA.x + (who === 'her' ? (sofa?.pose === 'idle' ? -12 : -9) : 6);
       y = SOFA.seat - (who === 'her' ? 1 : 2);
-      if (sofa && (who === 'her' ? sofa.sipHer : sofa.sipHim)) heat = 0;
+      if (sofa ? (who === 'her' ? sofa.sipHer : sofa.sipHim) : drawn[who].sip) heat = 0;
     } else if (holdOf(person) === 'mug') {
       where = 'hand';
       const at = pointOf(person.pos);
@@ -239,14 +273,18 @@ export function compose(scene: Scene): LifePicture {
   const pair = pairPicture(scene, clock);
   const sofa = sofaPicture(scene, clock);
   const cat = catPicture(scene, clock);
-  const mugs = cups(scene, clock, sofa, pair);
+  const table = onTable(scene, clock);
+  // the small table has no room for mugs beside the game or the tray
+  const mugs = cups(scene, clock, sofa, pair, { her, him }).filter(
+    (cup) => !table || cup.where !== 'table',
+  );
 
   const lifted = her.hold === 'teapot' || him.hold === 'teapot';
   const boiling = scene.kettleOn && !lifted;
   const dancing = pair?.pose === 'dance';
   const playing = pair?.pose === 'playGame' || her.pose === 'type' || him.pose === 'type';
   const music = scene.mood !== 'focus' && (scene.music || dancing);
-  const loops = boiling || playing || music || mugs.some((cup) => cup.heat > 0);
+  const loops = boiling || lifted || playing || music || mugs.some((cup) => cup.heat > 0);
   const star = scene.calm || scene.mood === 'focus' ? undefined : starAt(clock);
 
   let holdMs = Infinity;
@@ -281,6 +319,7 @@ export function compose(scene: Scene): LifePicture {
     cat,
     cups: mugs,
     catFood: scene.catFood,
+    ...(table ? { table } : {}),
     kettle: { boiling, lifted },
     dancing,
     music,

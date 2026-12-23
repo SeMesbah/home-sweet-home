@@ -1,108 +1,69 @@
-/** The two on their way through the house: standing, walking and climbing, with a mug or a book. */
+/** One of the two: everything they do in the house, on their own feet. */
 
-import type { Facing, Hold, Who } from '../life/picture';
+import type { Who } from '../life/picture';
 import type { Picture } from '../pixels/picture';
-import { BLINKS, HEADS, type Part } from './parts';
-import { ARMS, BODIES, type Swing } from './parts-body';
+import { carryFront, FACING } from './front';
+import { layer, mirror, put, type Layer, type Look, type PersonLook } from './layers';
+import { BLINKS, HEADS } from './parts';
+import { ARMS, BODIES } from './parts-body';
 import { HELD } from './parts-held';
-import { CLIMB, LEGS, WALK_LEGS } from './parts-legs';
-import { figure, HER, HIM, type FigureColours } from './people';
-import { COSY } from './poses';
+import { CLIMB, LEGS } from './parts-legs';
+import { isCarried, SIDE, sideways } from './side';
 
-export interface PersonLook {
-  pose?: 'stand' | 'walk' | 'climb';
-  facing?: Facing;
-  step?: number;
-  /** Other things than these two are not drawn yet. */
-  hold?: Hold;
-  blink?: boolean;
-}
+export type { PersonLook };
 
-type Held = 'mug' | 'book' | undefined;
-
-const PALETTES: Record<Who, FigureColours> = { her: HER, him: HIM };
-const cosy = (...keys: string[]) =>
-  Object.fromEntries(keys.map((key) => [key, COSY.palette[key] as number]));
-/** The same mugs as on the sofa: hers teal, his brick red. */
-const MUGS: Record<Who, FigureColours> = {
-  her: { glow: HER.glow, palette: { ...HER.palette, ...cosy('D', 'd', 'f') } },
-  him: { glow: HIM.glow, palette: { ...HIM.palette, ...cosy('B', 'b', 'f') } },
-};
-/** Rows of the canvas above feetY, and its width. */
-const TOP = 38;
-const WIDTH = 20;
-
-const reverse = (row: string) => [...row].reverse().join('');
-const mirror = ({ at, rows }: Part): Part => ({
-  at: [WIDTH - at[0] - (rows[0]?.length ?? 0), at[1]],
-  rows: rows.map(reverse),
-});
-
-/* Facing left is the mirrored picture with the light still coming from the upper left. */
-const DARKER: Record<string, string> = { H: 'd', t: 'd', Y: 'v', r: 'k' };
-const LIGHTER: Record<string, string> = { d: 'H', v: 'Y', T: 't' };
-const relight = (row: string) =>
-  row.replace(/[^.o]+/g, (run) => {
-    if (run.length < 2) return run;
-    const first = run.charAt(0);
-    const last = run.charAt(run.length - 1);
-    const lit = last === 'r' ? 'r' : (LIGHTER[first] ?? first);
-    return lit + run.slice(1, -1) + (DARKER[last] ?? last);
-  });
-/** `crown`: this many rows of hair on top stay as they are, so the shine does not jump when they turn. */
-const toLeft = (part: Part, crown = 0): Part => {
-  const turned = mirror(part);
-  return {
-    at: turned.at,
-    rows: turned.rows.map((row, j) => (j < crown ? (part.rows[j] as string) : relight(row))),
-  };
-};
-const CROWN: Record<Who, number> = { her: 4, him: 8 };
-
-/** A part, how many rows it is raised, and whether it is the arms with what they hold. */
-type Layer = readonly [Part, number?, boolean?];
-
-/** From the side, from back to front. */
-function sideways(who: Who, look: Required<PersonLook>, held: Held): Layer[] {
-  const walking = look.pose === 'walk';
-  const step = look.step % 4;
-  const up = walking && step % 2 ? -1 : 0;
-  const swing = (walking ? ([-1, 0, 1, 0][step] ?? 0) : 0) as Swing;
-  const left = look.facing === 'left';
-  const turn = left ? (part: Part) => toLeft(part) : (part: Part) => part;
-  const flip = left ? mirror : (part: Part) => part;
-  const legs = (walking ? WALK_LEGS[who][step] : LEGS[who].right) as Part;
-  const near = held ? HELD[who][`${held}Side`] : ARMS[who].near[swing];
-  const head = left ? toLeft(HEADS[who].right, CROWN[who]) : HEADS[who].right;
-  const layers: Layer[] = [];
-  if (!held && swing) layers.push([flip(ARMS[who].far[-swing as Swing]), up]);
-  layers.push([flip(legs)], [turn(BODIES[who].right), up], [turn(near), up, true], [head, up]);
-  if (look.blink) layers.push([flip(BLINKS.right), up]);
-  return layers;
-}
-
-/** From back to front. */
-function layersOf(who: Who, look: Required<PersonLook>): Layer[] {
-  const { pose, facing, step, blink } = look;
+/** Standing from the front or from behind with empty hands, a mug or a book, and climbing. */
+function plain({ who, pose, facing, step, hold, blink }: Look): Layer[] {
   if (pose === 'climb') {
     const { high, low, legs } = CLIMB[who];
-    const turn = step % 2 ? mirror : (part: Part) => part;
-    return [[turn(legs)], [BODIES[who].back], [turn(high)], [turn(low)], [HEADS[who].back]];
+    const turn = step % 2 ? mirror : (part: typeof legs) => part;
+    return [turn(legs), BODIES[who].back, turn(high), turn(low), HEADS[who].back].map((part) =>
+      layer(part, 'flat'),
+    );
   }
-  const held = look.hold === 'mug' || look.hold === 'book' ? look.hold : undefined;
-  if (facing === 'left' || facing === 'right') return sideways(who, look, held);
+  const view = facing === 'back' ? 'back' : 'front';
+  const held = hold === 'mug' || hold === 'book' ? hold : isCarried(hold) ? 'book' : undefined;
   const { frontLeft, frontRight, backLeft, backRight } = ARMS[who];
-  let arms: Layer[] = [[frontLeft], [frontRight]];
-  if (facing === 'back') {
-    if (held) arms = [[backLeft], [backRight]];
-  } else if (held) arms = [[HELD[who][`${held}Front`], 0, true]];
-  const layers: Layer[] = [[LEGS[who][facing]], [BODIES[who][facing]], ...arms];
-  layers.push([HEADS[who][facing]]);
-  if (blink && facing === 'front') layers.push([BLINKS.front]);
-  return layers;
+  let arms: Layer[] = [layer(frontLeft, 'flat'), layer(frontRight, 'flat')];
+  if (held && view === 'back') arms = [layer(backLeft, 'flat'), layer(backRight, 'flat')];
+  else if (held) arms = [layer(HELD[who][`${held}Front`], held === 'mug' ? 'mug' : 'flat')];
+  return [
+    layer(LEGS[who][view], 'flat'),
+    layer(BODIES[who][view], 'flat'),
+    ...arms,
+    layer(HEADS[who][view], 'flat'),
+    ...(blink && view === 'front' ? [layer(BLINKS.front, 'flat')] : []),
+  ];
 }
 
-/** x: middle of the body. feetY: the line under the feet. */
+/** Things they face sideways for, whatever way the place looks. */
+const NEVER_FRONTAL: readonly string[] = ['pour', 'type', 'telescope', 'wind', 'water', 'crouch'];
+
+const has = <K extends string>(poses: Record<K, unknown>, pose: string): pose is K => pose in poses;
+
+/** The layers from back to front, and whether they are turned to the left. */
+function layersOf(look: Look): { layers: Layer[]; left: boolean } {
+  const { pose, facing, hold } = look;
+  const side = facing === 'left' || facing === 'right';
+  const left = facing === 'left';
+  if (pose === 'reach') {
+    // the raised hand changes sides, the light stays
+    const layers = FACING.reach(look);
+    const turned = layers.map((one) => ({ ...one, part: mirror(one.part) }));
+    return { layers: facing === 'right' ? turned : layers, left: false };
+  }
+  if (pose === 'stretch' || pose === 'lean') return { layers: FACING[pose](look), left };
+  const sideOnly = side || NEVER_FRONTAL.includes(pose) || (pose === 'drink' && facing === 'back');
+  if (has(SIDE, pose) && sideOnly) return { layers: SIDE[pose](look), left };
+  if (has(FACING, pose)) return { layers: FACING[pose](look), left };
+  if (side && pose !== 'climb') return { layers: sideways(look), left };
+  if (isCarried(hold) && facing === 'front' && pose !== 'climb') {
+    return { layers: carryFront(look, hold), left };
+  }
+  return { layers: plain(look), left: false };
+}
+
+/** x: middle of the body. feetY: the line under the feet. Walking has 8 steps. */
 export function drawPerson(
   p: Picture,
   who: Who,
@@ -110,9 +71,6 @@ export function drawPerson(
   feetY: number,
   { pose = 'stand', facing = 'front', step = 0, hold = 'nothing', blink = false }: PersonLook = {},
 ): void {
-  const look = { pose, facing, step, hold, blink };
-  for (const [part, up = 0, holds = false] of layersOf(who, look)) {
-    const colours = holds && hold === 'mug' ? MUGS[who] : PALETTES[who];
-    figure(p, part.rows, colours, x - 10 + part.at[0], feetY - TOP + part.at[1] + up);
-  }
+  const { layers, left } = layersOf({ who, pose, facing, step, hold, blink });
+  for (const one of layers) put(p, who, x, feetY, one, left);
 }

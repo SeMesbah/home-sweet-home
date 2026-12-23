@@ -23,11 +23,14 @@ export class Chooser {
     const from = fresh.length ? fresh : older;
     let left = this.random() * from.reduce((sum, a) => sum + weight(a), 0);
     const found = from.find((a) => (left -= weight(a)) <= 0) ?? from[from.length - 1];
-    if (found) {
-      this.recent.push(found.theme ?? found.name);
-      if (this.recent.length > MEMORY) this.recent.shift();
-    }
+    if (found) this.note(found);
     return found;
+  }
+
+  /** Remembers what was chosen, also when it was not chosen here. */
+  note(activity: Activity): void {
+    this.recent.push(activity.theme ?? activity.name);
+    if (this.recent.length > MEMORY) this.recent.shift();
   }
 }
 

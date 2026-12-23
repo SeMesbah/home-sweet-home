@@ -76,7 +76,7 @@ const read = (seconds: readonly [number, number] = [60, 120], more: More = {}) =
   step('sofa', 'sofaRead', seconds, more);
 const drink = (seconds: readonly [number, number] = [50, 110], more: More = {}) =>
   step('sofa', 'sofaDrink', seconds, more);
-const pourTea = step('counter', 'pour', [6, 9], { hold: 'teapot', does: 'fill' });
+const pourTea = step('teaPlace', 'pour', [6, 9], { hold: 'teapot', does: 'fill' });
 
 type Extra = Partial<
   Pick<Activity, 'parts' | 'weight' | 'swap' | 'catSteps' | 'needsMusic' | 'theme'>
@@ -105,12 +105,9 @@ const DAYLIGHT: readonly DayPart[] = ['morning', 'midday', 'afternoon'];
 
 /** While someone works: small, one at a time, and back to the book. */
 const QUIET: Activity[] = [
-  one(
-    'fetch-book',
-    FOCUS,
-    [step('bookshelf', 'reach', [5, 8]), read(undefined, { carry: 'book' })],
-    { weight: 3 },
-  ),
+  one('fetch-book', FOCUS, [step('books', 'crouch', [4, 6]), read(undefined, { carry: 'book' })], {
+    weight: 3,
+  }),
   one('log-on-the-fire', FOCUS, [
     step('fire', 'crouch', [4, 6], { carry: 'log', hold: 'log' }),
     read(),
@@ -130,14 +127,14 @@ const ALONE: Activity[] = [
     'put-on-a-record',
     IDLE,
     [
-      step('recordShelf', 'reach', 5),
+      step('recordShelf', 'reach', 5, { hold: 'record' }),
       step('gramophone', 'wind', [6, 9], { carry: 'record' }),
       step('danceFloor', 'stand', [20, 40]),
     ],
     { weight: 1.5 },
   ),
   one('old-computer', IDLE, [step('deskChair', 'type', [40, 90])], { weight: 2 }),
-  one('telescope', IDLE, [step('telescope', 'telescope', [30, 60])], { parts: LATE, weight: 2 }),
+  one('telescope', IDLE, [step('telescope', 'telescope', [30, 60])], { weight: 2 }),
   one(
     'water-the-flowers',
     IDLE,
@@ -159,7 +156,7 @@ const ALONE: Activity[] = [
   ]),
   one('on-the-balcony', IDLE, [step('railRight', 'lean', [30, 60])]),
   one('cushion-in-the-attic', IDLE, [
-    step('atticShelf', 'reach', 5),
+    step('atticShelf', 'reach', 5, { hold: 'book' }),
     step('atticCushion', 'sitFloor', [40, 80], { carry: 'book', hold: 'book' }),
   ]),
   one(
@@ -175,36 +172,37 @@ const ALONE: Activity[] = [
     step('fire', 'crouch', [6, 10], { carry: 'log', hold: 'log' }),
     read(),
   ]),
-  one('browse-records', IDLE, [
-    step('recordShelf', 'reach', [8, 14]),
+  one('browse-books', IDLE, [
+    step('atticBooks', 'reach', [8, 14], { hold: 'book' }),
     read(undefined, { carry: 'book' }),
   ]),
 ];
 
 /** Together. The last step of each is where they stay for a while. */
 const TOGETHER: Activity[] = [
+  // she pours: coming from the kitchen she reaches her side of the two without walking past him
   both(
     'tea-for-you',
-    [
-      read([12, 12]),
-      step('besideSofa', 'stand', 3, { pair: 'handOver' }),
-      drink(undefined, { carry: 'mug' }),
-    ],
     [
       pourTea,
       step('besideSofa', 'stand', 3, { carry: 'mug', pair: 'handOver', does: 'hand' }),
       read(),
+    ],
+    [
+      read([12, 12]),
+      step('besideSofa', 'stand', 3, { pair: 'handOver' }),
+      drink(undefined, { carry: 'mug' }),
     ],
     { weight: 3 },
   ),
   both(
     'coffee-together',
     [
-      step('counter', 'pour', [7, 9], { hold: 'teapot', does: 'fill', meet: true }),
+      step('teaPlace', 'pour', [7, 9], { hold: 'teapot', does: 'fill', meet: true }),
       drink(undefined, { carry: 'mug' }),
     ],
     [
-      step('mugs', 'reach', [7, 9], { does: 'fill', meet: true }),
+      step('mugs', 'reach', [7, 9], { hold: 'mug', does: 'fill', meet: true }),
       drink(undefined, { carry: 'mug' }),
     ],
     { parts: DAYLIGHT, weight: 3 },
@@ -212,11 +210,11 @@ const TOGETHER: Activity[] = [
   both(
     'cocoa-under-the-blanket',
     [
-      step('counter', 'pour', [7, 9], { hold: 'teapot', does: 'fill', meet: true }),
+      step('teaPlace', 'pour', [7, 9], { hold: 'teapot', does: 'fill', meet: true }),
       drink([70, 130], { carry: 'mug' }),
     ],
     [
-      step('mugs', 'reach', [7, 9], { does: 'fill', meet: true }),
+      step('mugs', 'reach', [7, 9], { hold: 'mug', does: 'fill', meet: true }),
       drink([70, 130], { carry: 'mug' }),
     ],
     { parts: LATE, weight: 3, swap: true },
@@ -231,12 +229,9 @@ const TOGETHER: Activity[] = [
     'feed-the-cat',
     [
       step('feeding', 'crouch', [6, 8], { carry: 'catFood', hold: 'catFood', does: 'feed' }),
-      step('mugs', 'stand', 20, { facing: 'right' }),
+      step('feeding', 'stand', 20, { facing: 'right' }),
     ],
-    [
-      step('counter', 'pour', [8, 10], { hold: 'teapot' }),
-      step('counter', 'stand', 20, { facing: 'right' }),
-    ],
+    [step('teaPlace', 'pour', [8, 10], { hold: 'teapot' }), step('teaPlace', 'stand', 20)],
     { weight: 1, swap: true },
   ),
   both(
@@ -266,7 +261,7 @@ const TOGETHER: Activity[] = [
       step('telescope', 'telescope', 4, { meet: true }),
       step('roundWindow', 'stand', [25, 40], { pair: 'stargaze' }),
     ],
-    { parts: LATE, weight: 3, swap: true, theme: 'stars' },
+    { weight: 3, swap: true, theme: 'stars' },
   ),
   both(
     'stars-from-the-balcony',
@@ -278,12 +273,12 @@ const TOGETHER: Activity[] = [
     'flowers-and-air',
     [
       step('flowers', 'water', [14, 20], { carry: 'wateringCan', hold: 'wateringCan' }),
-      step('railRight', 'lean', [30, 60], { meet: true }),
+      step('rail', 'lean', [30, 60], { meet: true }),
     ],
     [
-      step('rail', 'lean', [30, 60], { meet: true }),
-      step('rail', 'wave', 4),
-      step('rail', 'lean', [20, 30]),
+      step('railMiddle', 'lean', [30, 60], { meet: true }),
+      step('railMiddle', 'wave', 4),
+      step('railMiddle', 'lean', [20, 30]),
     ],
     { weight: 2, swap: true },
   ),
@@ -296,7 +291,7 @@ const TOGETHER: Activity[] = [
   both(
     'read-aloud',
     [read([80, 130], { meet: true })],
-    [step('bookshelf', 'reach', 5), read([80, 130], { carry: 'book', meet: true })],
+    [step('books', 'crouch', 5), read([80, 130], { carry: 'book', meet: true })],
     { parts: LATE, weight: 2 },
   ),
   both(

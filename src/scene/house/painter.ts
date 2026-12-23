@@ -6,10 +6,11 @@
 import { drawSnore } from '../figures/cat';
 import { drawCat } from '../figures/cat/draw';
 import { HER, HIM } from '../figures/people';
-import { drawAlone, drawPose } from '../figures/poses';
-import { PAIR_STAND_INS, PERSON_STAND_INS } from '../figures/stand-ins';
+import { drawPose } from '../figures/poses';
+import { drawOnSofa } from '../figures/sofa-one';
+import { drawPair } from '../figures/together';
 import { drawPerson, type PersonLook } from '../figures/walk';
-import type { CupPicture, Facing, LifePicture, PersonPicture, Who } from '../life/picture';
+import type { CupPicture, LifePicture, PersonPicture, Who } from '../life/picture';
 import type { Flames } from '../life/rhythms';
 import { develop } from '../pixels/light';
 import { Picture, type Frame } from '../pixels/picture';
@@ -21,6 +22,7 @@ import { GROUPS, INDOORS, LightGroups, type Levels } from './lighting';
 import { lampsFor, SOFA } from './map';
 import { drawTableMugs } from './sofa';
 import { drawHotSteam, STEAM_AT, steamInHand } from './steam';
+import { drawBiscuitTray, drawBoardGame } from './table-things';
 import { drawKettle, drawNotes, drawRecord, drawScreen, drawShootingStar } from './things';
 
 export { Fade, lightFor } from './lighting';
@@ -72,8 +74,11 @@ function drawThings(p: Picture, { kettle, music, screen, loop }: LifePicture): v
   drawScreen(p, screen, screen === 'game' ? loop : 0);
 }
 
-/** The mugs on the tea table behind the walkers, with their steam. */
+/** What is on the tea table behind the walkers: a game or biscuits, or the mugs with their steam. */
 function drawTable(p: Picture, life: LifePicture): void {
+  const { table } = life;
+  if (table?.what === 'game') drawBoardGame(p, table.step);
+  if (table?.what === 'biscuits') drawBiscuitTray(p);
   const hers = cupOf(life, 'her', 'table');
   const his = cupOf(life, 'him', 'table');
   drawTableMugs(p, { hers: !!hers, his: !!his });
@@ -110,36 +115,45 @@ function drawTheCat(p: Picture, { cat, catFood }: LifePicture): void {
   drawCatCorner(p, { food: catFood });
 }
 
-/** Someone on their feet, and the steam of the mug they hold. */
-function drawStanding(
-  p: Picture,
-  life: LifePicture,
-  who: Who,
-  x: number,
-  feetY: number,
-  look: PersonLook & { facing: Facing },
-): void {
-  if (look.pose === 'climb') throughFloor(p, x, () => drawPerson(p, who, x, feetY, look));
-  else drawPerson(p, who, x, feetY, look);
-  // from behind, the body hides the mug; on a ladder there is none
-  if (look.hold !== 'mug' || look.facing === 'back' || look.pose === 'climb') return;
-  steam(p, cupOf(life, who, 'hand'), steamInHand(who, look.facing, x, feetY), life.loop);
+/** Where the tea runs into the mug: its steam leans aside, so that one sees the tea. */
+const POURING = { x: 76, y: 129, lean: -4 };
+
+/** Someone who is not on the sofa, and the steam of the mug they hold or pour into. */
+function drawStanding(p: Picture, life: LifePicture, who: Who, person: PersonPicture): void {
+  const { pose, facing, hold } = person;
+  const x = Math.round(person.x);
+  const feetY = Math.round(person.feetY);
+  // those on the sofa never come here
+  const look = person as PersonPicture & PersonLook;
+  const draw = () => drawPerson(p, who, x, feetY, look);
+  if (pose === 'climb') {
+    throughFloor(p, x, draw);
+    return;
+  }
+  draw();
+  if (pose === 'pour' && hold === 'teapot') {
+    drawHotSteam(p, POURING.x, POURING.y, life.loop, 1, POURING.lean);
+  }
+  // from behind, the body hides the mug
+  if (hold !== 'mug' || facing === 'back') return;
+  steam(p, cupOf(life, who, 'hand'), steamInHand(who, facing, x, feetY), life.loop);
 }
 
 function drawOne(p: Picture, life: LifePicture, who: Who, person: PersonPicture): void {
-  const { pose, facing, step, hold, blink } = person;
-  const standIn = PERSON_STAND_INS[pose];
-  if (standIn === 'sofa') {
-    drawAlone(p, SOFA.x, SOFA.seat, who, pose === 'sofaDrink', blink);
-    // alone, the mug is held where the two hold theirs
-    const at = who === 'her' ? STEAM_AT.idleHer : STEAM_AT.restHis;
-    steam(p, cupOf(life, who, 'sofa'), at, life.loop);
+  const { pose, blink, turn, sip } = person;
+  if (pose !== 'sofaRead' && pose !== 'sofaDrink') {
+    drawStanding(p, life, who, person);
     return;
   }
-  const drawn = (standIn ?? pose) as NonNullable<PersonLook['pose']>;
-  const x = Math.round(person.x);
-  const look = { pose: drawn, facing, step, hold, blink };
-  drawStanding(p, life, who, x, Math.round(person.feetY), look);
+  drawOnSofa(p, who, Math.round(person.x), SOFA.seat, {
+    pose,
+    blink,
+    turn: turn ?? 0,
+    sip: sip ?? false,
+  });
+  // alone, the mug is held where the two hold theirs
+  const at = who === 'her' ? STEAM_AT.idleHer : STEAM_AT.restHis;
+  steam(p, cupOf(life, who, 'sofa'), at, life.loop);
 }
 
 /** The two on the sofa, with the steam of the mugs they hold. */
@@ -152,6 +166,9 @@ function drawSofaScene(p: Picture, life: LifePicture, sofa: NonNullable<LifePict
   }
 }
 
+/** The mug that changes hands is held this far above the floor. */
+const HANDED = 17;
+
 /** The two: as one picture on the sofa or as a pair, else each alone, the one further back first. */
 function drawCouple(p: Picture, life: LifePicture): void {
   const { her, him, pair, sofa } = life;
@@ -159,16 +176,15 @@ function drawCouple(p: Picture, life: LifePicture): void {
     drawSofaScene(p, life, sofa);
     return;
   }
-  const standIn = pair && PAIR_STAND_INS[pair.pose];
-  if (pair && standIn) {
-    (['her', 'him'] as const).forEach((who, i) => {
-      const x = Math.round(pair.x) + (i ? standIn.apart : -standIn.apart);
-      const hold = cupOf(life, who, 'hand') ? 'mug' : 'nothing';
-      drawStanding(p, life, who, x, pair.feetY, { facing: standIn.facing[i] ?? 'front', hold });
-    });
+  if (pair) {
+    drawPair(p, Math.round(pair.x), Math.round(pair.feetY), pair);
+    if (pair.pose === 'handOver') {
+      const at = { x: Math.round(pair.x), y: Math.round(pair.feetY) - HANDED, lean: 0 };
+      for (const who of ['her', 'him'] as const) steam(p, cupOf(life, who, 'hand'), at, life.loop);
+    }
     return;
   }
-  const seated = ({ pose }: PersonPicture) => PERSON_STAND_INS[pose] === 'sofa';
+  const seated = ({ pose }: PersonPicture) => pose === 'sofaRead' || pose === 'sofaDrink';
   const depth = (person: PersonPicture) => (seated(person) ? 0 : person.feetY);
   const two = [
     ['her', her],

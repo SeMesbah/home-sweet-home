@@ -51,6 +51,10 @@ export interface PersonPicture {
   step: number;
   hold: Hold;
   blink: boolean;
+  /** Alone on the sofa: the page that turns. */
+  turn?: 0 | 1 | 2;
+  /** Alone on the sofa: the mug is at the mouth. */
+  sip?: boolean;
 }
 
 export interface PairPicture {
@@ -100,6 +104,8 @@ export interface LifePicture {
   cat: CatPicture;
   cups: CupPicture[];
   catFood: 0 | 1 | 2;
+  /** What stands on the tea table while a scene lasts; `step` is the picture of the game. */
+  table?: { what: 'biscuits' } | { what: 'game'; step: number };
   kettle: { boiling: boolean; lifted: boolean };
   dancing: boolean;
   /** The record turns and notes drift from the horn: never in focus. */

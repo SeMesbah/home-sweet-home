@@ -19,8 +19,9 @@ export const WALK_SPEED = 18;
 export const CLIMB_SPEED = 12;
 /** Whoever waits for a ladder stands this far to the side. */
 export const WAIT_ASIDE = 12;
-/** One step picture for this many pixels, so that feet do not slide. */
-const STRIDE = 4.5;
+/** One step picture for this many pixels, so that feet do not slide: the two have 8, the cat 4. */
+const STRIDE = 2.25;
+const CAT_STRIDE = 4.5;
 const RUNG = 5;
 
 export type Spot = { floor: FloorId; x: number };
@@ -70,9 +71,11 @@ export function pointOf(pos: Position): { x: number; feetY: number; by?: Bend['b
   }
 }
 
-export const stepOf = ({ motion, walked }: Walker): number =>
+export const stepOf = ({ motion, walked, small }: Walker): number =>
   motion === 'walk'
-    ? Math.floor(walked / STRIDE) % 4
+    ? small
+      ? Math.floor(walked / CAT_STRIDE) % 4
+      : Math.floor(walked / STRIDE) % 8
     : motion === 'climb'
       ? Math.floor(walked / RUNG) % 2
       : 0;
@@ -161,7 +164,7 @@ export function advance(walker: Walker, to: Spot, dt: number, locks: Locks): num
       }
       pos.x = goal;
       left -= Math.abs(away) / WALK_SPEED;
-    }
+    } else pos.x = goal;
     if (take === undefined) return left;
     if (waiting) {
       walker.motion = 'still';

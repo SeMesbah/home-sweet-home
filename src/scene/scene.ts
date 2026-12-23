@@ -78,7 +78,7 @@ export function createDrawer(
     const now = clock();
     const { picture, behind } = live(state, now);
     const fire = fireAt(state, now);
-    const mood = fade.at(state.mood, now, state.calm, picture.lit);
+    const mood = fade.at(state.mood, now, state.calm, picture.lit, picture.dancing);
     const levels = house.lightFor(mood.levels, fire, state.breath);
     kept.painter.paint(picture, fire, levels, kept.image.data);
     // The whole picture: a change of size empties the canvas.

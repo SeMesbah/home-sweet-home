@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LINKS, linkPoints, PLACES, WALKS, type FloorId } from '../house/map';
 import type { Mood } from '../mood';
 import { ACTIVITIES, named } from './activities';
-import { PAIR_APART } from './agents';
+import { SPREAD } from '../figures/together';
 import { createLife, TRIP_EVERY, type Life, type LifeInputs } from './life';
 import type { LifePicture, PersonPicture } from './picture';
 import { WAIT_ASIDE } from './ways';
@@ -24,7 +24,8 @@ function day(hours: number): { mood: Mood; seconds: number }[] {
 /** Where someone may stand still: at a named place, in a pair, or waiting beside a link. */
 const stops = new Set<string>();
 for (const { floor, x } of Object.values(PLACES)) {
-  for (const dx of [0, -PAIR_APART, PAIR_APART]) stops.add(`${floor} ${x + dx}`);
+  const apart = Object.values(SPREAD).flatMap(({ her, him }) => [her, him]);
+  for (const dx of [0, ...apart]) stops.add(`${floor} ${x + dx}`);
 }
 for (const { lower, upper, footX, topX } of Object.values(LINKS)) {
   for (const dx of [0, -WAIT_ASIDE, WAIT_ASIDE]) {
@@ -339,5 +340,58 @@ describe('the rest of life', () => {
     };
     expect(trace(3)).toBe(trace(3));
     expect(trace(3)).not.toBe(trace(4));
+  });
+});
+
+/** Which of the four that must be seen are to be seen now. */
+const shown = ({ her, him, pair }: LifePicture): string[] => {
+  const one = (test: (p: PersonPicture) => boolean) => !pair && (test(her) || test(him));
+  return [
+    ...(pair?.pose === 'handOver' || one((p) => p.pose === 'pour' && p.hold === 'teapot')
+      ? ['tea']
+      : []),
+    ...(pair?.pose === 'dance' ? ['dance'] : []),
+    ...(pair?.pose === 'playGame' || one((p) => p.pose === 'type') ? ['computer'] : []),
+    ...(one((p) => p.pose === 'telescope') ? ['telescope'] : []),
+  ];
+};
+
+describe('what must be seen', () => {
+  it.each([1, 2, 3, 4, 5, 6])(
+    'shows one in the first minute of every break, all four in four breaks (seed %i)',
+    (seed) => {
+      const life = createLife(seed);
+      const hour = seed * 4 - 3;
+      const run = (seconds: number, mood: Mood) => {
+        const seen = new Set<string>();
+        for (let t = 0; t < seconds; t += 0.5) {
+          life.update(0.5, { ...INPUTS, mood, hour, endingSoon: false });
+          if (t < 60) for (const name of shown(life.picture)) seen.add(name);
+        }
+        return seen;
+      };
+      run(30, 'idle');
+      const breaks = Array.from({ length: 8 }, () => {
+        run(1500, 'focus');
+        return run(300, 'rest');
+      });
+      expect(breaks.map((seen) => seen.size > 0)).toEqual(breaks.map(() => true));
+      for (let from = 0; from + 4 <= breaks.length; from++) {
+        const four = breaks.slice(from, from + 4).flatMap((seen) => [...seen]);
+        expect([...new Set(four)].sort()).toEqual(['computer', 'dance', 'tea', 'telescope']);
+      }
+    },
+  );
+
+  it('comes round to all of them in a long time without the timer', () => {
+    for (const seed of [1, 2, 3]) {
+      const life = createLife(seed);
+      const seen = new Set<string>();
+      for (let t = 0; t < 3600; t++) {
+        life.update(1, { ...INPUTS, mood: 'idle', hour: 12 });
+        for (const name of shown(life.picture)) seen.add(name);
+      }
+      expect([...seen].sort(), `seed ${seed}`).toEqual(['computer', 'dance', 'tea', 'telescope']);
+    }
   });
 });

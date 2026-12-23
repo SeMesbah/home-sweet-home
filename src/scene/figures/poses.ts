@@ -82,7 +82,7 @@ const REST_COSY = [
   '..WMMMMMwoWmMMMMwoWowoWMMMMMwoWMMMMMMmW.',
   '...owoWo...owoWo.......owoWo...owoWowo..',
 ];
-const HIS_REST = [
+export const HIS_REST = [
   ...HIM_SITS.slice(0, 22),
   '.orkkkkkkkKkkkkkkkkko.',
   '..orkkkkkkkkkkkkkkko..',
@@ -107,7 +107,7 @@ const HER_MUG_UP = [
   '.oyyo..oyvo.',
   '..ooo..ooo..',
 ];
-const HIS_MUG = [
+export const HIS_MUG = [
   '....oooo....',
   '..ooBffboo..',
   '.oppBBBbppo.',
@@ -115,7 +115,7 @@ const HIS_MUG = [
   '.ooPpBBbPoo.',
   '....oooo....',
 ];
-const HIS_MUG_UP = [
+export const HIS_MUG_UP = [
   '....oooo....',
   '..opBBBbpo..',
   '.oppBBBbppo.',
@@ -193,16 +193,16 @@ const BLINK_HER: Record<Pose, { rows: string[]; at: At }> = {
 };
 const BLINK_HIM: At = [24, 11];
 
-interface Layer {
+export interface PoseLayer {
   rows: readonly string[];
   colours: FigureColours;
   at: At;
 }
 
 /** The layers of a pose, back to front. */
-function layersOf(pose: Pose, frame: Partial<PoseFrame>): Layer[] {
+export function layersOf(pose: Pose, frame: Partial<PoseFrame>): PoseLayer[] {
   const { blinkHer, blinkHim, turnHer = 0, turnHim = 0, sipHer, sipHim, breath } = frame;
-  const out: Layer[] = [];
+  const out: PoseLayer[] = [];
   const add = (rows: readonly string[], colours: FigureColours, at: At) =>
     out.push({ rows, colours, at });
   const page = (step: number, [x, y]: At) => {
@@ -248,32 +248,6 @@ export function drawPose(
   frame: Partial<PoseFrame> = {},
 ): void {
   for (const { rows, colours, at } of layersOf(pose, frame)) {
-    figure(p, rows, colours, x + CORNER.x + at[0], seatY + CORNER.y + at[1]);
-  }
-}
-
-/** One of the two alone on the sofa, reading or with a mug. x and seatY as in drawPose. */
-export function drawAlone(
-  p: Picture,
-  x: number,
-  seatY: number,
-  who: 'her' | 'him',
-  drinks: boolean,
-  blink = false,
-): void {
-  const layers: Layer[] = [];
-  const add = (rows: readonly string[], colours: FigureColours, at: At) =>
-    layers.push({ rows, colours, at });
-  if (who === 'her') {
-    add(drinks ? HER_IDLE : HER_SITS, HER, HERS);
-    if (drinks) add(HER_IDLE_MUG, COSY, [5, 20]);
-    if (blink) add(BLINK_HER.idle.rows, HER, BLINK_HER[drinks ? 'idle' : 'read'].at);
-  } else {
-    add(HIM_SITS, HIM, HIS);
-    if (drinks) add(HIS_MUG, COSY, [23, 19]);
-    if (blink) add(EYES_SHUT, HIM, BLINK_HIM);
-  }
-  for (const { rows, colours, at } of layers) {
     figure(p, rows, colours, x + CORNER.x + at[0], seatY + CORNER.y + at[1]);
   }
 }

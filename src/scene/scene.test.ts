@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../core/random';
 import { AMBIENT } from './house/house';
-import { Fade, GROUPS, lightFor, LightGroups, MOOD_LEVELS } from './house/lighting';
+import { Fade, GROUPS, levelsFor, lightFor, LightGroups, MOOD_LEVELS } from './house/lighting';
 import { lamps, lampsFor } from './house/map';
 import * as house from './house/painter';
 import { createLife } from './life/life';
@@ -149,7 +149,7 @@ describe('painting by areas', () => {
         life.update(passed / 1000, { mood: name, calm, endingSoon: false, hour: 20 });
         const picture = life.picture;
         const fire = fireAt(current, now);
-        const mood = fade.at(name, now, calm, picture.lit);
+        const mood = fade.at(name, now, calm, picture.lit, picture.dancing);
         const levels = lightFor(mood.levels, fire, breath);
         kept.paint(picture, fire, levels, out);
         const all = buffer(frame);
@@ -182,6 +182,22 @@ describe('the lamps of the rooms', () => {
     expect(seen.size).toBe(6);
     const after = fade.at('focus', 5000, false, { ...lit, kitchen: true }).levels;
     expect([after.lamps.kitchen, after.ambient.kitchen, after.lamps.music]).toEqual([1, 1, 0.15]);
+  });
+});
+
+describe('the light for dancing', () => {
+  it('warms the music room in steps, and never in focus', () => {
+    const fade = new Fade();
+    const music = (mood: Mood, now: number, dancing: boolean) =>
+      fade.at(mood, now, false, undefined, dancing).levels.lamps.music;
+    const before = music('rest', 0, false);
+    const steps = new Set<number>();
+    for (let now = 1000; now <= 2400; now += 20) steps.add(music('rest', now, true));
+    expect(steps.size).toBe(6);
+    expect(Math.max(...steps)).toBeGreaterThan(before);
+    // Focus begins at 9 s; once the light has settled, dancing makes no difference.
+    music('focus', 9000, true);
+    expect(music('focus', 20_000, true)).toBe(levelsFor('focus').lamps.music);
   });
 });
 

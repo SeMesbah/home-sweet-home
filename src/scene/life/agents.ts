@@ -1,5 +1,6 @@
 /** The couple and the cat as they carry out an activity, one step after the other. */
 
+import { SPREAD } from '../figures/together';
 import { CAT_LEFT, PLACES, WALKS, type Place, type PlaceName } from '../house/map';
 import type { Activity, Step } from './activities';
 import type { CatPose, PersonPose, Who } from './picture';
@@ -7,8 +8,6 @@ import { advance, arrived, release, type Locks, type Walker } from './ways';
 
 /** Nobody waits longer than this for the other. */
 export const PATIENCE = 45;
-/** Each stands this far from the middle of what they do as a pair. */
-export const PAIR_APART = 7;
 const JUMP_SPEED = 60;
 
 /** One go of an activity. Both of a shared one have the same. */
@@ -69,7 +68,8 @@ export const placeName = <Pose>(step: Step<Pose>, id: string): PlaceName =>
 export function placeOf<Pose>(step: Step<Pose>, id: string): Place {
   const place: Place = PLACES[placeName(step, id)];
   if (!step.pair) return place;
-  return { ...place, x: place.x + (id === 'him' ? PAIR_APART : -PAIR_APART) };
+  // each stands where the picture of both puts them, so nobody jumps
+  return { ...place, x: place.x + SPREAD[step.pair][id === 'him' ? 'him' : 'her'] };
 }
 
 /** When this meeting began: when the later one came. Undefined while one is still on the way. */

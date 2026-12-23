@@ -47,6 +47,8 @@ const TICK = 0.25;
 export const TRIP_EVERY = 480;
 /** The walk to the door of the hall varies by some seconds, so the next trip is chosen later. */
 const TRIP_CHOICE = TRIP_EVERY + 30;
+/** Without the timer the two do something together after this many seconds. */
+const TOGETHER_EVERY = [150, 270] as const;
 /** A shared scene lasts at least this long once both are there. */
 const SCENE_SECONDS = 45;
 /** Within the last minute, the kettle waits this long for someone to be free. */
@@ -54,8 +56,10 @@ const KETTLE_PATIENCE = 15;
 /** A kettle that is on keeps steaming this long into the break. */
 const KETTLE_AFTER = 40;
 const CUP_GONE = 900;
+/** A break begins with the next of these, so that all are seen; without the timer they come too. */
+export const FEATURED = ['tea-for-you', 'slow-dance', 'old-game', 'telescope-for-two'];
 /** Where a person would stand over the cat's bowls. */
-const BY_THE_BOWLS = ['counter', 'feeding'];
+const BY_THE_BOWLS = ['counter', 'mugs', 'feeding'];
 
 /** Where they are when nothing has been decided: on the sofa, as the mode wants them. */
 const home = (mood: Mood, who: Who): Step<PersonPose> => ({
@@ -122,6 +126,7 @@ export function createLife(seed: number): Life {
   let soonSince: number | undefined;
   let cook: Person | undefined;
   let kettleUntil = 0;
+  let featured = Math.floor(random() * FEATURED.length);
 
   const catBusyAt = (...places: string[]) => uses(scene.cat.plan.steps, ...places);
 
@@ -161,7 +166,21 @@ export function createLife(seed: number): Life {
     return weight;
   };
 
+  function featuredScene() {
+    const activity = named(FEATURED[featured++ % FEATURED.length] as string);
+    people.note(activity);
+    start(activity);
+  }
+
+  /** Without the timer, every other shared scene is one of the featured. */
+  let turn = false;
+  let nextShared = 0;
+
   function sharedScene() {
+    if (scene.mood === 'idle' && (turn = !turn)) {
+      featuredScene();
+      return;
+    }
     const found = people.pick(fitting(scene.mood, part, 'both'), wanted);
     if (found) start(found);
   }
@@ -245,6 +264,12 @@ export function createLife(seed: number): Life {
   }
 
   function idleChange() {
+    // Now and then the two drop what they are at, once both have settled, and do something together.
+    if (scene.now >= nextShared && couple.every(free)) {
+      nextShared = scene.now + between(TOGETHER_EVERY[0], TOGETHER_EVERY[1]);
+      sharedScene();
+      return;
+    }
     for (const who of couple) {
       if (!who.plan.done) continue;
       const other = who.partner();
@@ -252,8 +277,7 @@ export function createLife(seed: number): Life {
         const same = who.plan.occasion === other.plan.occasion;
         if (same && !other.plan.done) continue;
       }
-      if (other.plan.done && random() < 0.3) sharedScene();
-      else if (!alone(who)) who.plan.done = false;
+      if (!alone(who)) who.plan.done = false;
     }
   }
 
@@ -293,11 +317,12 @@ export function createLife(seed: number): Life {
     soonSince = undefined;
     if (scene.mood === 'rest') {
       kettleUntil = Math.min(kettleUntil, scene.now + KETTLE_AFTER);
-      sharedScene();
+      featuredScene();
       return;
     }
     scene.kettleOn = false;
     if (scene.mood === 'idle') {
+      nextShared = scene.now + between(TOGETHER_EVERY[0], TOGETHER_EVERY[1]);
       // One after the other, so that the second sees where the first goes.
       for (const who of couple) who.plan = plan(occasionOf('home', 'idle'), [home('idle', who.id)]);
       for (const who of couple) alone(who);

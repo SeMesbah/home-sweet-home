@@ -35,7 +35,7 @@ export const WALKS: Record<FloorId, Walk> = {
   ground: { x0: 52, x1: 432, feetY: 208 },
   kitchen: { x0: 52, x1: 116, feetY: 148 },
   attic: { x0: 188, x1: 292, feetY: 92 },
-  balcony: { x0: 364, x1: 436, feetY: 147 },
+  balcony: { x0: 364, x1: 441, feetY: 147 },
   // the roof under the moon, for the cat alone
   roof: { x0: 63, x1: 63, feetY: 71 },
 };
@@ -149,35 +149,41 @@ export const PLACES = {
   sofaHer: at('ground', SOFA.x - 10, 'front', SOFA.seat),
   sofaHim: at('ground', SOFA.x + 10, 'front', SOFA.seat),
   fire: at('ground', 178, 'left'),
-  bookshelf: at('ground', 186, 'back'),
+  // kneeling at the pile of books beside the tea table
+  books: at('ground', 268, 'right'),
   besideSofa: at('ground', 182, 'right'),
   window: at('ground', 266, 'back'),
   byWindow: at('ground', 254, 'front'),
-  cushionLeft: at('ground', 244, 'right'),
-  cushionRight: at('ground', 282, 'left'),
+  cushionLeft: at('ground', 242, 'right'),
+  cushionRight: at('ground', 281, 'left'),
   rugLeft: at('ground', 154, 'right'),
   // music corner
-  recordShelf: at('ground', 58, 'back'),
-  gramophone: at('ground', 103, 'left'),
-  danceFloor: at('ground', 64, 'front'),
+  recordShelf: at('ground', 60, 'back'),
+  gramophone: at('ground', 111, 'left'),
+  danceFloor: at('ground', 61, 'front'),
   // computer corner
   deskChair: at('ground', computer.places.deskChair.x, 'right'),
-  desk: at('ground', 372, 'right'),
+  // the middle of the two who play together: she stands, he sits on the chair
+  desk: at('ground', 356, 'right'),
   deskShelf: at('ground', 398, 'back'),
   // kitchen
-  counter: at('kitchen', kitchen.places.counter.x, 'back'),
-  mugs: at('kitchen', 80, 'back'),
+  // for stirring
+  counter: at('kitchen', kitchen.places.counter.x, 'right'),
+  mugs: at('kitchen', 64, 'back'),
+  // where the tea is poured
+  teaPlace: at('kitchen', 98, 'left'),
   // beside the stove, so that stove and kettle stay in sight; right of it is the ladder
   stove: at('kitchen', 74, 'right'),
   oven: at('kitchen', 98, 'left'),
   feeding: at('kitchen', 62, 'left'),
   // balcony
-  rail: at('balcony', 384, 'back'),
-  railRight: at('balcony', 410, 'back'),
-  railMiddle: at('balcony', 397, 'back'),
-  flowers: at('balcony', 418, 'right'),
+  rail: at('balcony', 384, 'front'),
+  railRight: at('balcony', 414, 'back'),
+  railMiddle: at('balcony', 430, 'back'),
+  flowers: at('balcony', 396, 'right'),
   // attic
   atticShelf: at('attic', attic.places.shelf.x, 'back'),
+  atticBooks: at('attic', 188, 'back'),
   telescope: at('attic', 190, 'right'),
   besideTelescope: at('attic', 222, 'left'),
   roundWindow: at('attic', attic.places.roundWindow.x, 'back'),

@@ -11,8 +11,8 @@ describe('the two on their way', () => {
       { facing: 'back' },
       { facing: 'left', blink: true },
       { facing: 'right' },
-      ...[0, 1, 2, 3].map((step) => ({ pose: 'walk' as const, facing: 'right' as const, step })),
-      { pose: 'walk', facing: 'left', step: 2, hold: 'mug' },
+      ...[0, 2, 4, 6].map((step) => ({ pose: 'walk' as const, facing: 'right' as const, step })),
+      { pose: 'walk', facing: 'left', step: 4, hold: 'mug' },
       { pose: 'climb', step: 0 },
       { pose: 'climb', step: 1 },
       { facing: 'front', hold: 'mug', blink: true },
@@ -36,7 +36,7 @@ describe('the two on their way', () => {
       for (const pose of ['stand', 'walk', 'climb'] as const)
         for (const facing of ['left', 'right', 'front', 'back'] as const)
           for (const hold of ['nothing', 'mug', 'book'] as const)
-            for (const step of [0, 1, 2, 3])
+            for (const step of [0, 1, 2, 3, 4, 5, 6, 7])
               drawPerson(p, who, 30, 50, { pose, facing, step, hold, blink: true });
     const outside = [...p.colour].filter((c, i) => {
       const x = (i % 60) - (30 - 11);

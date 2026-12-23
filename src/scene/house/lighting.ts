@@ -75,9 +75,16 @@ export function lightFor(mood: Levels, fire: Flames, breath?: number): Levels {
 
 export type Lit = Record<RoomName, boolean>;
 
+/** Warmer light in the music room while the two dance: hands and faces are dark there. */
+const DANCE_LIGHT = 0.35;
+
 /** The mood's strengths; in focus a small room is as bright as in a break while someone is in it. */
-export function levelsFor(mood: Mood, lit?: Lit): Levels {
+export function levelsFor(mood: Mood, lit?: Lit, dancing = false): Levels {
   const levels = MOOD_LEVELS[mood];
+  if (dancing && mood !== 'focus') {
+    const { lamps } = levels;
+    return { ...levels, lamps: { ...lamps, music: lamps.music + DANCE_LIGHT } };
+  }
   if (mood !== 'focus' || !lit) return levels;
   return {
     lamps: record(GROUPS, (g) =>
@@ -104,8 +111,14 @@ export class Fade {
   private since = -Infinity;
 
   /** `holdMs`: for how long these strengths stay. */
-  at(mood: Mood, now: number, calm: boolean, lit?: Lit): { levels: Levels; holdMs: number } {
-    const to = levelsFor(mood, lit);
+  at(
+    mood: Mood,
+    now: number,
+    calm: boolean,
+    lit?: Lit,
+    dancing = false,
+  ): { levels: Levels; holdMs: number } {
+    const to = levelsFor(mood, lit, dancing);
     const key = [mood, ...Object.values(to.lamps)].join();
     if (this.key === undefined || calm) {
       this.key = key;
