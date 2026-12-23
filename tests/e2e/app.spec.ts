@@ -368,7 +368,6 @@ for (const [preset, turns] of [
   }) => {
     await page.goto('/');
     await page.getByText('Open the floating window when I start').click();
-    await page.getByText('Sound and rhythm').click();
     await page.getByRole('group', { name: 'Sound while you rest' }).getByText(preset).click();
     await expect
       .poll(async () => (await picture(page)).colors, { timeout: 15_000 })
