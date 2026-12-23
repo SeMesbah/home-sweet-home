@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { closePanel, openMenu, openSettings, withoutFloatingWindow } from './panels.ts';
 
 const main = (page: Page) => page.getByRole('main');
 const button = (page: Page, name: string) =>
@@ -22,7 +23,7 @@ async function open(page: Page, seed = 0, floating = false) {
   await draw(page, seed);
   await page.clock.install({ time: new Date(2026, 0, 15, 9) });
   await page.goto('/');
-  if (!floating) await page.getByText('Open the floating window when I start').click();
+  if (!floating) await withoutFloatingWindow(page);
 }
 
 async function begin(page: Page, seed = 0) {
@@ -118,8 +119,9 @@ test('check-ins can be paused from the card and turned off in the settings', asy
   await rest(page);
   await button(page, 'Pause check-ins').click();
   await expect(card(page)).toHaveCount(0);
-  await page.getByText('Sound and rhythm').click();
-  await expect(page.getByLabel('Check-ins')).not.toBeChecked();
+  await openSettings(page, 'Check-ins');
+  await expect(page.getByRole('checkbox', { name: 'Check-ins' })).not.toBeChecked();
+  await closePanel(page);
   await button(page, 'Skip break').click();
   await rest(page);
   await expect(card(page)).toHaveCount(0);
@@ -210,8 +212,13 @@ test('a sound test names its sound, asks once after the round and keeps your cho
         };
       }),
   );
+  const testSound = async (name: string) => {
+    const menu = await openMenu(page);
+    await expect(menu.getByText(`Sound test: ${name}`)).toBeVisible();
+    await closePanel(page);
+  };
   await button(page, 'Start focus').click();
-  await expect(main(page).getByText('Sound test: Fireside')).toBeVisible();
+  await testSound('Fireside');
   await rest(page);
   await expect(
     main(page).getByRole('heading', { name: 'How well could you focus?' }),
@@ -220,14 +227,14 @@ test('a sound test names its sound, asks once after the round and keeps your cho
   // Skipped: the same sound comes again.
   await button(page, 'Skip').click();
   await button(page, 'Skip break').click();
-  await expect(main(page).getByText('Sound test: Fireside')).toBeVisible();
+  await testSound('Fireside');
   await rest(page);
   await button(page, '4').click();
   await button(page, 'Skip break').click();
-  await expect(main(page).getByText('Sound test: Quiet hum')).toBeVisible();
+  await testSound('Quiet hum');
   const [saved] = await stored(page, 'soundTests');
   expect(saved?.ratings).toMatchObject([{ option: 0, rating: 4 }]);
-  await page.getByText('Sound and rhythm').click();
+  await openSettings(page, 'Sound');
   await expect(
     page.getByRole('group', { name: 'Sound while you focus' }).getByLabel('Rainy library'),
   ).toBeChecked();
@@ -329,12 +336,15 @@ async function pictures(page: Page) {
 test('the room stands still until it is told to move', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const line = main(page).getByText('Your computer asks for less movement');
+  const menu = await openMenu(page);
+  const line = menu.getByText('Your computer asks for less movement');
   await expect(line).toBeVisible();
   await page.waitForTimeout(2500);
   expect(await pictures(page)).toBe(1);
   await button(page, 'Let it move').click();
   await expect(line).toHaveCount(0);
+  await closePanel(page);
+  await openSettings(page, 'Room');
   await expect(page.getByLabel('On', { exact: true })).toBeChecked();
   expect(await pictures(page)).toBeGreaterThan(3);
   await page.getByText('Still', { exact: true }).click();
@@ -351,5 +361,6 @@ test('the floating window offers the same, without scrolling', async ({ page }) 
   expect(await fits(page)).toBe(true);
   await tap(page, 'Let it move');
   await expect(floating(page)).not.toContainText('asks for less movement');
-  await expect(main(page).getByText('Your computer asks for less movement')).toHaveCount(0);
+  const menu = await openMenu(page);
+  await expect(menu.getByText('Your computer asks for less movement')).toHaveCount(0);
 });

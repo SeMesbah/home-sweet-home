@@ -1,8 +1,21 @@
 import { expect, test, type Page } from '@playwright/test';
 import { viewFor } from '../../src/scene/view.ts';
+import { closePanel, openMenu, openSettings, withoutFloatingWindow } from './panels.ts';
 
 /** The row of the drawn floor under the couple. */
 const FLOOR = 212;
+
+/** Nothing lies outside the window, and no script or key can move the page either. */
+async function neverScrolls(page: Page) {
+  const moved = await page.evaluate(() => {
+    scrollTo(0, 1000);
+    const { scrollHeight, scrollWidth } = document.documentElement;
+    return { by: scrollY, high: scrollHeight - innerHeight, wide: scrollWidth - innerWidth };
+  });
+  expect(moved.by).toBe(0);
+  expect(moved.high).toBeLessThanOrEqual(0);
+  expect(moved.wide).toBeLessThanOrEqual(0);
+}
 
 /** Everything the first screen has to show, without scrolling. */
 async function check(page: Page) {
@@ -14,18 +27,16 @@ async function check(page: Page) {
     const box = (e: Element) => e.getBoundingClientRect().toJSON() as DOMRect;
     const canvas = document.querySelector<HTMLCanvasElement>('canvas.room');
     const bar = document.querySelector('.timerbar .bar');
-    const menu = document.querySelector('.stage .menu');
     if (!canvas || !bar) return null;
     return {
       window: { width: innerWidth, height: innerHeight },
       // A scroll bar would take width away from the picture.
       clientWidth: document.documentElement.clientWidth,
-      scrolled: scrollY,
       ratio: devicePixelRatio,
       canvas: { ...box(canvas), pixels: canvas.width, rows: canvas.height },
       bar: box(bar),
-      menu: menu && box(menu),
-      // Whatever MENU must stay clear of: the clock and, when one is open, the card.
+      corner: [...document.querySelectorAll('.corner button')].map(box),
+      // Whatever MENU and SETTINGS must stay clear of: the clock and, when one is open, the card.
       covered: [bar, ...document.querySelectorAll('.above > *')].map(box),
       buttons: [...document.querySelectorAll('.timerbar button')].map(box),
       text: [...document.querySelectorAll('.timerbar :is(button, h2, p)')].map((e) =>
@@ -36,7 +47,7 @@ async function check(page: Page) {
   if (!found) throw new Error('No house or no timer bar.');
   const { window: size, canvas, bar, ratio } = found;
   expect(found.clientWidth).toBe(size.width);
-  expect(found.scrolled).toBe(0);
+  await neverScrolls(page);
 
   // Whole screen pixels for every drawn pixel, and the whole window covered.
   const view = viewFor(Math.round(size.width * ratio), Math.round(size.height * ratio), 'page');
@@ -47,18 +58,19 @@ async function check(page: Page) {
   expect(canvas.right).toBeGreaterThanOrEqual(size.width - 0.5);
   expect(canvas.bottom).toBeGreaterThanOrEqual(size.height - 0.5);
 
-  const { menu } = found;
-  if (!menu) throw new Error('No MENU.');
-  for (const other of found.covered) {
-    const apart =
-      menu.bottom <= other.top ||
-      menu.top >= other.bottom ||
-      menu.right <= other.left ||
-      menu.left >= other.right;
-    expect(apart).toBe(true);
+  expect(found.corner.length).toBe(2);
+  for (const opener of found.corner) {
+    for (const other of found.covered) {
+      const apart =
+        opener.bottom <= other.top ||
+        opener.top >= other.bottom ||
+        opener.right <= other.left ||
+        opener.left >= other.right;
+      expect(apart).toBe(true);
+    }
   }
   expect(found.buttons.length).toBeGreaterThan(0);
-  for (const element of [bar, menu, ...found.buttons]) {
+  for (const element of [bar, ...found.corner, ...found.buttons]) {
     expect(element.left).toBeGreaterThanOrEqual(0);
     expect(element.top).toBeGreaterThanOrEqual(0);
     expect(element.right).toBeLessThanOrEqual(size.width);
@@ -69,23 +81,53 @@ async function check(page: Page) {
   expect(bar.top).toBeGreaterThanOrEqual(((FLOOR - view.top) * view.scale) / ratio);
 }
 
-/** MENU leads to the panel below, by mouse and by keyboard, and back again. */
-async function menu(page: Page) {
-  const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const scrolled = () => page.evaluate(() => scrollY);
-  await button('Menu').click();
-  await expect(button('Back to the house')).toBeFocused();
-  await expect(button('Back to the house')).toBeInViewport();
-  await expect.poll(scrolled).toBeGreaterThan(0);
-  await button('Back to the house').click();
-  await expect(button('Menu')).toBeFocused();
-  await expect.poll(scrolled).toBe(0);
-  await page.keyboard.press('Enter');
-  await expect(button('Back to the house')).toBeFocused();
-  await expect.poll(scrolled).toBeGreaterThan(0);
-  await page.keyboard.press('Escape');
-  await expect(button('Menu')).toBeFocused();
-  await expect.poll(scrolled).toBe(0);
+/** An open panel lies inside the window, over no part of the clock, and hides none of its buttons. */
+async function checkPanel(page: Page, mayScroll: boolean) {
+  await neverScrolls(page);
+  const outside = await page.evaluate(() => {
+    const panel = document.querySelector('[role=dialog]');
+    const bar = document.querySelector('.timerbar .bar');
+    if (!panel || !bar) return ['no panel or no bar'];
+    // Without the frame, which is drawn 8 pixels around it.
+    const frame = panel.getBoundingClientRect();
+    const wrong: string[] = [];
+    if (frame.left < 8 || frame.top < 8 || frame.right > innerWidth - 8) wrong.push('frame');
+    if (frame.bottom + 8 > bar.getBoundingClientRect().top) wrong.push('covers the clock');
+    for (const control of panel.querySelectorAll('button, input, summary')) {
+      if (!control.checkVisibility()) continue;
+      // What a scroll box holds back can be reached by scrolling.
+      const { left, right, top, bottom } = control.getBoundingClientRect();
+      const name = control.textContent || control.getAttribute('aria-label') || control.tagName;
+      if (left < frame.left || right > frame.right) wrong.push(`${name} is cut at the side`);
+      const box = control.closest('[role=tabpanel]') ?? panel;
+      const scrolls = box.scrollHeight > box.clientHeight;
+      // Half a pixel is rounding.
+      const above = frame.top - top > 0.5;
+      const below = bottom - frame.bottom > 0.5;
+      if (!scrolls && (above || below)) wrong.push(`${name} is cut`);
+    }
+    return wrong;
+  });
+  expect(outside).toEqual([]);
+  if (mayScroll) return;
+  const scrolls = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[role=dialog], [role=tabpanel]')].some(
+        (box) => box.scrollHeight > box.clientHeight,
+      ),
+    );
+  expect(await scrolls()).toBe(false);
+}
+
+async function panels(page: Page, mayScroll: boolean) {
+  await openMenu(page);
+  await checkPanel(page, mayScroll);
+  await closePanel(page);
+  for (const tab of ['Sound', 'Rhythm', 'Room', 'Check-ins', 'Alerts'] as const) {
+    await openSettings(page, tab);
+    await checkPanel(page, mayScroll);
+  }
+  await closePanel(page);
 }
 
 const SCREENS = [
@@ -93,8 +135,10 @@ const SCREENS = [
   { width: 1366, height: 768, ratio: 1 },
   { width: 1920, height: 944, ratio: 1 },
   { width: 2560, height: 1440, ratio: 1 },
+  { width: 1280, height: 620, ratio: 1 },
   { width: 1280, height: 629, ratio: 1.5 },
   { width: 1280, height: 593, ratio: 1.5 },
+  { width: 813, height: 914, ratio: 1 },
   { width: 640, height: 629, ratio: 1.5 },
   { width: 390, height: 844, ratio: 3 },
 ];
@@ -118,10 +162,10 @@ for (const { width, height, ratio } of SCREENS) {
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       await expect(button('Start focus')).toBeVisible();
       await check(page);
-      await menu(page);
-      // The settings below the first screen would open a floating window.
-      await page.getByText('Open the floating window when I start').click();
-      await page.evaluate(() => scrollTo(0, 0));
+      // Low and narrow windows may scroll inside a panel. From 1280 x 620 on nothing does.
+      const mayScroll = width < 800 || height < 620;
+      await panels(page, mayScroll);
+      await withoutFloatingWindow(page);
       await button('Start focus').click();
       await expect(page.getByRole('timer')).toBeVisible();
       await check(page);
@@ -129,11 +173,21 @@ for (const { width, height, ratio } of SCREENS) {
       await page.clock.fastForward('20:00');
       await expect(button('5 more minutes')).toBeVisible();
       await check(page);
+      await openMenu(page);
+      await checkPanel(page, mayScroll);
+      await closePanel(page);
       await page.clock.fastForward('05:00');
       await expect(page.getByRole('region', { name: 'Check-in' })).toBeVisible();
       await check(page);
+      if (width === 813) {
+        // There is earth enough here for a question that covers nobody.
+        const card = await page.getByRole('region', { name: 'Check-in' }).boundingBox();
+        const view = viewFor(width, height, 'page');
+        expect(card?.y).toBeGreaterThanOrEqual((FLOOR - view.top) * view.scale);
+      }
       await button('I’m anxious now').click();
       await expect(button('Menu')).toHaveCount(0);
+      await expect(button('Settings')).toHaveCount(0);
     });
   });
 }

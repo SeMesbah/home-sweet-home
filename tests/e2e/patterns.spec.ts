@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { choose } from './panels.ts';
 
 /** Writes `days` days of entries straight into the app's database. Evenings are the worse time. */
 async function seed(page: Page, days: number) {
@@ -51,7 +52,7 @@ async function open(page: Page, days = 0) {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Start focus' })).toBeVisible();
   if (days) await seed(page, days);
-  await page.getByRole('button', { name: 'Your patterns' }).click();
+  await choose(page, 'Looking back');
   await expect(page.getByRole('heading', { name: 'Looking back' })).toBeVisible();
 }
 

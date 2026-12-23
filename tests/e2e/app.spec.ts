@@ -12,6 +12,7 @@ import {
   type Mood,
 } from '../../src/audio/mix.ts';
 import { MUSIC_SEEDS } from '../../src/audio/music/focus.ts';
+import { choose, closePanel, openMenu, openSettings, withoutFloatingWindow } from './panels.ts';
 
 const heading = (page: Page) => page.getByRole('heading', { level: 2 });
 const button = (page: Page, name: string) =>
@@ -22,7 +23,7 @@ async function begin(page: Page) {
   // A morning, so that fast-forwarding never crosses midnight, when the day's count starts again.
   await page.clock.install({ time: new Date(2026, 0, 15, 9) });
   await page.goto('/');
-  await page.getByText('Open the floating window when I start').click();
+  await withoutFloatingWindow(page);
   await button(page, 'Start focus').click();
   await expect(heading(page)).toHaveText('Focus');
 }
@@ -38,8 +39,10 @@ test('runs four rounds and a long break by itself', async ({ page }) => {
   }
   await page.clock.fastForward('25:00');
   await expect(heading(page)).toHaveText('Long break');
-  await expect(page.getByText('4 focus rounds, 100 min')).toBeVisible();
-  await expect(page.getByText('3 of 3 breaks taken')).toBeVisible();
+  const menu = await openMenu(page);
+  await expect(menu.getByText('4 focus rounds, 100 min')).toBeVisible();
+  await expect(menu.getByText('3 of 3 breaks taken')).toBeVisible();
+  await closePanel(page);
   await page.clock.fastForward('15:00');
   await expect(heading(page)).toHaveText('Focus');
   await expect(page.getByText('Round 1/4')).toBeVisible();
@@ -67,15 +70,16 @@ test('stops without a late alert after the computer slept', async ({ page }) => 
 
 test('continues after a reload and keeps the settings', async ({ page }) => {
   await begin(page);
-  await page.getByText('Sound and rhythm').click();
+  await openSettings(page, 'Sound');
   const rest = page.getByRole('group', { name: 'Sound while you rest' });
   await rest.getByText('Fireside music').click();
+  await closePanel(page);
   await page.clock.fastForward('10:00');
   await expect(page.getByRole('timer')).toHaveText(/^1[45]:/);
   await page.reload();
   await expect(page.getByRole('timer')).toHaveText(/^1[45]:/);
   await expect(button(page, 'Turn sound back on')).toBeVisible();
-  await page.getByText('Sound and rhythm').click();
+  await openSettings(page, 'Sound');
   await expect(rest.getByLabel('Fireside music')).toBeChecked();
 });
 
@@ -91,11 +95,12 @@ test('only one tab runs at a time', async ({ page, context }) => {
 
 test('custom rhythm is used and limited to sensible values', async ({ page }) => {
   await page.goto('/');
+  await openSettings(page, 'Rhythm');
   await page.getByText('Custom', { exact: true }).click();
   await page.getByLabel('Focus minutes').fill('999');
   await expect(page.getByLabel('Focus minutes')).toHaveValue('180');
   await page.getByLabel('Focus minutes').fill('1');
-  await page.getByText('Open the floating window when I start').click();
+  await withoutFloatingWindow(page);
   await button(page, 'Start focus').click();
   await expect(page.getByRole('timer')).toHaveText(/^(01:00|00:5\d)$/);
 });
@@ -117,7 +122,8 @@ test('floating window shows the session, works by itself and closes cleanly', as
   );
   expect(await inside('d.documentElement.scrollWidth <= d.defaultView.innerWidth')).toBe(true);
   await inside('d.defaultView.close()');
-  await expect(button(page, 'Open floating window')).toBeVisible();
+  const menu = await openMenu(page);
+  await expect(menu.getByRole('button', { name: 'Floating window' })).toBeVisible();
 });
 
 test('sends the security headers, breaks none of its own rules and contacts nobody else', async ({
@@ -136,6 +142,11 @@ test('sends the security headers, breaks none of its own rules and contacts nobo
   const response = await page.goto('/');
   for (const [name, value] of Object.entries(securityHeaders))
     expect(response?.headers()[name.toLowerCase()]).toBe(value);
+  for (const tab of ['Sound', 'Rhythm', 'Room', 'Check-ins', 'Alerts'] as const)
+    await openSettings(page, tab);
+  await closePanel(page);
+  await openMenu(page);
+  await choose(page, 'Continue');
   await button(page, 'Start focus').click();
   await expect(page.getByRole('timer').first()).toBeVisible();
   await page.waitForTimeout(1500);
@@ -271,14 +282,14 @@ const level = (page: Page) =>
 test('plays while focusing, goes quiet on pause and stops at the end', async ({ page }) => {
   await listenIn(page);
   await page.goto('/');
-  await page.getByText('Open the floating window when I start').click();
+  await withoutFloatingWindow(page);
   await button(page, 'Start focus').click();
   await expect.poll(() => level(page), { timeout: 10_000 }).toBeGreaterThan(-50);
   await button(page, 'Pause').click();
   await expect.poll(() => level(page)).toBeLessThan(-100);
   await button(page, 'Resume').click();
   await expect.poll(() => level(page)).toBeGreaterThan(-50);
-  await button(page, 'End session').click();
+  await choose(page, 'End session');
   await expect.poll(() => level(page)).toBeLessThan(-100);
 });
 
@@ -327,7 +338,7 @@ test('the house is drawn, the fire grows for focus and the other rooms light up 
   page,
 }) => {
   await page.goto('/');
-  await page.getByText('Open the floating window when I start').click();
+  await withoutFloatingWindow(page);
   await expect
     .poll(async () => (await picture(page)).colors, { timeout: 15_000 })
     .toBeGreaterThan(200);
@@ -367,8 +378,10 @@ for (const [preset, turns] of [
     page,
   }) => {
     await page.goto('/');
-    await page.getByText('Open the floating window when I start').click();
+    await withoutFloatingWindow(page);
+    await openSettings(page, 'Sound');
     await page.getByRole('group', { name: 'Sound while you rest' }).getByText(preset).click();
+    await closePanel(page);
     await expect
       .poll(async () => (await picture(page)).colors, { timeout: 15_000 })
       .toBeGreaterThan(200);
@@ -411,7 +424,8 @@ test('Listen plays the chosen sound until it is pressed again or a session start
 }) => {
   await listenIn(page);
   await page.goto('/');
-  await page.getByText('Open the floating window when I start').click();
+  await withoutFloatingWindow(page);
+  await openSettings(page, 'Sound');
   const work = page.getByRole('group', { name: 'Sound while you focus' });
   await work.getByRole('button', { name: 'Listen' }).click();
   await expect.poll(() => level(page), { timeout: 15_000 }).toBeGreaterThan(-50);
@@ -421,10 +435,12 @@ test('Listen plays the chosen sound until it is pressed again or a session start
   await work.getByLabel('Rain', { exact: true }).fill('0');
   await expect(work.getByText('Your own mix.')).toBeVisible();
   await work.getByRole('button', { name: 'Listen' }).click();
+  await closePanel(page);
   await button(page, 'Start focus').click();
-  await page.getByText('Sound and rhythm').click();
+  await openSettings(page, 'Sound');
   await expect(page.getByRole('button', { name: /listen/i })).toHaveCount(0);
-  await button(page, 'End session').click();
+  await choose(page, 'End session');
   await expect.poll(() => level(page)).toBeLessThan(-100);
+  await openSettings(page, 'Sound');
   await expect(work.getByRole('button', { name: 'Listen' })).toBeVisible();
 });

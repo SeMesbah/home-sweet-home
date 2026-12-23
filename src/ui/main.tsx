@@ -1,5 +1,6 @@
 import '@fontsource/jersey-15/latin-400.css';
 import './style.css';
+import './game/game.css';
 import { createRoot } from 'react-dom/client';
 import { createNook } from '../app/nook';
 import { App } from './App';

@@ -29,21 +29,25 @@ interface TimerBarProps {
   state: NookState;
   /** The two-line box, for views with enough earth under the house. */
   tall: boolean;
+  /** Only the clock counts then: the buttons wait until the panel is closed. */
+  behindPanel: boolean;
   /** The buttons on the left, which are for how you feel and not for the timer. */
   calmButtons: ReactNode;
 }
 
-export function TimerBar({ nook, state, tall, calmButtons }: TimerBarProps) {
+export function TimerBar({ nook, state, tall, behindPanel, calmButtons }: TimerBarProps) {
   const { timer, remainingSeconds } = state.view;
   // Breathing has its own buttons, so only the clock stays.
   const breathing = state.breather !== null;
   const paused = timer.phase !== 'idle' && timer.pausedRemainingMs !== null;
   return (
     <div className={tall ? 'timerbar tall' : 'timerbar'}>
-      <div className="side left">{!breathing && calmButtons}</div>
+      <div className="side left" inert={behindPanel}>
+        {!breathing && calmButtons}
+      </div>
       {timer.phase === 'idle' ? (
         !breathing && (
-          <div className="bar idle">
+          <div className="bar idle" inert={behindPanel}>
             <button className="primary" onClick={nook.start}>
               {text.start}
             </button>
@@ -62,7 +66,7 @@ export function TimerBar({ nook, state, tall, calmButtons }: TimerBarProps) {
           </svg>
         </section>
       )}
-      <div className="side right">
+      <div className="side right" inert={behindPanel}>
         {!breathing && timer.phase !== 'idle' && (
           <>
             <button onClick={paused ? nook.resume : nook.pause}>

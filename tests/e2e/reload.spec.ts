@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { choose } from './panels.ts';
 
 const KEY = 'nook-checkin';
 
@@ -115,9 +116,7 @@ test('a broken or a foreign draft is ignored', async ({ page }) => {
 test('nothing is left after "Delete everything" and after an import', async ({ page }) => {
   await inBreak(page);
   const data = async () => {
-    const patterns = page.getByRole('button', { name: 'Your patterns' });
-    if (!(await patterns.isVisible())) await button(page, 'Menu').click();
-    await patterns.click();
+    await choose(page, 'Looking back');
     await page
       .getByRole('navigation', { name: 'Sections' })
       .getByRole('button', { name: 'Your data' })

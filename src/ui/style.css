@@ -6,6 +6,13 @@
   --edge: #120c08;
   --wood: #6b472b;
   --glow: #ffc46b;
+  /* The menus, the timer and everything else that lies over the house. */
+  --panel-night: #2a1224;
+  --panel-lit: #44203a;
+  --edge-night: #0e0610;
+  --brass: #96632a;
+  --cream: #fff0cc;
+  --gold: #f0c766;
   color-scheme: dark;
   font:
     16px/1.5 system-ui,
@@ -120,9 +127,6 @@ h2 {
   gap: 12px;
   margin-top: 12px;
 }
-.quiet {
-  margin-top: 0;
-}
 button {
   min-height: 40px;
   padding: 6px 16px;
@@ -159,16 +163,6 @@ button.primary:hover {
   outline-offset: 3px;
 }
 
-.today {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 16px;
-  color: var(--ink-soft);
-}
-.today strong {
-  color: var(--ink);
-}
 .notice {
   padding: 12px 16px;
   background: #4a2f1c;
@@ -180,106 +174,6 @@ button.primary:hover {
   font-size: 20px;
 }
 
-.panel {
-  display: grid;
-  gap: 24px;
-  padding: 20px;
-  background: var(--panel);
-  box-shadow: 0 0 0 4px var(--edge);
-}
-.panel > button {
-  justify-self: start;
-}
-legend {
-  padding: 0;
-  margin-bottom: 8px;
-  font-size: 24px;
-}
-summary {
-  padding: 12px 20px;
-  font-size: 24px;
-  cursor: pointer;
-  background: var(--panel);
-  box-shadow: 0 0 0 4px var(--edge);
-}
-details[open] > summary {
-  margin-bottom: 4px;
-}
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.choices input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.choices span {
-  display: block;
-  padding: 4px 14px;
-  font-size: 22px;
-  background: var(--wall);
-  box-shadow: 0 0 0 2px var(--edge);
-  cursor: pointer;
-}
-.choices input:checked + span {
-  color: #241406;
-  background: var(--glow);
-}
-.choices input:focus-visible + span {
-  outline: 3px solid var(--glow);
-  outline-offset: 3px;
-}
-.custom-mix {
-  color: var(--glow);
-}
-.listen {
-  margin-top: 12px;
-}
-.mix {
-  margin-top: 12px;
-}
-.mix > summary {
-  padding: 4px 12px;
-  font-size: 20px;
-  background: var(--wall);
-  box-shadow: 0 0 0 2px var(--edge);
-}
-.mix[open] {
-  display: grid;
-  gap: 10px;
-}
-.slider {
-  display: grid;
-  grid-template-columns: 6em 1fr;
-  align-items: center;
-  gap: 12px;
-}
-.slider input {
-  accent-color: var(--glow);
-  min-width: 0;
-}
-.custom {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-.custom label {
-  display: grid;
-  gap: 4px;
-  font-size: 14px;
-  color: var(--ink-soft);
-}
-.custom input {
-  width: 96px;
-  padding: 6px 8px;
-  font: inherit;
-  font-size: 16px;
-  color: var(--ink);
-  background: var(--wall);
-  border: 2px solid var(--edge);
-}
 .volume {
   display: flex;
   align-items: center;
@@ -287,18 +181,7 @@ details[open] > summary {
 }
 .volume input {
   flex: 1;
-  accent-color: var(--glow);
   min-width: 0;
-}
-.check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--glow);
 }
 
 h3 {
@@ -381,17 +264,12 @@ button.link:hover {
   background: none;
 }
 /* Quieter than the timer's buttons: there when wanted, never urgent. */
-button.calm,
-button.patterns {
+button.calm {
   background: none;
   box-shadow: 0 0 0 2px var(--wood);
 }
-button.calm:hover,
-button.patterns:hover {
+button.calm:hover {
   background: var(--panel);
-}
-button.patterns {
-  justify-self: center;
 }
 .movement,
 .support-line {
@@ -580,265 +458,4 @@ button.patterns {
 }
 .floating .minutes button {
   min-height: 28px;
-}
-
-/* The house fills the window. The page still scrolls, but a bar would take width from the picture. */
-html:has(.home) {
-  scrollbar-width: none;
-}
-.home {
-  --panel-night: #2a1224;
-  --edge-night: #0e0610;
-  --brass: #96632a;
-  --cream: #fff0cc;
-  --gold: #f0c766;
-}
-.home > .room-frame {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-}
-.stage {
-  position: relative;
-  height: 100vh;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  /* The top is MENU's: a card in a low window scrolls inside its box and never reaches it. */
-  padding: 68px 8px 6px;
-}
-.above {
-  width: min(560px, 100%);
-  min-height: 0;
-  overflow: auto;
-  display: grid;
-  gap: 12px;
-  padding: 4px;
-}
-.above:empty {
-  display: none;
-}
-.above .support-line {
-  padding: 8px 12px;
-  background: var(--panel);
-  box-shadow: 0 0 0 4px var(--edge);
-}
-.sheet {
-  width: min(640px, 100% - 16px);
-  margin: 0 auto 24px;
-  padding: 20px 16px 32px;
-  display: grid;
-  gap: 20px;
-  text-align: center;
-  background: var(--wall);
-  box-shadow: 0 0 0 4px var(--edge);
-}
-.sheet .panel,
-.sheet details {
-  text-align: left;
-}
-
-.timerbar {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: end;
-  gap: 16px;
-}
-.side {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.side.left {
-  grid-column: 1;
-  justify-content: flex-end;
-}
-.side.right {
-  grid-column: 3;
-}
-.bar {
-  grid-column: 2;
-  grid-row: 1;
-  padding: 3px 16px;
-  color: var(--cream);
-  background: var(--panel-night);
-  border: 2px solid var(--brass);
-  box-shadow: 0 0 0 2px var(--edge-night);
-}
-.side {
-  grid-row: 1;
-}
-.bar.running {
-  display: grid;
-  grid-template-areas:
-    'phase clock round'
-    'phase clock line';
-  align-items: center;
-  column-gap: 20px;
-}
-.bar.idle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-}
-.bar h2,
-.bar .round,
-.bar .rhythm {
-  font-family: 'Jersey 15', system-ui, sans-serif;
-  font-size: 20px;
-  line-height: 1;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.bar h2 {
-  grid-area: phase;
-  color: var(--gold);
-}
-.bar .clock {
-  grid-area: clock;
-  font-size: 40px;
-  line-height: 36px;
-}
-.bar .round {
-  grid-area: round;
-  align-self: end;
-}
-.progress {
-  grid-area: line;
-  align-self: start;
-  /* An SVG would otherwise be as wide as its drawing is long. */
-  width: 0;
-  min-width: max(100%, 96px);
-  height: 4px;
-  margin-top: 4px;
-  background: var(--edge-night);
-  fill: var(--gold);
-}
-.timerbar.tall .bar.running {
-  grid-template-areas:
-    'phase clock'
-    'round line';
-  column-gap: 32px;
-  row-gap: 8px;
-  padding: 12px 24px;
-}
-.timerbar.tall .bar.idle {
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 32px;
-}
-.timerbar.tall .bar h2,
-.timerbar.tall .bar .round {
-  align-self: center;
-  font-size: 24px;
-}
-.timerbar.tall .bar .clock {
-  font-size: 56px;
-  line-height: 48px;
-}
-.timerbar.tall .progress {
-  align-self: center;
-  min-width: max(100%, 120px);
-  height: 6px;
-  margin: 0;
-}
-.timerbar button,
-.timerbar button.calm {
-  min-height: 36px;
-  padding: 2px 14px;
-  font-size: 20px;
-  color: var(--cream);
-  background: var(--panel-night);
-  border: 2px solid var(--brass);
-  box-shadow: 0 0 0 2px var(--edge-night);
-}
-.timerbar button:hover,
-.timerbar button.calm:hover {
-  background: #44203a;
-}
-.timerbar button.primary {
-  color: #241406;
-  background: var(--gold);
-}
-.timerbar button.primary:hover {
-  background: var(--gold);
-}
-
-/* Too narrow for buttons beside the clock: they form a row under it. */
-@media (max-width: 1100px) {
-  .timerbar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-  }
-  .side {
-    display: contents;
-  }
-  .bar {
-    order: -1;
-    /* The margins fill the line, so that no button moves up beside the clock. */
-    width: min(360px, 100% - 4px);
-    margin: 0 calc((100% - min(360px, 100% - 4px)) / 2);
-    justify-content: center;
-  }
-}
-/* A low window has little earth under the floor, and the bar must not cover the couple. */
-@media (max-height: 610px) {
-  .stage {
-    padding-bottom: 2px;
-  }
-  .timerbar:not(.tall) .bar {
-    padding-block: 0;
-  }
-  .timerbar:not(.tall) .bar .clock {
-    font-size: 30px;
-    line-height: 28px;
-  }
-  .timerbar:not(.tall) .bar h2,
-  .timerbar:not(.tall) .bar .round {
-    font-size: 16px;
-  }
-  .timerbar:not(.tall) .progress {
-    margin-top: 2px;
-  }
-  .timerbar:not(.tall) button {
-    min-height: 28px;
-    padding-block: 0;
-  }
-}
-
-.stage button.menu {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  min-height: 36px;
-  padding: 2px 20px;
-  font-size: 24px;
-  text-transform: uppercase;
-  color: #241406;
-  background: var(--gold);
-  border: 2px solid var(--brass);
-  box-shadow: 0 0 0 2px var(--edge-night);
-}
-.stage button.menu:hover {
-  filter: brightness(1.08);
-}
-.sheet .back {
-  justify-self: center;
-}
-@media (max-height: 610px) {
-  .stage {
-    padding-top: 52px;
-  }
-  .stage button.menu {
-    top: 12px;
-    right: 12px;
-  }
 }
