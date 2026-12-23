@@ -91,6 +91,31 @@ describe('session', () => {
     expect(seen.changes - before).toBe(2);
   });
 
+  it('knows the full length of a phase, also after "5 more minutes"', () => {
+    const { session, wait } = setup();
+    expect(session.view().lengthMs).toBeUndefined();
+    session.start();
+    wait(22 * MIN);
+    expect(session.view().lengthMs).toBe(25 * MIN);
+    session.extend();
+    expect(session.view().lengthMs).toBe(30 * MIN);
+    session.pause();
+    wait(10 * MIN);
+    session.resume();
+    wait(MIN);
+    expect(session.view()).toMatchObject({ lengthMs: 30 * MIN, remainingSeconds: 7 * 60 });
+  });
+
+  it('keeps the full length of the phase over a reload', () => {
+    const first = setup();
+    first.session.start();
+    first.wait(22 * MIN);
+    first.session.extend();
+    const second = setup(first.seen.saved);
+    second.clock.t = first.clock.t + MIN;
+    expect(second.session.view()).toMatchObject({ lengthMs: 30 * MIN, remainingSeconds: 7 * 60 });
+  });
+
   it('continues after a page reload', () => {
     const first = setup();
     first.session.start();

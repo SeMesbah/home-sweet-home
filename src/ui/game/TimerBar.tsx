@@ -1,6 +1,6 @@
 /** The clock at the foot of the house, with the few buttons a round needs beside it. */
 import type { ReactNode } from 'react';
-import { timerConfig, type Nook, type NookState } from '../../app/nook';
+import type { Nook, NookState } from '../../app/nook';
 import type { SessionView } from '../../app/session';
 import { clock } from '../clock';
 import { text } from '../strings';
@@ -14,15 +14,9 @@ export function offersExtension({ timer, remainingSeconds, canExtend }: SessionV
 }
 
 /** How much of the phase is over, from 0 to 100. */
-function progress({ view: { timer, remainingSeconds }, settings }: NookState): number {
-  if (timer.phase === 'idle') return 0;
-  const config = timerConfig(settings);
-  const whole = {
-    focus: config.focusMs,
-    break: config.breakMs,
-    longBreak: config.longBreakMs,
-  }[timer.phase];
-  return Math.round(100 * Math.min(1, Math.max(0, 1 - (remainingSeconds * 1000) / whole)));
+function progress({ remainingSeconds, lengthMs }: SessionView): number {
+  if (!lengthMs) return 0;
+  return Math.round(100 * Math.min(1, Math.max(0, 1 - (remainingSeconds * 1000) / lengthMs)));
 }
 
 function rhythm({ settings }: NookState): string {
@@ -64,7 +58,7 @@ export function TimerBar({ nook, state, tall, calmButtons }: TimerBarProps) {
           </p>
           <p className="round">{text.round(timer.round, 4)}</p>
           <svg className="progress" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden>
-            <rect width={progress(state)} height="1" />
+            <rect width={progress(state.view)} height="1" />
           </svg>
         </section>
       )}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { viewFor } from '../../src/scene/view.ts';
 import type {} from '../../src/spike/main.ts';
 import { securityHeaders } from '../../config/security-headers.ts';
 import {
@@ -292,35 +293,57 @@ test('the calm break sound plays during guided breathing and stops afterwards', 
   await expect.poll(() => level(page), { timeout: 10_000 }).toBeLessThan(-100);
 });
 
-/** Average colour of the fireplace opening, and how many different colours the whole picture has. */
-const picture = (page: Page) =>
-  page.evaluate(() => {
-    const canvas = document.querySelector<HTMLCanvasElement>('canvas.room');
-    const g = canvas?.getContext('2d');
-    if (!canvas || !g) return { fire: 0, colors: 0 };
-    const all = g.getImageData(0, 0, canvas.width, canvas.height).data;
-    const colors = new Set<number>();
-    for (let i = 0; i < all.length; i += 4)
-      colors.add(((all[i] ?? 0) << 16) | ((all[i + 1] ?? 0) << 8) | (all[i + 2] ?? 0));
-    const hearth = g.getImageData(146, 114, 26, 24).data;
-    let red = 0;
-    for (let i = 0; i < hearth.length; i += 4) red += hearth[i] ?? 0;
-    return { fire: red / (hearth.length / 4), colors: colors.size };
-  });
+/** How bright two places of the house are, and how many different colours the whole picture has. */
+const picture = async (page: Page) => {
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  const { left, top } = viewFor(size.width, size.height, 'page');
+  return page.evaluate(
+    ([left, top]) => {
+      const canvas = document.querySelector<HTMLCanvasElement>('canvas.room');
+      const g = canvas?.getContext('2d');
+      if (!canvas || !g) return { fire: 0, kitchen: 0, colors: 0 };
+      const all = g.getImageData(0, 0, canvas.width, canvas.height).data;
+      const colors = new Set<number>();
+      for (let i = 0; i < all.length; i += 4)
+        colors.add(((all[i] ?? 0) << 16) | ((all[i + 1] ?? 0) << 8) | (all[i + 2] ?? 0));
+      /** Average red of a part of the house, given in pixels of the drawing. */
+      const red = (x: number, y: number, width: number, height: number) => {
+        const part = g.getImageData(x - left, y - top, width, height).data;
+        let sum = 0;
+        for (let i = 0; i < part.length; i += 4) sum += part[i] ?? 0;
+        return sum / (part.length / 4);
+      };
+      return {
+        fire: red(152, 172, 21, 28),
+        kitchen: red(46, 100, 60, 44),
+        colors: colors.size,
+      };
+    },
+    [left, top] as const,
+  );
+};
 
-test('the library is drawn, and the fire grows when it is time to rest', async ({ page }) => {
+test('the house is drawn, the fire grows for focus and the other rooms light up for a break', async ({
+  page,
+}) => {
   await page.goto('/');
   await page.getByText('Open the floating window when I start').click();
-  await button(page, 'Start focus').click();
   await expect
     .poll(async () => (await picture(page)).colors, { timeout: 15_000 })
     .toBeGreaterThan(200);
-  await page.waitForTimeout(3000);
-  const focus = await picture(page);
-  await button(page, 'Rest now').click();
+  const idle = await picture(page);
+  await button(page, 'Start focus').click();
   await expect
     .poll(async () => (await picture(page)).fire, { timeout: 15_000 })
-    .toBeGreaterThan(focus.fire + 25);
+    .toBeGreaterThan(idle.fire + 25);
+  // The light takes a moment to change.
+  await page.waitForTimeout(3000);
+  const focus = await picture(page);
+  expect(focus.kitchen).toBeLessThan(idle.kitchen);
+  await button(page, 'Rest now').click();
+  await expect
+    .poll(async () => (await picture(page)).kitchen, { timeout: 15_000 })
+    .toBeGreaterThan(focus.kitchen + 15);
 });
 
 test('without 3D graphics the flat room appears instead', async ({ page }) => {

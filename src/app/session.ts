@@ -45,6 +45,8 @@ export interface SessionView {
   timer: TimerState;
   remainingSeconds: number;
   canExtend: boolean;
+  /** Full length of the open phase, with any minutes added to it. Missing while no session runs. */
+  lengthMs?: number;
 }
 
 export interface SessionOptions {
@@ -65,11 +67,14 @@ export function createSession(options: SessionOptions) {
   let open: OpenPhase | null = options.saved?.open ?? null;
   let shownSeconds = -1;
 
-  const view = (): SessionView => ({
-    timer,
-    remainingSeconds: Math.ceil(remainingMs(timer, now()) / 1000),
-    canExtend: canExtend(timer),
-  });
+  function view(): SessionView {
+    const at = now();
+    const left = remainingMs(timer, at);
+    const shown = { timer, remainingSeconds: Math.ceil(left / 1000), canExtend: canExtend(timer) };
+    if (!open) return shown;
+    // Time spent plus time left, so that added minutes count and a changed rhythm does not.
+    return { ...shown, lengthMs: (open.pausedAt ?? at) - open.startedAt - open.pausedMs + left };
+  }
 
   function publish() {
     const current = view();

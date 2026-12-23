@@ -599,6 +599,7 @@ html:has(.home) {
   z-index: -1;
 }
 .stage {
+  position: relative;
   height: 100vh;
   height: 100dvh;
   display: flex;
@@ -606,7 +607,8 @@ html:has(.home) {
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
-  padding: 0 8px 6px;
+  /* The top is MENU's: a card in a low window scrolls inside its box and never reaches it. */
+  padding: 68px 8px 6px;
 }
 .above {
   width: min(560px, 100%);
@@ -809,5 +811,34 @@ html:has(.home) {
   .timerbar:not(.tall) button {
     min-height: 28px;
     padding-block: 0;
+  }
+}
+
+.stage button.menu {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  min-height: 36px;
+  padding: 2px 20px;
+  font-size: 24px;
+  text-transform: uppercase;
+  color: #241406;
+  background: var(--gold);
+  border: 2px solid var(--brass);
+  box-shadow: 0 0 0 2px var(--edge-night);
+}
+.stage button.menu:hover {
+  filter: brightness(1.08);
+}
+.sheet .back {
+  justify-self: center;
+}
+@media (max-height: 610px) {
+  .stage {
+    padding-top: 52px;
+  }
+  .stage button.menu {
+    top: 12px;
+    right: 12px;
   }
 }

@@ -19,6 +19,7 @@ import type { View } from '../scene/view';
 import { Breather } from './Breather';
 import { CheckIn, FocusRating, SupportLine } from './CheckIn';
 import { clock } from './clock';
+import { MenuButton, MenuPanel } from './game/menu';
 import { offersExtension, TimerBar } from './game/TimerBar';
 import { MovementLine, useLessMotion } from './Movement';
 import { Room } from './Room';
@@ -470,6 +471,8 @@ export function App({ nook }: { nook: Nook }) {
       <Room {...scene} host={window} framing="page" onView={setView} />
       {/* The first screen: the house, the timer, and whatever must be seen without scrolling. */}
       <div className="stage">
+        {/* The panel is not there while you breathe, so neither is the way to it. */}
+        {!state.breather && <MenuButton calm={calm} />}
         <div className="above">
           {state.notice && (
             <p className="notice" role="status">
@@ -492,7 +495,7 @@ export function App({ nook }: { nook: Nook }) {
         />
       </div>
       {!state.breather && (
-        <div className="sheet">
+        <MenuPanel calm={calm}>
           {timer.phase !== 'idle' && <p className="hint">{text.hint[timer.phase]}</p>}
           {timer.phase === 'focus' && state.testRound && (
             <p className="testing">
@@ -520,7 +523,7 @@ export function App({ nook }: { nook: Nook }) {
           ) : (
             <SettingsPanel nook={nook} state={state} />
           )}
-        </div>
+        </MenuPanel>
       )}
       {floating}
     </main>

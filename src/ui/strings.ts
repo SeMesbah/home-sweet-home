@@ -16,6 +16,8 @@ export const text = {
   skipBreak: 'Skip break',
   skipFocus: 'Rest now',
   stop: 'End session',
+  menu: 'Menu',
+  backToHouse: 'Back to the house',
   settings: 'Sound and rhythm',
   rhythm: 'Rhythm',
   rhythms: { classic: '25 / 5', deep: '50 / 10', custom: 'Custom' },
