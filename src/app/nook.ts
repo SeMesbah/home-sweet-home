@@ -257,7 +257,7 @@ export function createNook() {
     /** Starts or stops trying out a sound. Only offered while no session runs. */
     listen(mood: Mood) {
       audio.unlock();
-      set({ listening: state.listening === mood ? null : mood });
+      set({ listening: state.listening === mood ? null : mood, soundWaiting: false });
       playFor(1);
     },
     async allowAlerts() {

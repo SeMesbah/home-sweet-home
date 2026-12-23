@@ -346,6 +346,50 @@ test('the house is drawn, the fire grows for focus and the other rooms light up 
     .toBeGreaterThan(focus.kitchen + 15);
 });
 
+/** The pixels of the record on the gramophone. */
+const record = async (page: Page) => {
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  const { left, top } = viewFor(size.width, size.height, 'page');
+  return page.evaluate(
+    ([x, y]) => {
+      const g = document.querySelector<HTMLCanvasElement>('canvas.room')?.getContext('2d');
+      return Array.from(g?.getImageData(x, y, 20, 5).data ?? []);
+    },
+    [74 - left, 179 - top] as const,
+  );
+};
+
+for (const [preset, turns] of [
+  ['Fireside music', true],
+  ['Silence', false],
+] as const) {
+  test(`in a break the record ${turns ? 'turns with music' : 'rests in silence'}`, async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByText('Open the floating window when I start').click();
+    await page.getByText('Sound and rhythm').click();
+    await page.getByRole('group', { name: 'Sound while you rest' }).getByText(preset).click();
+    await expect
+      .poll(async () => (await picture(page)).colors, { timeout: 15_000 })
+      .toBeGreaterThan(200);
+    await button(page, 'Start focus').click();
+    await button(page, 'Rest now').click();
+    // The light takes a moment to change. Soon after, somebody may walk up to the gramophone.
+    await page.waitForTimeout(2500);
+    const first = await record(page);
+    let most = 0;
+    for (let i = 0; i < 8; i++) {
+      await page.waitForTimeout(250);
+      const now = await record(page);
+      most = Math.max(most, ...now.map((v, j) => Math.abs(v - (first[j] ?? 0))));
+    }
+    // The flickering light moves a colour by a step or two; the gleams on the record far more.
+    if (turns) expect(most).toBeGreaterThan(20);
+    else expect(most).toBeLessThan(10);
+  });
+}
+
 test('without 3D graphics the flat room appears instead', async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;

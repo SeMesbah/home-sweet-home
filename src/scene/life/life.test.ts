@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LINKS, PLACES, WALKS, type FloorId } from '../house/map';
+import { LINKS, linkPoints, PLACES, WALKS, type FloorId } from '../house/map';
 import type { Mood } from '../mood';
 import { ACTIVITIES, named } from './activities';
 import { PAIR_APART } from './agents';
@@ -39,10 +39,14 @@ const floorAt = (feetY: number) =>
   );
 
 const linkAt = ({ feetY, x }: PersonPicture) =>
-  Object.entries(LINKS).find(([, { lower, upper, footX, topX }]) => {
-    const share = (WALKS[lower].feetY - feetY) / (WALKS[lower].feetY - WALKS[upper].feetY);
-    return share > -0.01 && share < 1.01 && Math.abs(footX + (topX - footX) * share - x) < 1;
-  })?.[0];
+  Object.entries(LINKS).find(([, link]) =>
+    linkPoints(link).some((to, i, points) => {
+      const from = points[i - 1];
+      if (!from || from.y === to.y) return false;
+      const share = (from.y - feetY) / (from.y - to.y);
+      return share > -0.01 && share < 1.01 && Math.abs(from.x + (to.x - from.x) * share - x) < 1;
+    }),
+  )?.[0];
 
 /** What must hold in every picture, whatever happens. */
 function faults({ her, him, cups, pair }: LifePicture): string[] {

@@ -20,3 +20,15 @@ export function mixFor(settings: Settings, mood: Mood, testPreset?: FocusPreset)
   if (mood === 'rest') return settings.breakMix;
   return testPreset ? FOCUS_PRESETS[testPreset] : settings.focusMix;
 }
+
+/** Whether music can be heard: the gramophone plays along only then. */
+export function musicHeard(
+  settings: Settings,
+  playing: Mood | null,
+  waitingForClick: boolean,
+  testPreset?: FocusPreset,
+): boolean {
+  return (
+    playing !== null && !waitingForClick && mixFor(settings, playing, testPreset).levels.music > 0
+  );
+}

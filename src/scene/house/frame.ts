@@ -270,6 +270,22 @@ export function hatch(p: Picture, a: number, b: number, { y, h }: { y: number; h
   }
 }
 
+/** The openings the ladders and the stair lead through: between `top` and `bottom` the floor. */
+export const HOLES = [
+  ...(
+    [
+      [LADDERS.kitchen, FLOORS.kitchen],
+      [LADDERS.balcony, FLOORS.balcony],
+    ] as const
+  ).map(([l, f]) => ({ left: l.x - 3, right: l.x + l.w + 3, top: f.y, bottom: f.y + f.h + 1 })),
+  {
+    left: STAIR.hatch[0],
+    right: STAIR.hatch[1],
+    top: FLOORS.attic.y,
+    bottom: FLOORS.attic.y + FLOORS.attic.h + 1,
+  },
+];
+
 /** Last step of the building: the only one that lies over the edges of the rooms. */
 export function frameOfTheHouse(p: Picture): void {
   const [toHall, toComputer, side] = DOORS;

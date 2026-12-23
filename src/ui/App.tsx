@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { Nook, NookState } from '../app/nook';
-import { mixFor, soundNow } from '../app/sound';
+import { mixFor, musicHeard, soundNow } from '../app/sound';
 import {
   CHANNELS,
   FOCUS_PRESET_IDS,
@@ -418,6 +418,7 @@ export function App({ nook }: { nook: Nook }) {
       state.view.remainingSeconds <= ENDING_SOON_SECONDS,
     raining:
       playing !== null && mixFor(state.settings, playing, state.testRound?.preset).levels.rain > 0,
+    music: musicHeard(state.settings, playing, state.soundWaiting, state.testRound?.preset),
   };
 
   if (state.status === 'loading') return null;

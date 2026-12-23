@@ -53,8 +53,10 @@ export interface Link {
   /** x at the foot and at the top. */
   footX: number;
   topX: number;
-  /** A way with bends: the points between foot and top, and how one gets to each and to the top. */
+  /** A way with bends: the points between foot and top, and how one gets to each. */
   via?: readonly Bend[];
+  /** How one gets from the last bend to the top. */
+  last?: Bend['by'];
 }
 
 export interface Bend {
@@ -67,7 +69,18 @@ export interface Bend {
 export const LINKS: Record<LinkId, Link> = {
   kitchenLadder: { lower: 'ground', upper: 'kitchen', footX: 112, topX: 112 },
   balconyLadder: { lower: 'ground', upper: 'balcony', footX: 430, topX: 430 },
-  stair: { lower: 'ground', upper: 'attic', footX: 333, topX: 289 },
+  // along the steps, bending early enough to come up straight through the opening in the attic floor
+  stair: {
+    lower: 'ground',
+    upper: 'attic',
+    footX: 333,
+    topX: 289,
+    via: [
+      { x: 313, y: 163, by: 'climb' },
+      { x: 296, y: 135, by: 'climb' },
+      { x: 291, y: 112, by: 'climb' },
+    ],
+  },
   // from the bridge up the lantern post, a jump to the eave, then along the roof
   catRoof: {
     lower: 'kitchen',
@@ -80,15 +93,17 @@ export const LINKS: Record<LinkId, Link> = {
       { x: 33, y: 87, by: 'jump' },
       { x: 52, y: 72, by: 'walk' },
     ],
+    last: 'walk',
   },
 };
 
 /** The points of a link from its foot to its top. */
-export function linkPoints({ lower, upper, footX, topX, via = [] }: Link): readonly Bend[] {
+export function linkPoints(link: Link): readonly Bend[] {
+  const { lower, upper, footX, topX, via = [], last = 'climb' } = link;
   return [
     { x: footX, y: WALKS[lower].feetY, by: 'walk' },
     ...via,
-    { x: topX, y: WALKS[upper].feetY, by: via.length ? 'walk' : 'climb' },
+    { x: topX, y: WALKS[upper].feetY, by: last },
   ];
 }
 

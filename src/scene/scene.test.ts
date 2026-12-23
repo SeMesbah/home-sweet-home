@@ -220,6 +220,29 @@ describe('the steam of a held mug', () => {
 describe('the drawer', () => {
   const view = (left: number): View => ({ scale: 4, width: 200, height: 120, left, top: 100 });
 
+  it('turns the record for music in a break, never in focus', () => {
+    /** Whether the record changes in the first seconds by more than the light does. */
+    const turns = (mood: Mood, music: boolean) => {
+      let now = 0;
+      const draw = createDrawer(house, { clock: () => now, life: createLife(2), hour: () => 20 });
+      const { g, shown } = fakeCanvas();
+      const view = { scale: 4, width: 20, height: 5, left: 74, top: 179 };
+      let first: Uint8ClampedArray | undefined;
+      let most = 0;
+      for (now = 0; now <= 5000; now += 100) {
+        draw(g, state(mood, { music }), view);
+        const data = shown.at(-1)?.data ?? buffer(view);
+        first ??= data.slice();
+        data.forEach((v, i) => (most = Math.max(most, Math.abs(v - (first?.[i] ?? 0)))));
+      }
+      // the flickering light moves a colour by a step or two
+      return most > 20;
+    };
+    expect(turns('rest', true)).toBe(true);
+    expect(turns('rest', false)).toBe(false);
+    expect(turns('focus', true)).toBe(false);
+  });
+
   it('keeps one picture for each of three views and puts all of it', () => {
     const draw = createDrawer(house, { clock: () => 0 });
     const { g, shown } = fakeCanvas();

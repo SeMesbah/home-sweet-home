@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PRESETS, IDLE, pause, start } from '../core/timer/timer';
-import { DEFAULT_SETTINGS } from '../data/db';
-import { mixFor, soundNow } from './sound';
+import { REST_PRESETS, type RestPreset } from '../audio/mix';
+import { DEFAULT_SETTINGS, type Settings } from '../data/db';
+import { mixFor, musicHeard, soundNow } from './sound';
 
 describe('which sound plays', () => {
   const focus = start(PRESETS.classic, 0).state;
@@ -12,6 +13,20 @@ describe('which sound plays', () => {
     expect(soundNow(focus, 'rest')).toBe('focus');
     expect(soundNow(pause(focus, 10).state, 'rest')).toBeNull();
     expect(mixFor(DEFAULT_SETTINGS, 'focus')).toBe(DEFAULT_SETTINGS.focusMix);
+  });
+
+  it('hears music only when the playing mix has some and no click is missing', () => {
+    const resting = (preset: RestPreset): Settings => ({
+      ...DEFAULT_SETTINGS,
+      breakMix: { preset, ...REST_PRESETS[preset] },
+    });
+    expect(musicHeard(resting('firesideMusic'), 'rest', false)).toBe(true);
+    expect(musicHeard(resting('firesideMusic'), 'rest', true)).toBe(false);
+    expect(musicHeard(resting('firesideMusic'), null, false)).toBe(false);
+    expect(musicHeard(resting('silence'), 'rest', false)).toBe(false);
+    // a sound test decides what focus sounds like
+    expect(musicHeard(DEFAULT_SETTINGS, 'focus', false, 'quietHum')).toBe(false);
+    expect(musicHeard(DEFAULT_SETTINGS, 'focus', false, 'musicOnly')).toBe(true);
   });
 
   it('stays calm during guided breathing, paused or not', () => {

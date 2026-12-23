@@ -15,6 +15,7 @@ import { develop } from '../pixels/light';
 import { Picture, type Frame } from '../pixels/picture';
 import { drawCatCorner, drawFishSign } from './cat-corner';
 import { drawEmbers, drawFire } from './fireplace';
+import { HOLES } from './frame';
 import { AMBIENT, drawHouse } from './house';
 import { GROUPS, INDOORS, LightGroups, type Levels } from './lighting';
 import { lampsFor, SOFA } from './map';
@@ -80,11 +81,31 @@ function drawTable(p: Picture, life: LifePicture): void {
   steam(p, his, STEAM_AT.tableHis, life.loop);
 }
 
+/** A climber this far beside an opening cannot reach its floor. */
+const NEAR = 30;
+
+/**
+ * Whoever climbs through a floor is behind it: above it they are seen whole, at its height only in
+ * the opening, and whole again below.
+ */
+function throughFloor(p: Picture, x: number, draw: () => void): void {
+  const hole = HOLES.find(({ left, right }) => Math.abs(x - (left + right) / 2) < NEAR);
+  if (!hole) {
+    draw();
+    return;
+  }
+  const { left, right, top, bottom } = hole;
+  p.clipped({ bottom: top }, draw);
+  p.clipped({ left, right, top, bottom }, draw);
+  p.clipped({ top: bottom }, draw);
+}
+
 /** The cat, and its bowls in front of it: their rims hide its chin. */
 function drawTheCat(p: Picture, { cat, catFood }: LifePicture): void {
   const x = Math.round(cat.x);
   const y = Math.round(cat.feetY);
-  drawCat(p, x, y, cat);
+  if (cat.pose === 'climb') throughFloor(p, x, () => drawCat(p, x, y, cat));
+  else drawCat(p, x, y, cat);
   if (cat.pose === 'sleep') drawSnore(p, x, y);
   drawCatCorner(p, { food: catFood });
 }
@@ -98,7 +119,8 @@ function drawStanding(
   feetY: number,
   look: PersonLook & { facing: Facing },
 ): void {
-  drawPerson(p, who, x, feetY, look);
+  if (look.pose === 'climb') throughFloor(p, x, () => drawPerson(p, who, x, feetY, look));
+  else drawPerson(p, who, x, feetY, look);
   // from behind, the body hides the mug; on a ladder there is none
   if (look.hold !== 'mug' || look.facing === 'back' || look.pose === 'climb') return;
   steam(p, cupOf(life, who, 'hand'), steamInHand(who, look.facing, x, feetY), life.loop);

@@ -19,6 +19,8 @@ interface RoomProps {
   onView?: (view: View) => void;
   endingSoon?: boolean;
   raining?: boolean;
+  /** Music can be heard right now. */
+  music?: boolean;
   motion: Settings['motion'];
   /** Present during guided breathing. `calm` asks for steps instead of a smooth change. */
   breath?: ((calm: boolean) => number) | undefined;
@@ -41,7 +43,7 @@ function devicePixels(entry: ResizeObserverEntry, ratio: number): [number, numbe
 /** Draws with the clock of the window it is shown in, so the floating copy keeps moving when this tab is hidden. */
 export function Room(props: RoomProps) {
   const { mood, host, framing, onView, motion, breath } = props;
-  const { endingSoon = false, raining = false } = props;
+  const { endingSoon = false, raining = false, music = false } = props;
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>(null);
@@ -88,7 +90,7 @@ export function Room(props: RoomProps) {
       const paint = () => {
         if (!view.current) return UNSIZED_MS;
         const calm = motion === 'still' || (motion === 'system' && system.matches);
-        const state = { mood, endingSoon, raining, calm, music: false, breath: breath?.(calm) };
+        const state = { mood, endingSoon, raining, calm, music, breath: breath?.(calm) };
         return scene(g, state, view.current);
       };
       repaint.current = paint;
@@ -113,7 +115,7 @@ export function Room(props: RoomProps) {
       host.clearTimeout(timer);
       host.cancelAnimationFrame(request);
     };
-  }, [mood, host, endingSoon, raining, motion, breath]);
+  }, [mood, host, endingSoon, raining, music, motion, breath]);
 
   return (
     <div ref={frame} className="room-frame">
