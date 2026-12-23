@@ -15,9 +15,11 @@ import {
 import { breathAt } from '../checkins/breathing';
 import type { Mood } from '../scene/mood';
 import { canFloat } from '../pip/floatingWindow';
+import type { View } from '../scene/view';
 import { Breather } from './Breather';
 import { CheckIn, FocusRating, SupportLine } from './CheckIn';
 import { clock } from './clock';
+import { offersExtension, TimerBar } from './game/TimerBar';
 import { MovementLine, useLessMotion } from './Movement';
 import { Room } from './Room';
 import { text } from './strings';
@@ -31,8 +33,8 @@ const RHYTHMS = ['classic', 'deep', 'custom'] as const;
 const NOISES = ['brown', 'pink', 'white'] as const;
 /** The scene shows that a break is near during the last minute of focus. */
 const ENDING_SOON_SECONDS = 60;
-/** During focus, "5 more minutes" only appears near the end. */
-const EXTENSION_OFFER_SECONDS = 5 * 60;
+/** From this many drawn rows on, there is earth enough under the house for the taller timer box. */
+const TALL_BAR_ROWS = 262;
 const CUSTOM_LIMITS = { focus: 180, rest: 60, longRest: 60 } as const;
 
 type Props = { nook: Nook; state: NookState };
@@ -56,9 +58,9 @@ function Volume({ nook, state }: Props) {
   );
 }
 
-/** Countdown and buttons, shared by the tab and the floating window. */
+/** Countdown and buttons of the floating window. */
 function Session({ nook, state }: Props) {
-  const { timer, remainingSeconds, canExtend } = state.view;
+  const { timer, remainingSeconds } = state.view;
   if (timer.phase === 'idle') {
     return (
       <button className="primary" onClick={nook.start}>
@@ -68,7 +70,6 @@ function Session({ nook, state }: Props) {
   }
   const paused = timer.pausedRemainingMs !== null;
   const resting = timer.phase !== 'focus';
-  const offerExtension = canExtend && (resting || remainingSeconds <= EXTENSION_OFFER_SECONDS);
   return (
     <section className="session">
       <h2 aria-live="polite">{paused ? text.paused : text.phase[timer.phase]}</h2>
@@ -83,7 +84,7 @@ function Session({ nook, state }: Props) {
         <button onClick={paused ? nook.resume : nook.pause}>
           {paused ? text.resume : text.pause}
         </button>
-        {offerExtension && <button onClick={nook.extend}>{text.extend}</button>}
+        {offersExtension(state.view) && <button onClick={nook.extend}>{text.extend}</button>}
         <button onClick={nook.skip}>{resting ? text.skipBreak : text.skipFocus}</button>
       </div>
     </section>
@@ -351,7 +352,7 @@ function Floating(props: {
   nook: Nook;
   state: NookState;
   host: Window;
-  scene: Omit<Parameters<typeof Room>[0], 'host'>;
+  scene: Omit<Parameters<typeof Room>[0], 'host' | 'framing'>;
   onSupport: () => void;
 }) {
   const { nook, state, host, scene, onSupport } = props;
@@ -363,7 +364,7 @@ function Floating(props: {
   const busy = !breathing && (state.breather !== null || state.askFocus || state.checkIn !== null);
   return (
     <div className={busy ? 'floating busy' : 'floating'} data-mood={scene.mood}>
-      {!busy && <Room {...scene} host={host} />}
+      {!busy && <Room {...scene} host={host} framing="close" />}
       {!busy && !breathing && <MovementLine nook={nook} motion={motion} host={host} />}
       {busy && timer.phase !== 'idle' && (
         <p className="strip">
@@ -388,6 +389,7 @@ export function App({ nook }: { nook: Nook }) {
   const state = useSyncExternalStore(nook.subscribe, nook.getState);
   const [page, setPage] = useState<Page | null>(null);
   const lessMotion = useLessMotion(window);
+  const [view, setView] = useState<View | null>(null);
   const { timer } = state.view;
   const running = timer.phase !== 'idle';
   const mood = moodOf(state);
@@ -463,31 +465,41 @@ export function App({ nook }: { nook: Nook }) {
     );
   }
   return (
-    <main className="page" data-mood={mood}>
-      <header>
-        <h1>{text.appName}</h1>
-        <p>{running ? text.round(timer.round, 4) : text.tagline}</p>
-      </header>
-      <Room {...scene} host={window} />
-      {!flow && <MovementLine nook={nook} motion={motion} host={window} />}
-      {state.notice && (
-        <p className="notice" role="status">
-          {text[state.notice]} <button onClick={nook.dismissNotice}>OK</button>
-        </p>
-      )}
-      {running && state.soundWaiting && (
-        <button className="primary" onClick={nook.turnSoundOn}>
-          {text.soundBack}
-        </button>
-      )}
-      <Card nook={nook} state={state} host={window} calm={calm} onSupport={openSupport} />
-      {state.offerSupport && !flow && <SupportLine onSupport={openSupport} />}
+    <main className="home" data-mood={mood}>
+      <h1 className="visually-hidden">{text.appName}</h1>
+      <Room {...scene} host={window} framing="page" onView={setView} />
+      {/* The first screen: the house, the timer, and whatever must be seen without scrolling. */}
+      <div className="stage">
+        <div className="above">
+          {state.notice && (
+            <p className="notice" role="status">
+              {text[state.notice]} <button onClick={nook.dismissNotice}>OK</button>
+            </p>
+          )}
+          {running && state.soundWaiting && (
+            <button className="primary" onClick={nook.turnSoundOn}>
+              {text.soundBack}
+            </button>
+          )}
+          <Card nook={nook} state={state} host={window} calm={calm} onSupport={openSupport} />
+          {state.offerSupport && !flow && <SupportLine onSupport={openSupport} />}
+        </div>
+        <TimerBar
+          nook={nook}
+          state={state}
+          tall={view !== null && view.height >= TALL_BAR_ROWS}
+          calmButtons={<CalmButtons nook={nook} state={state} />}
+        />
+      </div>
       {!state.breather && (
-        <>
-          <Session nook={nook} state={state} />
-          <div className="buttons quiet">
-            <CalmButtons nook={nook} state={state} />
-          </div>
+        <div className="sheet">
+          {timer.phase !== 'idle' && <p className="hint">{text.hint[timer.phase]}</p>}
+          {timer.phase === 'focus' && state.testRound && (
+            <p className="testing">
+              {text.soundTest.playing(text.presets[state.testRound.preset])}
+            </p>
+          )}
+          <MovementLine nook={nook} motion={motion} host={window} />
           {running && (
             <div className="buttons quiet">
               {canFloat() && !state.floating && (
@@ -508,7 +520,7 @@ export function App({ nook }: { nook: Nook }) {
           ) : (
             <SettingsPanel nook={nook} state={state} />
           )}
-        </>
+        </div>
       )}
       {floating}
     </main>

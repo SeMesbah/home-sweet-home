@@ -1,7 +1,6 @@
 /** Every text the user sees, in one place, so that other languages can be added. */
 export const text = {
   appName: 'Nook',
-  tagline: 'A quiet place to work beside.',
   phase: { focus: 'Focus', break: 'Break', longBreak: 'Long break' },
   hint: {
     focus: 'One thing at a time.',
@@ -9,7 +8,7 @@ export const text = {
     longBreak: 'Step away for a while. The work will wait.',
   },
   paused: 'Paused',
-  round: (n: number, of: number) => `Round ${n} of ${of}`,
+  round: (n: number, of: number) => `Round ${n}/${of}`,
   start: 'Start focus',
   pause: 'Pause',
   resume: 'Resume',
@@ -20,6 +19,7 @@ export const text = {
   settings: 'Sound and rhythm',
   rhythm: 'Rhythm',
   rhythms: { classic: '25 / 5', deep: '50 / 10', custom: 'Custom' },
+  customRhythm: (focus: number, rest: number) => `${focus} / ${rest}`,
   custom: { focus: 'Focus minutes', rest: 'Break minutes', longRest: 'Long break minutes' },
   focusSound: 'Sound while you focus',
   breakSound: 'Sound while you rest',

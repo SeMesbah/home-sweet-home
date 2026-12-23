@@ -29,7 +29,7 @@ async function begin(page: Page) {
 test('runs four rounds and a long break by itself', async ({ page }) => {
   await begin(page);
   for (const round of [1, 2, 3]) {
-    await expect(page.getByText(`Round ${round} of 4`)).toBeVisible();
+    await expect(page.getByText(`Round ${round}/4`)).toBeVisible();
     await page.clock.fastForward('25:00');
     await expect(heading(page)).toHaveText('Break');
     await page.clock.fastForward('05:00');
@@ -41,7 +41,7 @@ test('runs four rounds and a long break by itself', async ({ page }) => {
   await expect(page.getByText('3 of 3 breaks taken')).toBeVisible();
   await page.clock.fastForward('15:00');
   await expect(heading(page)).toHaveText('Focus');
-  await expect(page.getByText('Round 1 of 4')).toBeVisible();
+  await expect(page.getByText('Round 1/4')).toBeVisible();
 });
 
 test('allows five more minutes twice, then rests', async ({ page }) => {

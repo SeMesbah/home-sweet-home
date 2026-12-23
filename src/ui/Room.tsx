@@ -1,16 +1,22 @@
 import { useEffect, useRef } from 'react';
 import type { Settings } from '../data/db';
-import { SCENE, type Mood } from '../scene/mood';
+import type { Mood } from '../scene/mood';
 import { loadScene, type DrawScene } from '../scene/scene';
+import { viewFor, type Framing, type View } from '../scene/view';
 import { text } from './strings';
 
 /** The wait for the next screen refresh comes on top of the timer. */
 const REFRESH_MS = 8;
 const RETRY_MS = 1000;
+/** Until the size of the window is known. */
+const UNSIZED_MS = 100;
 
 interface RoomProps {
   mood: Mood;
   host: Window;
+  framing: Framing;
+  /** Told whenever the size of the view changes. */
+  onView?: (view: View) => void;
   endingSoon?: boolean;
   raining?: boolean;
   motion: Settings['motion'];
@@ -20,10 +26,55 @@ interface RoomProps {
 
 export const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 
+/** The size of an element in screen pixels, which is what keeps the drawing sharp. */
+function devicePixels(entry: ResizeObserverEntry, ratio: number): [number, number] {
+  const width = entry.contentRect.width * ratio;
+  const height = entry.contentRect.height * ratio;
+  const exact = entry.devicePixelContentBoxSize?.[0];
+  // Emulated screens report CSS pixels here, so the exact size is only used when it can be right.
+  if (exact && Math.abs(exact.inlineSize - width) < 2 && Math.abs(exact.blockSize - height) < 2) {
+    return [exact.inlineSize, exact.blockSize];
+  }
+  return [Math.round(width), Math.round(height)];
+}
+
 /** Draws with the clock of the window it is shown in, so the floating copy keeps moving when this tab is hidden. */
 export function Room(props: RoomProps) {
-  const { mood, host, motion, breath, endingSoon = false, raining = false } = props;
+  const { mood, host, framing, onView, motion, breath } = props;
+  const { endingSoon = false, raining = false } = props;
+  const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef<View>(null);
+  const repaint = useRef<() => void>(null);
+
+  useEffect(() => {
+    const box = frame.current;
+    const picture = canvas.current;
+    if (!box || !picture) return;
+    // The observer of the tab would sleep while the tab is hidden, so each window uses its own.
+    const { ResizeObserver: Observer } = host as Window & typeof globalThis;
+    const observer = new Observer(([entry]) => {
+      if (!entry) return;
+      const ratio = host.devicePixelRatio;
+      const [width, height] = devicePixels(entry, ratio);
+      if (!width || !height) return;
+      const next = viewFor(width, height, framing);
+      view.current = next;
+      // Setting a size empties the canvas, so it is only done for a new one and drawn at once.
+      if (picture.width !== next.width) picture.width = next.width;
+      if (picture.height !== next.height) picture.height = next.height;
+      picture.style.width = `${(next.width * next.scale) / ratio}px`;
+      picture.style.height = `${(next.height * next.scale) / ratio}px`;
+      repaint.current?.();
+      onView?.(next);
+    });
+    try {
+      observer.observe(box, { box: 'device-pixel-content-box' });
+    } catch {
+      observer.observe(box);
+    }
+    return () => observer.disconnect();
+  }, [host, framing, onView]);
 
   useEffect(() => {
     const g = canvas.current?.getContext('2d');
@@ -33,13 +84,19 @@ export function Room(props: RoomProps) {
     let request = 0;
     let stopped = false;
     void loadScene().then((scene: DrawScene) => {
+      if (stopped) return;
+      const paint = () => {
+        if (!view.current) return UNSIZED_MS;
+        const calm = motion === 'still' || (motion === 'system' && system.matches);
+        const state = { mood, endingSoon, raining, calm, music: false, breath: breath?.(calm) };
+        return scene(g, state, view.current);
+      };
+      repaint.current = paint;
       // The page sleeps between pictures. A hidden page gets no screen refresh, so it draws nothing.
       const draw = () => {
         let wait = RETRY_MS;
         try {
-          const calm = motion === 'still' || (motion === 'system' && system.matches);
-          const state = { mood, endingSoon, raining, calm, music: false, breath: breath?.(calm) };
-          wait = scene(g, state, { scale: 1, ...SCENE, left: 0, top: 0 });
+          wait = paint();
         } finally {
           // One failed picture must not stop the ones after it.
           timer = host.setTimeout(
@@ -48,23 +105,19 @@ export function Room(props: RoomProps) {
           );
         }
       };
-      if (!stopped) request = host.requestAnimationFrame(draw);
+      request = host.requestAnimationFrame(draw);
     });
     return () => {
       stopped = true;
+      repaint.current = null;
       host.clearTimeout(timer);
       host.cancelAnimationFrame(request);
     };
   }, [mood, host, endingSoon, raining, motion, breath]);
 
   return (
-    <canvas
-      ref={canvas}
-      className="room"
-      width={SCENE.width}
-      height={SCENE.height}
-      role="img"
-      aria-label={text.room}
-    />
+    <div ref={frame} className="room-frame">
+      <canvas ref={canvas} className="room" role="img" aria-label={text.room} />
+    </div>
   );
 }
