@@ -1,0 +1,185 @@
+# Development report
+
+## Phase 0: Foundations and browser proof
+
+**Built:** project setup, app served with strict security headers, browser proof page (`/spike.html`) and scripts, GitHub Actions file.
+
+**Proof results** (tab hidden for 8 minutes, installed Chrome and Edge)
+
+|                                                          | Chrome             | Edge                              |
+| -------------------------------------------------------- | ------------------ | --------------------------------- |
+| Normal page timer, muted: longest stall                  | 60 s               | 60 s                              |
+| Worker clock, muted, no floating window: end was late by | 0.14 s             | 0.06 s                            |
+| Worker clock, with floating window: end was late by      | 0.19 to 0.23 s     | 0.03 to 0.18 s                    |
+| Sound: longest silence                                   | none               | none                              |
+| Floating window keeps moving                             | yes, 28,700 frames | yes, 28,708 frames when run alone |
+
+- The worker clock paused once for up to 3.8 s, in both browsers at the same moment, while other tests were loading the computer. A break could start that late on a very busy computer.
+- The first Edge run drew almost nothing in the floating window, because six test windows covered each other. A floating window that is fully covered stops drawing. The timer and sound continue.
+
+**Open**
+
+- Spike C: check a notification with Windows Do Not Disturb on and off. Only you can switch that.
+- Preview address: needs a Cloudflare account.
+- GitHub Actions: written, never run. Needs a GitHub repository. Git is not initialised.
+
+## Phase 1: A timer you can use at work
+
+**Built:** focus and break cycle, three noises plus silence, soft bell, floating window, break alerts, settings, today's summary, single-tab lock, placeholder room without people.
+
+**Test results**
+
+- 27 logic tests: timer, session log, storage, noise slope, loudness.
+- 13 browser tests on the built app, passing in Chrome. 12 of them also ran in Edge; the live sound test has only run in Chrome.
+- Real one-minute round in Chrome with the tab hidden: the break began 0.4 s after the minute.
+
+**Changes from the plan**
+
+- TypeScript 6.0.3 instead of 7, because typescript-eslint 8 supports versions below 6.1 only.
+- The proof ran for 8 minutes instead of 25 to 30. Chrome's strict slowdown starts after 5 minutes, so it was active.
+- The floating window has its own canvas instead of borrowing the tab's. That is simpler and lets both show the room.
+- New folder `src/app` for the wiring.
+- A reload continues the session. Browsers then keep sound off until a click, so a button offers it.
+- "5 more minutes" shows during breaks and in the last 5 minutes of focus.
+- The first pixel font drew 5 like S. Replaced by Jersey 15 (OFL).
+
+**Known limits**
+
+- "Breaks taken" means breaks that were not skipped. The app cannot see whether you really stopped working.
+- Closing the tab in the middle of a round loses that round's entry.
+- Not tested: a full workday, Firefox, a muted session longer than 8 minutes without the floating window.
+
+**Debt:** data lives in one browser, at one address. Moving from `localhost` to a hosted address will need the export and import planned for Phase 4.
+
+**Phase 1 is done when** one full workday passes with no missed or late break.
+
+**Ready for Phase 2:** yes. Phases 2 and 3 are now being built side by side.
+
+## Phase 2: The sound world
+
+**Built:** rain, fireplace, stream and birds, a felt piano, pad and plucked string, a room echo, focus music, break music, an optional 16 Hz focus pulse (off by default), a mixer, and presets with a Listen button. Everything is created by code; no recordings.
+
+**Loudness** (target -23 LUFS, plus or minus 1; peak in dBFS). No clicks found.
+
+| Preset           | Loudness (LUFS) | Peak (dBFS) |
+| ---------------- | --------------- | ----------- |
+| Rainy library    | -23.2           | -8.1        |
+| Fireside         | -23.1           | -7.8        |
+| Quiet hum        | -22.7           | -5.1        |
+| Music only       | -22.5           | -5.4        |
+| Birds and stream | -23.5           | -8.8        |
+| Fireside music   | -23.3           | -9.8        |
+
+**Test results**
+
+- Four simulated hours stay under 250 audio nodes.
+
+**Changes from the plan**
+
+- Music uses 10 checked variations, because others differed too much in loudness.
+- Settings from the first version are carried over. Someone who had silence in breaks keeps it.
+
+**Known problems**
+
+- Nobody has listened to it yet.
+- Focus music has quiet dips.
+- The first play takes 1 to 2 seconds.
+- A long run with the tab hidden has not been repeated with the new music.
+
+**Waiting for you:** rate the sounds, most of all the fire crackles, rain, birds and piano, and choose the defaults.
+
+## Phase 3: The living library
+
+**Built:** 3D hall, the couple and the cat with a daily life that follows the time of day, interactions such as handing over coffee, a board game, a slow dance and a shared blanket, rain at the windows, a kettle in the last minute of focus.
+
+**Test results**
+
+- 73 logic tests and 46 browser tests in Chrome pass on the combined app.
+- One simulation test hit its 5-second limit when everything ran at once and passed alone, so it now has a longer limit.
+- Edge was not tested again.
+- The cat is in the picture more than 80% of a simulated day.
+- After the graphics card is reset, the picture comes back complete.
+
+**Processor use** (drawing part only: renderer and graphics process, on battery, two runs each, with 11.7% measuring cost taken off), in percent of one core:
+
+- 8.1 when settled
+- 11.9 when someone moves
+- 10.0 for the earlier empty hall
+
+The limit in the plan is 5%. It is not reached; the realistic floor is about 5 to 8. The 36% reported earlier for all browser processes was mostly the measuring itself: a run with no drawing already used about 31%.
+
+**Changes from the plan**
+
+- 5 pictures a second when settled and 8 when someone moves, instead of 12.
+
+**Known problems**
+
+- With Windows animation effects off, which is the case on your computer, the couple stand still until you press "Let it move" (the movement switch, built in Phase 4).
+- Everyone can need up to 21 seconds to settle after a change, not 15.
+- The blanket is mostly hidden behind the table, and cups are tiny.
+
+**Not tested:** a full workday.
+
+**Decision:** Phase 4 has started. Your listening check and workday trial are still open.
+
+## Phase 4: Check-ins, insights and your sound test
+
+**Built**
+
+- Check-ins at about half of the breaks, at most 4 a day, never during focus. Anxiety (0 to 10) and energy (1 to 5) each time, one rotating question, optional note. Sleep is asked first each day. Skip with one tap. A follow-up near the end of the break. Can be paused from the card and turned off in settings.
+- "I'm anxious now" pauses the timer and opens guided breathing: 1, 3 or 5 minutes of cyclic sighing, shown in a circle and the fireplace glow, then an optional log. The break sound plays during breathing. Breathing is also offered in long breaks.
+- "Looking back" page with This week, Patterns, Sound test, Your data and Support.
+- Patterns: permutation tests on daily averages, with Holm's correction. A pattern needs at least 5 entries on 5 different days on each side.
+- Sound test: 16 focus rounds, 8 for each sound in mixed order. Ratings 1 to 5. A winner is named only when the 90% bootstrap interval excludes zero.
+- Your data: JSON export and import, CSV export with protection against spreadsheet formulas, reminder after 30 days, and "Delete everything", which also clears browser storage keys that start with `nook`. Import checks the whole file first, has a 10 MB limit, and never replaces newer sound test ratings with an older copy.
+- Support page: 21 crisis lines in 17 countries, plus 112 for the EU.
+- Movement switch: same as my computer, on, or still. When the computer asks for less movement, a line under the room says so and offers "Let it move".
+- Database version 3, with new tables `checkins` and `soundTests`.
+
+**Test results**
+
+- Random data with no pattern: a false pattern in 15 of 400 sets (3.75%).
+- Random data with bad moods that last several days: 4 of 300 sets.
+- Random data with bad moods and separate bad stretches of sleep, caffeine and tension: 5 of 300 sets.
+- Planted patterns, found in 50 sets: breaks 50, evening 50, sleep 50, work topic 38.
+- Sound test, simulated: a winner was named with no real difference in 10.7% of tests. A 1.2-point gap was found in 86% of tests, a 0.5-point gap in 34%. Small differences are often missed.
+- Every crisis number was compared with the text of the official page on 23 December 2026. All matched.
+- Everything together on 23 December 2026: 111 logic tests and 64 browser tests in Chrome pass, including the loudness checks. Edge was not tested again.
+- A check-in, guided breathing and the log were also walked through in a real floating window (320 by 340, hidden Chrome): every step fits without scrolling, the window never takes the keyboard focus, and both entries are saved.
+
+**Changes from the plan**
+
+- The sound test uses 8 rounds per sound in mixed order, not one random pick for each of 16 sessions.
+- The data reminder comes after 30 days, not once a month.
+- "Anxious now" entries and follow-ups are left out of group comparisons.
+
+**Known problems**
+
+- A reload during a break loses an open check-in.
+- With movement switched off, the breathing circle moves in steps. The flat fallback room does not show the breathing glow.
+- No crisis line for Iran: the official page could not be opened. The support page points to findahelpline.com for other countries.
+- Crisis numbers must be checked by hand again before public release.
+- Nobody has listened to the sounds or used the app for a full workday yet.
+
+**Debt:** notes are stored unencrypted. Anyone with the Windows account can read them. This was already accepted in the plan. Future fix: optional passphrase encryption.
+
+**Decisions**
+
+- Patterns use permutation tests with Holm's correction, and need at least 5 entries on 5 different days on each side.
+- A sound test winner needs a 90% bootstrap interval that excludes zero.
+- At most 4 check-ins a day, never during focus, and sleep is asked first each day.
+- Crisis lines come only from official pages. A wrong number can hurt someone.
+
+**Ready for the next phase:** yes, for the two-week trial. Phase 4 is not done until the trial ends. Phase 5 needs your decision after the trial.
+
+## What comes next
+
+On 23 December 2026 the 3D library was judged too much like Minecraft. The new look is the storybook house in `docs/looks/library/house.png`: a corrected version of the chosen picture, with an old computer instead of the arcade machine, a smaller couple with new hair and clothes, and rooms that people can walk through. `docs/plan.md` was rewritten for it, tested with a wargame, and waits for approval. Nothing of it is built yet.
+
+New phase numbers: 5 the house fills the page, 6 they live in the house, 7 sounds for long nights, 8 two weeks of real use, 9 public release (was 5), 10 AI reflection (was 6). Phase numbers in the sections above are the old ones.
+
+Already prepared, not used by the app yet: `src/scene/view.ts`, `src/scene/portrait.ts`, the frame argument in `src/scene/scene.ts`, `archive/3d-library/` (the old look), `archive/storybook-picture/` (the first version of the picture) and `archive/storybook-house/` (the code that draws the corrected house, with `map.json` for all positions and `proof.png` with standing test figures).
+
+The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.
+
+Still open from earlier phases: the listening check (now Phase 7), a full workday, Windows Do Not Disturb and the two-week trial (now Phase 8).

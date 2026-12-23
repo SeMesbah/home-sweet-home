@@ -1,0 +1,89 @@
+// The building itself: chimney, roofs, walls, doorways, floor beams, ivy.
+import { atticTop, box, brass, brick, DOORS, FIRE_X, FLOORS, floorBoards, gableTop, LADDERS, ladder, mix, O, ROOF_THICK, tile, STAIR, WALLS, wood } from './base.mjs';
+import { drawStair } from './stair.mjs';
+
+/* ---------- roofs ---------- */
+export function shingles(p, inside, x0, x1, y0, y1) {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (inside(x, y)) {
+    const row = Math.floor(y / 6), v = y - row * 6, u = (((x + (row % 2) * 4) % 8) + 8) % 8, curve = Math.abs(u - 3.5) > 2.4 ? 1 : 0;
+    let c = tile[2]; if (v + curve >= 5) c = tile[0]; else if (v + curve === 4) c = tile[1]; else if (v <= 1) c = tile[1]; else if (u === 2 && v === 2) c = tile[3]; if (u === 0) c = tile[1];
+    if (!inside(x, y - 2)) c = tile[3];
+    p.px(x, y, c);
+  }
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (inside(x, y)) { if (!inside(x, y - 1)) { p.px(x, y, tile[4]); p.px(x, y - 1, O); } else if (!inside(x, y + 1) || !inside(x - 1, y) || !inside(x + 1, y)) p.px(x, y, O); }
+}
+const wingTop = (x) => (x < 54 ? Math.round(92 - 23 * ((x - 28) / 26) ** 0.85 - (x < 34 ? (34 - x) * 0.7 : 0)) : Math.round(69 - (x - 54) * 0.05));
+const annexTop = (x) => (x > 392 ? Math.round(77 + 18 * ((x - 392) / 20) ** 1.1 - (x > 407 ? (x - 407) * 0.8 : 0)) : Math.round(77 - (392 - x) * 0.05));
+
+/** Stands exactly above the fireplace; slightly crooked, as it always was. */
+function chimney(p) {
+  for (const [x, y, w, h] of [[FIRE_X - 10, 40, 20, 26], [FIRE_X - 11, 29, 20, 11], [FIRE_X - 10, 19, 19, 10]]) { p.rect(x - 1, y, w + 2, h, O); p.rect(x, y, w, h, brick[1]); for (let j = 1; j < h; j += 4) { p.rect(x, y + j + 2, w, 1, brick[0]); for (let i = (j % 8 === 1 ? 2 : 6); i < w - 1; i += 8) p.rect(x + i, y + j - 1, 1, 3, brick[0]); } p.rect(x, y, 2, h, brick[2]); p.rect(x + w - 3, y, 3, h, brick[0]); }
+  box(p, FIRE_X - 13, 15, 25, 5, brick[2], 1); box(p, FIRE_X - 8, 9, 6, 5, brick[1], 1); box(p, FIRE_X + 1, 10, 6, 4, brick[1], 1);
+  p.glowing(() => { for (const [x, y, r] of [[163, 5, 4], [173, 2, 5], [185, 4, 4], [196, 2, 3]]) { p.ellipse(x, y, r + 1, r, '#474f82'); p.ellipse(x - 1, y - 1, r - 1, r - 2, '#6b73a4'); } });
+}
+/** Small house on the kitchen roof: own wall, own roof, round window in the middle of the wall. */
+function dormer(p, cx) {
+  p.rect(cx - 10, 72, 21, 17, O); p.rect(cx - 9, 72, 19, 16, wood[1]); for (const x of [cx - 9, cx + 8]) { p.rect(x, 72, 2, 16, wood[3]); p.px(x, 72, wood[4]); } p.rect(cx - 9, 87, 19, 1, wood[4]);
+  const top = (x) => 59 + Math.round(Math.abs(x - cx) * 0.95);
+  for (let y = 60; y < 74; y++) for (let x = cx - 8; x <= cx + 8; x++) if (y > top(x) + 2) p.px(x, y, wood[1]);
+  shingles(p, (x, y) => Math.abs(x - cx) <= 14 && y >= top(x) && y < top(x) + 5, cx - 15, cx + 16, 56, 80);
+  p.ellipse(cx, 78, 6.5, 6.5, O); p.ellipse(cx, 78, 5.5, 5.5, wood[4]); p.ellipse(cx, 78, 4.4, 4.4, O);
+  p.glowing(() => { p.ellipse(cx, 78, 4.2, 4.2, '#ffca6a'); p.ellipse(cx - 1, 77, 2, 2, '#ffe6a0'); p.rect(cx, 74, 1, 9, wood[1]); p.rect(cx - 4, 78, 9, 1, wood[1]); });
+}
+export function drawBehind(p) {
+  chimney(p);
+  shingles(p, (x, y) => x >= 28 && x < 146 && y >= wingTop(x) && y < 93, 27, 147, 58, 94);
+  dormer(p, 84);
+  shingles(p, (x, y) => x >= 330 && x < 412 && y >= annexTop(x) && y < 95, 329, 413, 66, 97);
+  // dark block of the house, so no sky shows through any joint; the balcony stays open to the sky
+  p.rect(37, 93, 319, 124, O); p.rect(356, 155, 91, 62, O);
+  // the gable is a band as thick as the roof; below it is the attic
+  for (let x = 124; x < 356; x++) for (let y = atticTop(x); y < 94; y++) p.px(x, y, O);
+  shingles(p, (x, y) => x >= 112 && x < 368 && y >= gableTop(x) && y < gableTop(x) + ROOF_THICK, 111, 369, 4, 94);
+  p.rect(240, 1, 1, 7, brass[2]); p.glowing(() => { p.ellipse(240, 2, 2.5, 2.5, brass[3]); p.ellipse(242, 1, 2, 2, '#141a40'); });
+}
+
+/* ---------- timber ---------- */
+const beam = (p, { x, y, w, h }) => { p.rect(x, y - 1, w, h + 2, O); p.rect(x, y, w, h, wood[2]); p.rect(x, y, w, 1, wood[4]); p.rect(x, y + 1, w, 1, wood[3]); p.rect(x, y + h - 1, w, 1, wood[1]); for (let i = x + 6; i < x + w - 3; i += 24) { p.rect(i, y + 3, 2, 2, brass[1]); p.px(i, y + 3, brass[3]); } };
+const post = (p, x, y, w, h) => { p.rect(x, y, w, h, O); p.rect(x + 1, y, w - 2, h, wood[2]); p.rect(x + 1, y, 1, h, wood[4]); p.rect(x + w - 2, y, 1, h, wood[1]); };
+/** Thick inner wall, cut open: two posts, plaster between, cross pieces, closed at the top by the roof. */
+function thickWall(p, { x, w }, y0, y1) {
+  for (let y = y0; y < y1; y++) for (let i = 0; i < w; i++) { if (y < atticTop(x + i)) continue; const side = i < 5 ? i : i > w - 6 ? i - (w - 5) : -1; p.px(x + i, y, side < 0 ? ((i + y * 2) % 7 === 0 ? '#5a3a4c' : '#4a2e42') : [O, wood[4], wood[2], wood[1], O][side]); }
+  for (let y = y0 + 10; y < y1 - 6; y += 26) if (y > atticTop(x) + 2) { p.rect(x + 4, y, w - 8, 4, O); p.rect(x + 4, y + 1, w - 8, 2, wood[3]); }
+}
+/** Doorway through a thick wall: lintel, two thin jambs, and the same wall and floor boards running on behind. */
+function doorway(p, { x0, x1, top, feet }) {
+  const w = x1 - x0; p.rect(x0, top, w, feet - top, '#4c2a48'); for (let k = 0; k < 8; k++) p.rect(x0, top + k, w, 1, mix('#241228', '#4c2a48', k / 8)); floorBoards(p, x0, x1, feet);
+  for (const [a, b] of [[x0, 1], [x1 - 1, -1]]) { p.rect(a, top, 1, feet - top + 2, O); for (let k = 0; k < 5; k++) p.rect(b > 0 ? a : a - 4 + k, top + k, 5 - k, 1, k === 4 ? wood[2] : wood[3]); }
+  box(p, x0 - 1, top - 5, w + 2, 4, wood[3], 1); p.rect(x0 + w / 2 - 1, top - 4, 2, 2, brass[2]);
+}
+/** The kitchen's side door to the bridge: an opening in the outer wall and a landing on a strut. */
+function sideDoor(p, { x0, x1, top, feet }) {
+  for (let y = top; y < feet; y++) p.rect(x0, y, x1 - x0, 1, mix('#3a1e38', '#7a4a58', Math.min(1, Math.floor((y - top) / 5) / 6))); p.rect(x0, feet, x1 - x0, 2, wood[4]);
+  box(p, x0 - 2, top - 4, x1 - x0 + 3, 3, wood[4], 0);
+  p.rect(x0 - 1, top, 1, feet - top, O); p.rect(x0, top, 1, feet - top, wood[3]); // slim frame, open to the bridge
+  p.rect(25, feet, 13, 5, O); p.rect(26, feet + 1, 12, 3, wood[3]); p.rect(26, feet + 1, 12, 1, wood[4]); for (let k = 0; k < 3; k++) p.line(28 + k, feet + 4, 37, feet + 13 - k, k === 1 ? wood[3] : O);
+}
+function ivy(p, x, y, n, dy, dx = 0) { for (let i = 0; i < n; i++) { const X = x + dx * i + Math.sin(i / 3) * 2.2, Y = y + dy * i; p.px(X, Y, '#1e4038'); if (i % 2 === 0) { const s = i % 4 ? 2 : -2; p.ellipse(X + s, Y, 2, 1.5, '#142c2c'); p.ellipse(X + s, Y - 1, 1.5, 1, i % 6 ? '#3c7050' : '#6aa064'); } } }
+
+/** Opening in a floor: the beam is cut, with a trimmer on both sides. */
+export function hatch(p, a, b, { y, h }) { p.rect(a, y - 2, b - a, h + 3, '#1a0c1c'); for (const x of [a - 2, b]) { p.rect(x, y - 1, 2, h + 2, wood[4]); p.rect(x === b ? x + 2 : x - 1, y - 1, 1, h + 2, O); } }
+
+/** Last step of the building: the only one that lies over the edges of the rooms. */
+export function frameOfTheHouse(p) {
+  const [toHall, toComputer, side] = DOORS;
+  post(p, WALLS.outerLeft.x, 93, 7, 118); post(p, WALLS.outerRight.x, 155, 7, 56);
+  thickWall(p, WALLS.left, 78, 211); thickWall(p, WALLS.right, 78, 211);
+  doorway(p, toHall); doorway(p, toComputer); sideDoor(p, side);
+  beam(p, { x: 36, y: 93, w: 88, h: 4 });
+  for (const f of [FLOORS.kitchen, FLOORS.attic, FLOORS.balcony, FLOORS.ground]) beam(p, f);
+  for (const [l, f] of [[LADDERS.kitchen, FLOORS.kitchen], [LADDERS.balcony, FLOORS.balcony]]) { hatch(p, l.x - 3, l.x + l.w + 3, f); ladder(p, l); }
+  hatch(p, ...STAIR.hatch, FLOORS.attic); drawStair(p);
+  ivy(p, 38, 160, 48, 1); ivy(p, 31, 93, 9, 0.1, 1.2); ivy(p, 60, 93, 30, 0.03, 1.4); ivy(p, 444, 160, 46, 1); ivy(p, 116, 90, 7, 0.3, -1); ivy(p, 364, 91, 12, 0.7, -0.4);
+}
+/** The passages get a little light of their own, so they read as open. */
+export const lights = [
+  { room: 'music', name: 'passage', x: 131, y: 190, rx: 20, ry: 30, color: '#ffb070', power: 0.5 },
+  { room: 'computer', name: 'passage', x: 349, y: 190, rx: 20, ry: 30, color: '#ffb070', power: 0.6 },
+  { room: 'outside', name: 'dormer window', x: 84, y: 78, rx: 26, ry: 18, color: '#ffc070', power: 0.35, bloom: [13, 0.25], glow: '#ffb850' },
+];

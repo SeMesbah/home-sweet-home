@@ -1,0 +1,364 @@
+import { expect, test, type Page } from '@playwright/test';
+import type {} from '../../src/spike/main.ts';
+import { securityHeaders } from '../../config/security-headers.ts';
+import {
+  FOCUS_PRESET_IDS,
+  FOCUS_PRESETS,
+  mixOf,
+  REST_PRESET_IDS,
+  REST_PRESETS,
+  type Mix,
+  type Mood,
+} from '../../src/audio/mix.ts';
+import { MUSIC_SEEDS } from '../../src/audio/music/focus.ts';
+
+const heading = (page: Page) => page.getByRole('heading', { level: 2 });
+const button = (page: Page, name: string) =>
+  page.getByRole('main').getByRole('button', { name }).first();
+
+/** Starts a session with a controllable clock and without the floating window. */
+async function begin(page: Page) {
+  // A morning, so that fast-forwarding never crosses midnight, when the day's count starts again.
+  await page.clock.install({ time: new Date(2026, 0, 15, 9) });
+  await page.goto('/');
+  await page.getByText('Open the floating window when I start').click();
+  await button(page, 'Start focus').click();
+  await expect(heading(page)).toHaveText('Focus');
+}
+
+test('runs four rounds and a long break by itself', async ({ page }) => {
+  await begin(page);
+  for (const round of [1, 2, 3]) {
+    await expect(page.getByText(`Round ${round} of 4`)).toBeVisible();
+    await page.clock.fastForward('25:00');
+    await expect(heading(page)).toHaveText('Break');
+    await page.clock.fastForward('05:00');
+    await expect(heading(page)).toHaveText('Focus');
+  }
+  await page.clock.fastForward('25:00');
+  await expect(heading(page)).toHaveText('Long break');
+  await expect(page.getByText('4 focus rounds, 100 min')).toBeVisible();
+  await expect(page.getByText('3 of 3 breaks taken')).toBeVisible();
+  await page.clock.fastForward('15:00');
+  await expect(heading(page)).toHaveText('Focus');
+  await expect(page.getByText('Round 1 of 4')).toBeVisible();
+});
+
+test('allows five more minutes twice, then rests', async ({ page }) => {
+  await begin(page);
+  await page.clock.fastForward('25:00');
+  await expect(heading(page)).toHaveText('Break');
+  for (let i = 0; i < 2; i++) {
+    await button(page, '5 more minutes').click();
+    await expect(heading(page)).toHaveText('Focus');
+    await page.clock.fastForward('05:00');
+    await expect(heading(page)).toHaveText('Break');
+  }
+  await expect(button(page, '5 more minutes')).toHaveCount(0);
+});
+
+test('stops without a late alert after the computer slept', async ({ page }) => {
+  await begin(page);
+  await page.clock.fastForward('02:00:00');
+  await expect(page.getByText('Your computer was asleep')).toBeVisible();
+  await expect(button(page, 'Start focus')).toBeVisible();
+});
+
+test('continues after a reload and keeps the settings', async ({ page }) => {
+  await begin(page);
+  await page.getByText('Sound and rhythm').click();
+  const rest = page.getByRole('group', { name: 'Sound while you rest' });
+  await rest.getByText('Fireside music').click();
+  await page.clock.fastForward('10:00');
+  await expect(page.getByRole('timer')).toHaveText(/^1[45]:/);
+  await page.reload();
+  await expect(page.getByRole('timer')).toHaveText(/^1[45]:/);
+  await expect(button(page, 'Turn sound back on')).toBeVisible();
+  await page.getByText('Sound and rhythm').click();
+  await expect(rest.getByLabel('Fireside music')).toBeChecked();
+});
+
+test('only one tab runs at a time', async ({ page, context }) => {
+  await begin(page);
+  const second = await context.newPage();
+  await second.goto('/');
+  await expect(second.getByText('already open in another tab')).toBeVisible();
+  await second.getByRole('button', { name: 'Use this tab' }).click();
+  await expect(button(second, 'Start focus')).toBeVisible();
+  await expect(page.getByText('already open in another tab')).toBeVisible();
+});
+
+test('custom rhythm is used and limited to sensible values', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Custom', { exact: true }).click();
+  await page.getByLabel('Focus minutes').fill('999');
+  await expect(page.getByLabel('Focus minutes')).toHaveValue('180');
+  await page.getByLabel('Focus minutes').fill('1');
+  await page.getByText('Open the floating window when I start').click();
+  await button(page, 'Start focus').click();
+  await expect(page.getByRole('timer')).toHaveText(/^(01:00|00:5\d)$/);
+});
+
+test('floating window shows the session, works by itself and closes cleanly', async ({ page }) => {
+  await page.goto('/');
+  await button(page, 'Start focus').click();
+  const inside = <T>(read: string) =>
+    page.evaluate<T>(
+      `(() => { const d = documentPictureInPicture.window?.document; return ${read}; })()`,
+    );
+  await expect
+    .poll(() => inside('d?.querySelector("[role=timer]")?.textContent'))
+    .toMatch(/^2[45]:/);
+  await inside('d.querySelectorAll(".buttons button")[0].click()');
+  await expect(heading(page).first()).toHaveText('Paused');
+  expect(await inside('d.defaultView.getComputedStyle(d.querySelector(".clock")).fontSize')).toBe(
+    '52px',
+  );
+  expect(await inside('d.documentElement.scrollWidth <= d.defaultView.innerWidth')).toBe(true);
+  await inside('d.defaultView.close()');
+  await expect(button(page, 'Open floating window')).toBeVisible();
+});
+
+test('sends the security headers, breaks none of its own rules and contacts nobody else', async ({
+  page,
+  baseURL,
+}) => {
+  const problems: string[] = [];
+  const outside: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') problems.push(m.text());
+  });
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('request', (r) => {
+    if (!/^(blob|data):/.test(r.url()) && !r.url().startsWith(baseURL ?? '')) outside.push(r.url());
+  });
+  const response = await page.goto('/');
+  for (const [name, value] of Object.entries(securityHeaders))
+    expect(response?.headers()[name.toLowerCase()]).toBe(value);
+  await button(page, 'Start focus').click();
+  await expect(page.getByRole('timer').first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(problems).toEqual([]);
+  expect(outside).toEqual([]);
+});
+
+const SOUNDS: [string, { mood: Mood; mix: Mix }][] = [
+  ...FOCUS_PRESET_IDS.filter((id) => id !== 'silence').map(
+    (id) => [id, { mood: 'focus' as const, mix: FOCUS_PRESETS[id] }] as const,
+  ),
+  ...REST_PRESET_IDS.filter((id) => id !== 'silence').map(
+    (id) => [id, { mood: 'rest' as const, mix: REST_PRESETS[id] }] as const,
+  ),
+  ...(['white', 'pink', 'brown'] as const).map(
+    (kind) =>
+      [`${kind} noise`, { mood: 'focus' as const, mix: mixOf({ noise: 1 }, kind) }] as const,
+  ),
+  [
+    'music with the focus pulse',
+    { mood: 'focus', mix: { ...FOCUS_PRESETS.musicOnly, pulse: true } },
+  ],
+].map(([name, sound]) => [name, sound] as [string, { mood: Mood; mix: Mix }]);
+
+for (const [name, sound] of SOUNDS) {
+  test(`${name}: -23 LUFS, safe peaks and no clicks`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('/spike.html');
+    const result = await page.evaluate((s) => window.measureSound(s, 150), sound);
+    test.info().annotations.push({ type: 'measured', description: JSON.stringify(result) });
+    console.log(name, result.lufs.toFixed(2), result.peakDb.toFixed(1), result.clicks);
+    expect(Math.abs(result.lufs + 23)).toBeLessThan(1);
+    expect(result.peakDb).toBeLessThan(-3);
+    expect(result.clicks).toBe(0);
+  });
+}
+
+for (const mood of ['focus', 'rest'] as const) {
+  for (const [seed, piece] of MUSIC_SEEDS.entries()) {
+    test(`${mood} music number ${piece} is at the same loudness`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.goto('/spike.html');
+      const { lufs, peakDb, clicks } = await page.evaluate(
+        ([sound, n]) => window.measureSound(sound, 120, n),
+        [{ mood, mix: FOCUS_PRESETS.musicOnly }, seed] as const,
+      );
+      console.log(mood, piece, lufs.toFixed(2), peakDb.toFixed(1), clicks);
+      expect(Math.abs(lufs + 23)).toBeLessThan(1);
+      expect(peakDb).toBeLessThan(-3);
+      expect(clicks).toBe(0);
+    });
+  }
+}
+
+test('silence is silent', async ({ page }) => {
+  await page.goto('/spike.html');
+  const { peakDb } = await page.evaluate(
+    (mix) => window.measureSound({ mood: 'focus', mix }, 5),
+    FOCUS_PRESETS.silence,
+  );
+  expect(peakDb).toBe(-Infinity);
+});
+
+test('the click check notices a break in the sound', async ({ page }) => {
+  await page.goto('/spike.html');
+  const found = await page.evaluate(() => {
+    const tone = Float32Array.from({ length: 48_000 }, (_, i) => 0.2 * Math.sin(i / 20));
+    tone.fill(0, 20_010, 20_500);
+    return window.countClicks(tone);
+  });
+  expect(found).toBeGreaterThan(0);
+});
+
+test('the focus pulse throbs the middle of the music at 16 Hz and nothing else', async ({
+  page,
+}) => {
+  await page.goto('/spike.html');
+  const depth = await page.evaluate(async () => {
+    const measure = async (pitch: number, on: boolean) => {
+      const channel = await window.renderPulse(pitch, on);
+      // Level in windows of 1/128 s, so the peaks and dips of a 16 Hz throb both show.
+      const levels = [];
+      for (let at = 48_000; at + 375 <= channel.length; at += 375)
+        levels.push(Math.hypot(...channel.subarray(at, at + 375)));
+      return 1 - Math.min(...levels) / Math.max(...levels);
+    };
+    return {
+      middle: await measure(448, true),
+      off: await measure(448, false),
+      high: await measure(4000, true),
+      low: await measure(64, true),
+    };
+  });
+  expect(depth.middle).toBeGreaterThan(0.2);
+  expect(depth.middle).toBeLessThan(0.35);
+  expect(depth.off).toBeLessThan(0.05);
+  expect(depth.high).toBeLessThan(0.05);
+  expect(depth.low).toBeLessThan(0.05);
+});
+
+test('the bell is gentle: no louder than the safe peak', async ({ page }) => {
+  await page.goto('/spike.html');
+  const { peakDb, clicks } = await page.evaluate(() => window.measureSound('bell', 6));
+  expect(clicks).toBe(0);
+  expect(peakDb).toBeLessThan(-12);
+  expect(peakDb).toBeGreaterThan(-30);
+});
+
+/** Listens in on whatever the app sends to the speakers. */
+async function listenIn(page: Page) {
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => unknown;
+    AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
+      if (args[0] instanceof AudioDestinationNode) {
+        const tap = new AnalyserNode(this.context, { fftSize: 8192 });
+        connect.call(this, tap);
+        Object.assign(window, { tap });
+      }
+      return connect.apply(this, args);
+    } as typeof AudioNode.prototype.connect;
+  });
+}
+
+const level = (page: Page) =>
+  page.evaluate(() => {
+    const { tap } = window as unknown as { tap?: AnalyserNode };
+    if (!tap) return -Infinity;
+    const wave = new Float32Array(tap.fftSize);
+    tap.getFloatTimeDomainData(wave);
+    return 10 * Math.log10(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
+  });
+
+test('plays while focusing, goes quiet on pause and stops at the end', async ({ page }) => {
+  await listenIn(page);
+  await page.goto('/');
+  await page.getByText('Open the floating window when I start').click();
+  await button(page, 'Start focus').click();
+  await expect.poll(() => level(page), { timeout: 10_000 }).toBeGreaterThan(-50);
+  await button(page, 'Pause').click();
+  await expect.poll(() => level(page)).toBeLessThan(-100);
+  await button(page, 'Resume').click();
+  await expect.poll(() => level(page)).toBeGreaterThan(-50);
+  await button(page, 'End session').click();
+  await expect.poll(() => level(page)).toBeLessThan(-100);
+});
+
+test('the calm break sound plays during guided breathing and stops afterwards', async ({
+  page,
+}) => {
+  await listenIn(page);
+  await page.goto('/');
+  await button(page, 'I’m anxious now').click();
+  await expect.poll(() => level(page), { timeout: 10_000 }).toBeGreaterThan(-50);
+  await button(page, 'Close').click();
+  await expect.poll(() => level(page), { timeout: 10_000 }).toBeLessThan(-100);
+});
+
+/** Average colour of the fireplace opening, and how many different colours the whole picture has. */
+const picture = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas.room');
+    const g = canvas?.getContext('2d');
+    if (!canvas || !g) return { fire: 0, colors: 0 };
+    const all = g.getImageData(0, 0, canvas.width, canvas.height).data;
+    const colors = new Set<number>();
+    for (let i = 0; i < all.length; i += 4)
+      colors.add(((all[i] ?? 0) << 16) | ((all[i + 1] ?? 0) << 8) | (all[i + 2] ?? 0));
+    const hearth = g.getImageData(146, 114, 26, 24).data;
+    let red = 0;
+    for (let i = 0; i < hearth.length; i += 4) red += hearth[i] ?? 0;
+    return { fire: red / (hearth.length / 4), colors: colors.size };
+  });
+
+test('the library is drawn, and the fire grows when it is time to rest', async ({ page }) => {
+  await page.goto('/');
+  await page.getByText('Open the floating window when I start').click();
+  await button(page, 'Start focus').click();
+  await expect
+    .poll(async () => (await picture(page)).colors, { timeout: 15_000 })
+    .toBeGreaterThan(200);
+  await page.waitForTimeout(3000);
+  const focus = await picture(page);
+  await button(page, 'Rest now').click();
+  await expect
+    .poll(async () => (await picture(page)).fire, { timeout: 15_000 })
+    .toBeGreaterThan(focus.fire + 25);
+});
+
+test('without 3D graphics the flat room appears instead', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      ...rest: unknown[]
+    ) {
+      return kind.startsWith('webgl') ? null : Reflect.apply(original, this, [kind, ...rest]);
+    } as typeof original;
+  });
+  await page.goto('/');
+  await expect.poll(async () => (await picture(page)).colors).toBeGreaterThan(20);
+  await button(page, 'Start focus').click();
+  await expect(page.getByRole('timer').first()).toBeVisible();
+});
+
+test('Listen plays the chosen sound until it is pressed again or a session starts', async ({
+  page,
+}) => {
+  await listenIn(page);
+  await page.goto('/');
+  await page.getByText('Open the floating window when I start').click();
+  const work = page.getByRole('group', { name: 'Sound while you focus' });
+  await work.getByRole('button', { name: 'Listen' }).click();
+  await expect.poll(() => level(page), { timeout: 15_000 }).toBeGreaterThan(-50);
+  await work.getByRole('button', { name: 'Stop listening' }).click();
+  await expect.poll(() => level(page)).toBeLessThan(-100);
+  await work.getByText('Adjust the mix').click();
+  await work.getByLabel('Rain', { exact: true }).fill('0');
+  await expect(work.getByText('Your own mix.')).toBeVisible();
+  await work.getByRole('button', { name: 'Listen' }).click();
+  await button(page, 'Start focus').click();
+  await page.getByText('Sound and rhythm').click();
+  await expect(page.getByRole('button', { name: /listen/i })).toHaveCount(0);
+  await button(page, 'End session').click();
+  await expect.poll(() => level(page)).toBeLessThan(-100);
+  await expect(work.getByRole('button', { name: 'Listen' })).toBeVisible();
+});

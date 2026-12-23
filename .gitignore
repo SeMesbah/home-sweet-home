@@ -1,0 +1,8 @@
+node_modules
+dist
+.env*
+.wrangler
+test-results
+playwright-report
+nook-backup-*
+nook-check-ins-*

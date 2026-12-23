@@ -1,0 +1,281 @@
+/* The two sounds of the test; checked for colour-blind viewers on the panel colour. */
+.lookback {
+  --series-a: #c98500;
+  --series-b: #3987e5;
+  --rest-bar: #8d7a66;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.lookback > header {
+  align-items: center;
+}
+.lookback nav,
+.patterns-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.lookback nav button {
+  flex: 1 1 auto;
+  padding: 4px 10px;
+  font-size: 20px;
+}
+.lookback nav button[aria-current] {
+  color: #241406;
+  background: var(--glow);
+}
+.lookback h3,
+.lookback h4 {
+  margin: 0;
+  text-align: left;
+  font-family: 'Jersey 15', system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.lookback h3 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.lookback h4 {
+  font-size: 21px;
+  color: var(--ink-soft);
+}
+.lookback ul,
+.lookback ol,
+.lookback dl:not(.patterns-card),
+.lookback dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lookback a {
+  color: var(--glow);
+}
+.lookback button {
+  justify-self: start;
+}
+.lookback button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.patterns-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  min-width: 0;
+  background: var(--panel);
+  box-shadow: 0 0 0 4px var(--edge);
+}
+.lookback .patterns-card {
+  margin: 4px;
+}
+.patterns-card .note {
+  margin: 0;
+}
+.lookback .patterns-facts {
+  display: grid;
+  gap: 6px;
+  font-size: 18px;
+}
+.patterns-question,
+.patterns-verdict {
+  font-size: 20px;
+  color: var(--glow);
+}
+.patterns-finding {
+  display: grid;
+  gap: 8px;
+}
+.patterns-finding + .patterns-finding {
+  padding-top: 12px;
+  border-top: 2px solid var(--edge);
+}
+.lookback .patterns-bars {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.patterns-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) minmax(0, 1fr) 2.5em;
+  align-items: center;
+  gap: 8px;
+}
+.patterns-bars strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.patterns-track {
+  height: 14px;
+  background: var(--wall);
+}
+.patterns-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--rest-bar);
+}
+.patterns-fill[data-tone='main'],
+.patterns-fill[data-tone='a'] {
+  background: var(--series-a);
+}
+.patterns-fill[data-tone='b'] {
+  background: var(--series-b);
+}
+.lookback .patterns-columns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.patterns-columns li {
+  display: grid;
+  gap: 4px;
+}
+.patterns-columns strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.patterns-pillar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 72px;
+  border-bottom: 2px solid var(--wood);
+}
+.patterns-pillar span {
+  width: min(28px, 100%);
+  border-radius: 4px 4px 0 0;
+  background: var(--series-a);
+}
+.lookback .patterns-waiting {
+  margin: 4px;
+}
+.patterns-waiting dt {
+  font-family: 'Jersey 15', system-ui, sans-serif;
+  font-size: 21px;
+}
+.patterns-waiting dd {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.patterns-setup {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.patterns-setup label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.lookback select {
+  min-height: 40px;
+  min-width: 12em;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--wall);
+  border: 2px solid var(--edge);
+}
+.lookback progress {
+  width: 100%;
+  accent-color: var(--glow);
+}
+.patterns-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.lookback [data-option] {
+  color: #120c08;
+  background: var(--series-a);
+}
+.lookback [data-option='1'] {
+  background: var(--series-b);
+}
+.patterns-legend b {
+  display: inline-block;
+  width: 1.4em;
+  text-align: center;
+}
+.lookback .patterns-ratings {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+  font-size: 13px;
+}
+.patterns-ratings li {
+  display: grid;
+}
+.patterns-ratings small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.patterns-stack {
+  display: flex;
+  align-items: flex-end;
+  height: 90px;
+  border-bottom: 2px solid var(--wood);
+}
+.patterns-stack span {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.patterns-due {
+  padding: 8px 12px;
+  background: #4a2f1c;
+}
+.patterns-file {
+  display: grid;
+  gap: 6px;
+}
+.patterns-file input {
+  max-width: 100%;
+  font: inherit;
+  font-size: 14px;
+}
+.patterns-file input::file-selector-button {
+  margin-right: 10px;
+  padding: 6px 12px;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--wood);
+  cursor: pointer;
+}
+.lookback button.patterns-danger {
+  background: #8c2f23;
+}
+.lookback .patterns-lines {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.patterns-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+}
+.patterns-lines small {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.patterns-number {
+  font-size: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

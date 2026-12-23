@@ -1,0 +1,471 @@
+{
+  "note": "Picture pixels, 480 x 270. walkX is the range for the middle of a person of 16 x 36. feetY is the line under the feet. Neighbouring rooms with a doorway can be walked without a stop.",
+  "person": {
+    "w": 16,
+    "h": 36
+  },
+  "rooms": [
+    {
+      "name": "kitchen",
+      "walkX": [
+        52,
+        116
+      ],
+      "feetY": 148,
+      "ceilingY": 98,
+      "headroom": 50
+    },
+    {
+      "name": "music",
+      "walkX": [
+        52,
+        116
+      ],
+      "feetY": 208,
+      "ceilingY": 157,
+      "headroom": 51
+    },
+    {
+      "name": "hall",
+      "walkX": [
+        146,
+        334
+      ],
+      "feetY": 208,
+      "ceilingY": 102,
+      "headroom": 106
+    },
+    {
+      "name": "computer",
+      "walkX": [
+        364,
+        432
+      ],
+      "feetY": 208,
+      "ceilingY": 157,
+      "headroom": 51
+    },
+    {
+      "name": "balcony",
+      "walkX": [
+        364,
+        436
+      ],
+      "feetY": 147,
+      "ceilingY": null,
+      "headroom": null
+    },
+    {
+      "name": "attic",
+      "walkX": [
+        187,
+        293
+      ],
+      "feetY": 92,
+      "ceilingY": 36,
+      "headroom": 56,
+      "ceilingAt": {
+        "150": 75,
+        "170": 62,
+        "190": 49,
+        "210": 38,
+        "240": 36,
+        "270": 38,
+        "290": 50,
+        "310": 63,
+        "330": 76
+      },
+      "headroomAtEnds": [
+        36,
+        36
+      ],
+      "walkXWith44": [
+        200,
+        280
+      ]
+    }
+  ],
+  "groundWalkX": [
+    52,
+    432
+  ],
+  "floors": {
+    "ground": {
+      "x": 34,
+      "w": 416,
+      "y": 210,
+      "h": 7
+    },
+    "kitchen": {
+      "x": 36,
+      "w": 88,
+      "y": 149,
+      "h": 7
+    },
+    "attic": {
+      "x": 124,
+      "w": 232,
+      "y": 93,
+      "h": 8
+    },
+    "balcony": {
+      "x": 356,
+      "w": 94,
+      "y": 148,
+      "h": 8
+    }
+  },
+  "doorways": [
+    {
+      "between": [
+        "music",
+        "hall"
+      ],
+      "x": [
+        124,
+        138
+      ],
+      "topY": 167,
+      "feetY": 208,
+      "height": 41,
+      "width": 14
+    },
+    {
+      "between": [
+        "hall",
+        "computer"
+      ],
+      "x": [
+        342,
+        356
+      ],
+      "topY": 167,
+      "feetY": 208,
+      "height": 41,
+      "width": 14
+    },
+    {
+      "between": [
+        "bridge",
+        "kitchen"
+      ],
+      "x": [
+        37,
+        44
+      ],
+      "topY": 107,
+      "feetY": 148,
+      "height": 41,
+      "width": 7
+    }
+  ],
+  "ladders": [
+    {
+      "kind": "ladder",
+      "between": [
+        "music",
+        "kitchen"
+      ],
+      "x": 112,
+      "width": 11,
+      "fromY": 208,
+      "toY": 148
+    },
+    {
+      "kind": "ladder",
+      "between": [
+        "computer",
+        "balcony"
+      ],
+      "x": 430,
+      "width": 11,
+      "fromY": 208,
+      "toY": 147
+    }
+  ],
+  "stairs": [
+    {
+      "kind": "stair",
+      "between": [
+        "hall",
+        "attic"
+      ],
+      "fromX": 333,
+      "fromY": 208,
+      "toX": 289,
+      "toY": 92,
+      "hatchX": [
+        280,
+        301
+      ],
+      "middle": [
+        311,
+        150
+      ]
+    }
+  ],
+  "lamps": [
+    {
+      "room": "outside",
+      "name": "moon",
+      "x": 58,
+      "y": 32,
+      "colour": "#c0c8ff"
+    },
+    {
+      "room": "outside",
+      "name": "bridge lamp",
+      "x": 6,
+      "y": 113,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "outside",
+      "name": "dormer window",
+      "x": 84,
+      "y": 78,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "cellar",
+      "name": "cellar lamp",
+      "x": 126,
+      "y": 241,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "cellar",
+      "name": "cellar lamp",
+      "x": 410,
+      "y": 241,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "kitchen",
+      "name": "lamp",
+      "x": 115,
+      "y": 108,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "fire",
+      "x": 162,
+      "y": 186,
+      "colour": "#ff8030"
+    },
+    {
+      "room": "hall",
+      "name": "stair lantern",
+      "x": 330,
+      "y": 111,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 182,
+      "y": 139,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 189,
+      "y": 142,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 196,
+      "y": 144,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 203,
+      "y": 142,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 210,
+      "y": 139,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 217,
+      "y": 142,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 224,
+      "y": 144,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 231,
+      "y": 142,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "hall",
+      "name": "garland bulb",
+      "x": 238,
+      "y": 139,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "computer",
+      "name": "screen",
+      "x": 393,
+      "y": 172,
+      "colour": "#50d0a8"
+    },
+    {
+      "room": "computer",
+      "name": "lamp",
+      "x": 415,
+      "y": 165,
+      "colour": "#ffb850"
+    },
+    {
+      "room": "balcony",
+      "name": "door light",
+      "x": 369,
+      "y": 122,
+      "colour": "#ffa850"
+    },
+    {
+      "room": "balcony",
+      "name": "lantern",
+      "x": 413,
+      "y": 104,
+      "colour": "#ffa850"
+    },
+    {
+      "room": "balcony",
+      "name": "lantern",
+      "x": 424,
+      "y": 106,
+      "colour": "#ffa850"
+    },
+    {
+      "room": "balcony",
+      "name": "lantern",
+      "x": 435,
+      "y": 105,
+      "colour": "#ffa850"
+    },
+    {
+      "room": "attic",
+      "name": "lantern",
+      "x": 272,
+      "y": 48,
+      "colour": "#ffb850"
+    }
+  ],
+  "places": {
+    "kitchen": {
+      "stove": {
+        "x": 90,
+        "y": 148
+      },
+      "counter": {
+        "x": 64,
+        "y": 148
+      }
+    },
+    "music": {
+      "gramophone": {
+        "x": 86,
+        "y": 208
+      },
+      "shelf": {
+        "x": 58,
+        "y": 208
+      }
+    },
+    "hall": {
+      "fire": {
+        "x": 162,
+        "y": 208
+      },
+      "sofaLeft": {
+        "x": 206,
+        "y": 197
+      },
+      "sofaRight": {
+        "x": 226,
+        "y": 197
+      },
+      "teaTable": {
+        "x": 261.5,
+        "y": 196
+      },
+      "archedWindow": {
+        "x": 266,
+        "y": 208
+      },
+      "catBooks": {
+        "x": 289,
+        "y": 186
+      },
+      "shelves": {
+        "x": 210,
+        "y": 208
+      }
+    },
+    "computer": {
+      "computer": {
+        "x": 393,
+        "y": 190
+      },
+      "deskChair": {
+        "x": 366,
+        "y": 198
+      },
+      "shelf": {
+        "x": 372,
+        "y": 208
+      }
+    },
+    "balcony": {
+      "stool": {
+        "x": 390,
+        "y": 134
+      },
+      "door": {
+        "x": 369,
+        "y": 147
+      }
+    },
+    "attic": {
+      "telescope": {
+        "x": 206,
+        "y": 92
+      },
+      "roundWindow": {
+        "x": 240,
+        "y": 92
+      },
+      "shelf": {
+        "x": 188,
+        "y": 92
+      },
+      "readingCushion": {
+        "x": 262,
+        "y": 92
+      }
+    }
+  }
+}
