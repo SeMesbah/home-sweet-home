@@ -122,8 +122,8 @@ export const HER_SITS: readonly string[] = [
 const HIM_BALD: readonly string[] = [
   '...odssssssssssssdo...',
   '...odssaassssaassdo...',
-  '...oSsswesssswessSo...',
-  '...oSsseesssseessSo...',
+  '..osSsswesssswessSso..',
+  '..osSsseesssseessSSo..',
   '...oobsgessssgesboo...',
   '....obbbsSmmSsbbbo....',
   '.....oSSssssssSSo.....',
@@ -155,20 +155,23 @@ function withHair(hair: readonly string[]): string[] {
   return [...hair.slice(0, -4), ...face];
 }
 
-/** A soft cloud of small curls. */
+/**
+ * Short soft waves: a parting over his right eye, longer strands swing across the top and end in a
+ * loose fringe. The empty row keeps his height of 32 rows.
+ */
 export const HIM_SITS: readonly string[] = withHair([
-  '......ooo.ooo.ooo.....',
-  '....ooHHhoHHIohHhoo...',
-  '...oHIIhhHIhdhhhHIho..',
-  '..otIhhHhhhhHIhhhhhHo.',
-  '..ohhhHIhhdhIhhhHdhho.',
-  '.otHIhhhhHhhhhdHIhhdo.',
-  '.otIhhdhHIhhhHhhhhHdo.',
-  '.otHhhhhIhhhdhhHIhdho.',
-  '.ohhHIhdhhhssdhhhhHho.',
-  '..othd..hhd....dhhdo..',
-  '..ohd............dho..',
-  '...od............do...',
+  '......................',
+  '.........oooo.........',
+  '.....oo.oIIHHooo......',
+  '....oHIooIHhhhHIIo....',
+  '...oIHhhdHhhhhhhIHo...',
+  '..otHhhdIIHhhhIHhIHo..',
+  '..oIhhdIHhhhIIHhhhdo..',
+  '..oHhhdhHhhIHhhhIHdo..',
+  '..othdsssdhhIhhdIHdo..',
+  '...ohds...dhHhd.dIHdo.',
+  '...od......dd....dHo..',
+  '......................',
   '......................',
 ]);
 

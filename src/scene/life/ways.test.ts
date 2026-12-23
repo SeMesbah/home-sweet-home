@@ -47,7 +47,7 @@ describe('the map', () => {
     const { x0, x1, feetY } = WALKS.attic;
     for (let x = x0; x <= x1; x++) {
       for (let dx = -8; dx <= 8; dx++) expect(atticCeil(x + dx)).toBeLessThanOrEqual(feetY - 36);
-      // His curls are round: the full width begins a little under the top of his head.
+      // His hair is round: the full width begins a little under the top of his head.
       for (const dx of [-11, 10]) expect(atticCeil(x + dx)).toBeLessThanOrEqual(feetY - 33);
     }
     for (const door of DOORS) expect(door.feet - door.top).toBeGreaterThanOrEqual(38);

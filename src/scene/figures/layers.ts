@@ -81,7 +81,7 @@ const toLeft = (part: Part, crown = 0): Part => {
     rows: turned.rows.map((row, j) => (j < crown ? (part.rows[j] as string) : relight(row))),
   };
 };
-const CROWN: Record<Who, number> = { her: 4, him: 8 };
+const CROWN: Record<Who, number> = { her: 4, him: 4 };
 
 /** x: middle of the body. feetY: the line under the feet. left: the layer is turned to the left. */
 export function put(
