@@ -36,12 +36,12 @@ export const WALKS: Record<FloorId, Walk> = {
   kitchen: { x0: 52, x1: 116, feetY: 148 },
   attic: { x0: 188, x1: 292, feetY: 92 },
   balcony: { x0: 364, x1: 436, feetY: 147 },
-  // the kitchen roof under the moon, for the cat alone
-  roof: { x0: 55, x1: 80, feetY: 70 },
+  // the roof under the moon, for the cat alone
+  roof: { x0: 63, x1: 63, feetY: 71 },
 };
 
 /** Only the cat goes out: through the kitchen's open side onto the bridge, this far to the left. */
-export const CAT_LEFT = 14;
+export const CAT_LEFT = 18;
 
 /** A ladder, the stair with its hatch, or the cat's way from the bridge over the roof edge. */
 export type LinkId = 'kitchenLadder' | 'balconyLadder' | 'stair' | 'catRoof';
@@ -53,17 +53,50 @@ export interface Link {
   /** x at the foot and at the top. */
   footX: number;
   topX: number;
+  /** A way with bends: the points between foot and top, and how one gets to each and to the top. */
+  via?: readonly Bend[];
+}
+
+export interface Bend {
+  x: number;
+  y: number;
+  /** How the cat moves on the stretch that ends here. */
+  by: 'walk' | 'climb' | 'jump';
 }
 
 export const LINKS: Record<LinkId, Link> = {
   kitchenLadder: { lower: 'ground', upper: 'kitchen', footX: 112, topX: 112 },
   balconyLadder: { lower: 'ground', upper: 'balcony', footX: 430, topX: 430 },
   stair: { lower: 'ground', upper: 'attic', footX: 333, topX: 289 },
-  catRoof: { lower: 'kitchen', upper: 'roof', footX: CAT_LEFT, topX: 55 },
+  // from the bridge up the lantern post, a jump to the eave, then along the roof
+  catRoof: {
+    lower: 'kitchen',
+    upper: 'roof',
+    footX: CAT_LEFT,
+    topX: 63,
+    via: [
+      { x: 7, y: 150, by: 'walk' },
+      { x: 7, y: 108, by: 'climb' },
+      { x: 33, y: 87, by: 'jump' },
+      { x: 52, y: 72, by: 'walk' },
+    ],
+  },
 };
 
-export const linkLength = ({ lower, upper, footX, topX }: Link): number =>
-  Math.hypot(topX - footX, WALKS[lower].feetY - WALKS[upper].feetY);
+/** The points of a link from its foot to its top. */
+export function linkPoints({ lower, upper, footX, topX, via = [] }: Link): readonly Bend[] {
+  return [
+    { x: footX, y: WALKS[lower].feetY, by: 'walk' },
+    ...via,
+    { x: topX, y: WALKS[upper].feetY, by: via.length ? 'walk' : 'climb' },
+  ];
+}
+
+export const linkLength = (link: Link): number =>
+  linkPoints(link).reduce((sum, to, i, points) => {
+    const from = points[i - 1];
+    return from ? sum + Math.hypot(to.x - from.x, to.y - from.y) : 0;
+  }, 0);
 
 /** The room of a point on the ground floor. */
 export const groundRoom = (x: number): RoomName =>
@@ -119,8 +152,10 @@ export const PLACES = {
   // kitchen
   counter: at('kitchen', kitchen.places.counter.x, 'back'),
   mugs: at('kitchen', 80, 'back'),
-  stove: at('kitchen', kitchen.places.stove.x, 'back'),
-  feeding: at('kitchen', 88, 'right'),
+  // beside the stove, so that stove and kettle stay in sight; right of it is the ladder
+  stove: at('kitchen', 74, 'right'),
+  oven: at('kitchen', 98, 'left'),
+  feeding: at('kitchen', 62, 'left'),
   // balcony
   rail: at('balcony', 384, 'back'),
   railRight: at('balcony', 410, 'back'),
@@ -142,11 +177,12 @@ export const PLACES = {
   catRecords: at('ground', 58, 'front', RECORD_CASE),
   catMusic: at('ground', 70, 'right'),
   catStudy: at('ground', 412, 'left'),
-  catBowls: at('kitchen', 100, 'left'),
-  catKitchen: at('kitchen', 68, 'right'),
-  catBridge: at('kitchen', CAT_LEFT, 'back'),
-  catRoof: at('roof', 63, 'back'),
-  catRail: at('balcony', 400, 'back', balcony.places.stool.y),
+  catBowls: at('kitchen', 56, 'left'),
+  catWater: at('kitchen', 67, 'left'),
+  catKitchen: at('kitchen', 92, 'right'),
+  catBridge: at('kitchen', CAT_LEFT, 'right', 152),
+  catRoof: at('roof', 63, 'left'),
+  catRail: at('balcony', 431, 'left', 133),
   catAttic: at('attic', 228, 'back'),
   catCushion: at('attic', attic.places.readingCushion.x, 'front'),
 } satisfies Record<string, Place>;

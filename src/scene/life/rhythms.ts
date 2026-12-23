@@ -1,7 +1,14 @@
-/** Blinks, pages, sips and breaths as pure functions of the time, as still.ts makes them. */
+/** Blinks, pages, sips, breaths and the flames as pure functions of the time. */
 
 import { seededRandom } from '../../core/random';
+import type { Mood } from '../mood';
 import type { SofaPicture } from './picture';
+
+/** The pose on the sofa, and the small movements that go with it. */
+export type Pose = SofaPicture['pose'];
+export type PoseFrame = Omit<SofaPicture, 'pose'>;
+/** 0: the page lies flat. 1 and 2: two pictures of it turning. */
+export type PageStep = SofaPicture['turnHer'];
 
 /** Once in every `every` ms, up to `jitter` ms late, for `lasts` ms. `shift` keeps the two apart. */
 export interface Rhythm {
@@ -28,7 +35,7 @@ const SIP_HIM: Rhythm = { ...SIP, shift: 15_000, seed: 6 };
 export function clockAt(nowMs: number) {
   let hold = Infinity;
   const until = (time: number) => {
-    hold = Math.min(hold, Math.max(1, time - nowMs));
+    if (time > nowMs) hold = Math.min(hold, time - nowMs);
   };
   /** For how long it has been going on; -1 if it is not. */
   const since = ({ every, jitter, lasts, shift, seed }: Rhythm) => {
@@ -40,6 +47,7 @@ export function clockAt(nowMs: number) {
     return on ? nowMs - from : -1;
   };
   return {
+    now: nowMs,
     since,
     until,
     on: (rhythm: Rhythm) => since(rhythm) >= 0,
@@ -59,10 +67,12 @@ export type Clock = ReturnType<typeof clockAt>;
 
 /** The small movements of the two on the sofa, as far as the pose has them. */
 export function sofaMoves(clock: Clock, pose: SofaPicture['pose']): SofaPicture {
-  const page = (rhythm: Rhythm) => {
+  const page = (rhythm: Rhythm): PageStep => {
     const time = clock.since(rhythm);
     if (time < 0) return 0;
-    if (time >= rhythm.lasts / 2) return 2;
+    const half = rhythm.lasts / 2;
+    if (time >= half) return 2;
+    clock.until(clock.now - time + half);
     return 1;
   };
   return {
@@ -87,3 +97,30 @@ export const stillSofa = (pose: SofaPicture['pose']): SofaPicture => ({
   sipHim: false,
   breath: false,
 });
+
+/** How long one step of the fire stays. Never under 334 ms: at most 3 changes a second. */
+export const FIRE_MS: Record<Mood, number> = { rest: 400, focus: 900, idle: 900 };
+/** Up and down again: never straight from 2 to 0, where the tip of the flame would jump. */
+const FIRE_ORDER = [0, 1, 2, 1] as const;
+
+export interface Flames {
+  step: 0 | 1 | 2;
+  /** Only embers are left. */
+  low: boolean;
+}
+
+/** `breath`: how full the lungs are in guided breathing; the flames follow it in three steps. */
+export function fireAt(
+  { mood, calm, breath }: { mood: Mood; calm: boolean; breath?: number | undefined },
+  nowMs: number,
+): Flames & { holdMs: number } {
+  const low = mood === 'idle' && breath === undefined;
+  if (breath !== undefined) {
+    const step = breath < 1 / 3 ? 0 : breath < 2 / 3 ? 1 : 2;
+    return { step, low, holdMs: Infinity };
+  }
+  if (calm) return { step: 1, low, holdMs: Infinity };
+  const clock = clockAt(nowMs);
+  const step = FIRE_ORDER[clock.count(FIRE_MS[mood]) % FIRE_ORDER.length] ?? 1;
+  return { step, low, holdMs: clock.holdMs };
+}

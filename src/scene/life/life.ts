@@ -54,6 +54,8 @@ const KETTLE_PATIENCE = 15;
 /** A kettle that is on keeps steaming this long into the break. */
 const KETTLE_AFTER = 40;
 const CUP_GONE = 900;
+/** Where a person would stand over the cat's bowls. */
+const BY_THE_BOWLS = ['counter', 'feeding'];
 
 /** Where they are when nothing has been decided: on the sofa, as the mode wants them. */
 const home = (mood: Mood, who: Who): Step<PersonPose> => ({
@@ -128,7 +130,8 @@ export function createLife(seed: number): Life {
     // The warm spot and the keyboard belong to the people again.
     const sofa = uses(steps, 'sofa') && catBusyAt('catOnSofa');
     const desk = uses(steps, 'deskChair', 'desk') && catBusyAt('catKeyboard');
-    if (sofa || desk) giveCat(named('cat-on-the-books'));
+    const bowls = uses(steps, ...BY_THE_BOWLS) && catBusyAt('catBowls', 'catWater');
+    if (sofa || desk || bowls) giveCat(named('cat-on-the-books'));
   }
 
   function giveCat(activity: Activity) {
@@ -179,6 +182,9 @@ export function createLife(seed: number): Life {
       if (a.needsMusic && !scene.music && !dancing()) return false;
       if (uses(steps, 'catOnSofa') && couple.some((p) => uses(p.plan.steps, 'sofa'))) return false;
       if (uses(steps, 'catKeyboard') && couple.some((p) => uses(p.plan.steps, 'deskChair', 'desk')))
+        return false;
+      // Nobody stands over it while it eats: it eats later.
+      if (uses(steps, 'catBowls') && couple.some((p) => uses(p.plan.steps, ...BY_THE_BOWLS)))
         return false;
       return !focus || !isTrip(a) || (!scene.endingSoon && scene.now - lastCatTrip >= TRIP_CHOICE);
     });

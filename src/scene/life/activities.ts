@@ -223,7 +223,7 @@ const TOGETHER: Activity[] = [
   ),
   both(
     'bake-biscuits',
-    [step('stove', 'crouch', [14, 20], { meet: true }), drink(undefined)],
+    [step('oven', 'crouch', [14, 20], { meet: true }), drink(undefined)],
     [step('counter', 'pour', [14, 20], { meet: true }), drink(undefined, { carry: 'tray' })],
     { weight: 2, swap: true },
   ),
@@ -363,7 +363,7 @@ const CAT: Activity[] = [
     'cat-eats',
     [
       doing('catBowls', 'eat', [12, 18]),
-      doing('catBowls', 'drink', [5, 8]),
+      doing('catWater', 'drink', [5, 8]),
       doing('catKitchen', 'wash', [10, 20]),
     ],
     2,

@@ -1,6 +1,6 @@
 /** Turns where everyone is and what they are at into the description of the picture. */
 
-import { groundRoom, PLACES, SOFA, type RoomName } from '../house/map';
+import { groundRoom, PLACES, SOFA, type Place, type PlaceName, type RoomName } from '../house/map';
 import { TABLE_MUGS } from '../house/sofa';
 import type { Mood } from '../mood';
 import { PATIENCE, secondsOf, startOf, stepNow, type Cat, type Person } from './agents';
@@ -17,7 +17,7 @@ import type {
   Who,
 } from './picture';
 import { BLINK_HER, BLINK_HIM, clockAt, sofaMoves, stillSofa, type Clock } from './rhythms';
-import { onLink, pointOf, stepOf } from './ways';
+import { arrived, onLink, pointOf, stepOf } from './ways';
 
 /** Everything the picture depends on. */
 export interface Scene {
@@ -40,7 +40,7 @@ export interface Scene {
 export const HOT_SECONDS = 120;
 export const WARM_SECONDS = 300;
 /** Loop pictures for steam, record and screen: under 3 changes a second. */
-const LOOP_MS = 400;
+const LOOP_MS = 500;
 /** One pixel of walking takes this long. */
 const MOVING_MS = 55;
 const BREATH_MS = 1750;
@@ -134,14 +134,16 @@ function catPicture(scene: Scene, clock: Clock): CatPicture {
   const step = stepNow(cat);
   const at = pointOf(cat.pos);
   const feetY = Math.round(at.feetY - cat.lift);
-  const here = PLACES[step.at as keyof typeof PLACES];
-  const jumping = !onLink(cat.pos) && cat.motion === 'still' && cat.plan.at === undefined;
+  // Not there yet and not on the way: it jumps up or down, or is about to set off.
+  const place: Place = PLACES[step.at as PlaceName];
+  const between = cat.lift !== 0 || arrived(cat, place);
+  const underway = between ? 'jump' : 'sit';
   let pose: CatPicture['pose'] = onLink(cat.pos)
-    ? 'climb'
+    ? (at.by ?? 'climb')
     : cat.motion === 'walk'
       ? 'walk'
-      : jumping && (cat.lift > 0 || here.floor === cat.pos.floor)
-        ? 'jump'
+      : cat.plan.at === undefined
+        ? underway
         : step.pose;
   if (pose === 'eat' && scene.catFood === 0) pose = 'sit';
   let picture = pose === 'walk' || pose === 'climb' ? stepOf(cat) : 0;
@@ -151,7 +153,11 @@ function catPicture(scene: Scene, clock: Clock): CatPicture {
     if (pose === 'sleep') picture = clock.count(BREATH_MS) % 2;
     if (pose === 'jump') picture = cat.lift > 4 ? 1 : 0;
   }
-  return { x: at.x, feetY, pose, facing: cat.facing, step: picture };
+  // Along a bent way it looks where it goes, on the way down the other way round.
+  const bent = at.by && at.by !== 'climb' && at.dx;
+  const down = bent && cat.plan.steps[cat.plan.index]?.at !== 'catRoof';
+  const facing = bent ? ((at.dx ?? 0) < 0 !== !!down ? 'left' : 'right') : cat.facing;
+  return { x: at.x, feetY, pose, facing, step: picture };
 }
 
 function cups(
@@ -169,7 +175,6 @@ function cups(
     let heat: CupPicture['heat'] = age < HOT_SECONDS ? 2 : age < WARM_SECONDS ? 1 : 0;
     if (heat) clock.until((filled + (heat === 2 ? HOT_SECONDS : WARM_SECONDS)) * 1000);
 
-    const side = who === 'her' ? -1 : 1;
     const drinks = seatedNow(person) && stepNow(person).pose === 'sofaDrink';
     const inSofa = sofa ? (who === 'her' ? sofa.pose !== 'read' : sofa.pose === 'rest') : drinks;
     let where: CupPicture['where'] = 'table';
@@ -182,11 +187,12 @@ function cups(
     } else if (holdOf(person) === 'mug') {
       where = 'hand';
       const at = pointOf(person.pos);
-      const facing = person.facing === 'left' ? -1 : person.facing === 'right' ? 1 : side;
-      x = pair?.pose === 'handOver' ? pair.x : Math.round(at.x) + facing * 6;
-      y = Math.round(at.feetY) - 20;
-      // No steam across a face.
-      if (stepNow(person).pose === 'drink' && person.plan.at !== undefined) heat = 0;
+      const facing = person.facing === 'left' ? -1 : person.facing === 'right' ? 1 : 0;
+      x = pair?.pose === 'handOver' ? pair.x : Math.round(at.x) + facing * 5;
+      y = Math.round(at.feetY) - (facing ? 16 : 17);
+      // No steam across a face, and none for a mug that the body hides.
+      const drinking = stepNow(person).pose === 'drink' && person.plan.at !== undefined;
+      if (drinking || (person.facing === 'back' && !pair)) heat = 0;
     }
     list.push({ who, x, y, heat, where });
   }

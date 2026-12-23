@@ -4,7 +4,7 @@ import { Picture } from '../pixels/picture';
 import { drawCatPose } from './cat';
 import { drawCouple } from './people';
 import { drawPose, drawPoseSteam } from './poses';
-import type { PageStep, Pose } from './still';
+import type { PageStep, Pose } from '../life/rhythms';
 
 const POSES: readonly Pose[] = ['read', 'rest', 'idle'];
 const FRAME = { left: 0, top: 0, width: 120, height: 80 };

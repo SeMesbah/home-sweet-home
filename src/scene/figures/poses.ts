@@ -6,7 +6,7 @@
 
 import type { Colour, Picture } from '../pixels/picture';
 import { figure, HER, HER_SITS, HIM, HIM_SITS, type FigureColours } from './people';
-import type { PoseFrame, Pose } from './still';
+import type { PoseFrame, Pose } from '../life/rhythms';
 
 const CORNER = { x: -20, y: -21 };
 type At = readonly [number, number];
@@ -18,7 +18,7 @@ const shared = (from: FigureColours, keys: string): Record<string, Colour> =>
   Object.fromEntries([...keys].map((key) => [key, from.palette[key] as Colour]));
 
 /** Blanket, sleeves, hands and mugs of the break. */
-const COSY: FigureColours = {
+export const COSY: FigureColours = {
   glow: '',
   palette: {
     o: 0x22101c,
@@ -278,6 +278,37 @@ const picture = (list: readonly string[][], step: number) => list[step % list.le
 /** Steam over a mug on a table. x: middle of the mug, y: row of its rim. */
 export function drawSteam(p: Picture, x: number, y: number, step = 0): void {
   figure(p, picture(STEAM_ROWS, step), STEAM, Math.round(x) - 2, y - 7);
+}
+
+/** A short wisp, for a mug in the hands or one that has cooled a little. x, y as in drawSteam. */
+export function drawWisp(p: Picture, x: number, y: number, step = 0): void {
+  figure(p, picture(WISP_ROWS, step), STEAM, Math.round(x) - 2, y - 4);
+}
+
+/** One of the two alone on the sofa, reading or with a mug. x and seatY as in drawPose. */
+export function drawAlone(
+  p: Picture,
+  x: number,
+  seatY: number,
+  who: 'her' | 'him',
+  drinks: boolean,
+  blink = false,
+): void {
+  const layers: Layer[] = [];
+  const add = (rows: readonly string[], colours: FigureColours, at: At) =>
+    layers.push({ rows, colours, at });
+  if (who === 'her') {
+    add(drinks ? HER_IDLE : HER_SITS, HER, HERS);
+    if (drinks) add(HER_IDLE_MUG, COSY, [5, 20]);
+    if (blink) add(BLINK_HER.idle.rows, HER, BLINK_HER[drinks ? 'idle' : 'read'].at);
+  } else {
+    add(HIM_SITS, HIM, HIS);
+    if (drinks) add(HIS_MUG, COSY, [23, 19]);
+    if (blink) add(EYES_SHUT, HIM, BLINK_HIM);
+  }
+  for (const { rows, colours, at } of layers) {
+    figure(p, rows, colours, x + CORNER.x + at[0], seatY + CORNER.y + at[1]);
+  }
 }
 
 /** The wisp over a held mug, where the pose has room for one. Leave it out during a sip. */

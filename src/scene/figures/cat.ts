@@ -1,7 +1,16 @@
 /** The cat, asleep or sitting, drawn as rows of characters. '.' is see-through. */
 
 import type { Colour, Picture } from '../pixels/picture';
-import type { CatFrame, CatPose } from './still';
+
+export type CatPose = 'sleep' | 'sit';
+
+export interface CatFrame {
+  /** The sleeping cat's back is raised: breathed in. */
+  breath: boolean;
+  blink: boolean;
+  /** 1: the tail of the sitting cat is flicked. */
+  tail: 0 | 1;
+}
 
 export const CAT: Readonly<Record<string, Colour>> = {
   o: 0x241426,

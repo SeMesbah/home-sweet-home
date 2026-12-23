@@ -3,8 +3,9 @@
  * computed once for a frame; combining them for other strengths is cheap. No browser code.
  */
 
-import type { Still } from '../figures/still';
+import type { Flames } from '../life/rhythms';
 import type { Mood } from '../mood';
+import type { RoomName } from './map';
 import { LightMap, type Ambient, type Lamp } from '../pixels/light';
 import type { Frame } from '../pixels/picture';
 import { atticTop, ROOMS } from './base';
@@ -59,7 +60,7 @@ const FIRE_STEPS = [0.97, 1, 1.03] as const;
 const EMBERS = 0.64;
 
 /** The strengths of one picture: the mood's, moved by the fire or by guided breathing. */
-export function lightFor(mood: Levels, fire: Still['fire'], breath?: number): Levels {
+export function lightFor(mood: Levels, fire: Flames, breath?: number): Levels {
   const lamps = { ...mood.lamps };
   if (breath !== undefined) {
     lamps.fire = 0.55 + 0.75 * breath;
@@ -70,6 +71,20 @@ export function lightFor(mood: Levels, fire: Still['fire'], breath?: number): Le
     lamps.fire *= FIRE_STEPS[fire.step];
   }
   return { lamps, ambient: mood.ambient };
+}
+
+export type Lit = Record<RoomName, boolean>;
+
+/** The mood's strengths; in focus a small room is as bright as in a break while someone is in it. */
+export function levelsFor(mood: Mood, lit?: Lit): Levels {
+  const levels = MOOD_LEVELS[mood];
+  if (mood !== 'focus' || !lit) return levels;
+  return {
+    lamps: record(GROUPS, (g) =>
+      g !== 'outside' && g !== 'cellar' && g !== 'fire' && lit[g] ? 1 : levels.lamps[g],
+    ),
+    ambient: record(INDOORS, (room) => (lit[room] ? 1 : levels.ambient[room])),
+  };
 }
 
 /** A mood change takes this many steps of this length. */
@@ -83,20 +98,25 @@ const between = (a: Levels, b: Levels, t: number): Levels => ({
 
 /** Moves the strengths from one mood to the next. */
 export class Fade {
-  private mood: Mood | undefined;
+  private key: string | undefined;
+  private to = MOOD_LEVELS.idle;
   private from = MOOD_LEVELS.idle;
   private since = -Infinity;
 
   /** `holdMs`: for how long these strengths stay. */
-  at(mood: Mood, now: number, calm: boolean): { levels: Levels; holdMs: number } {
-    if (this.mood === undefined || calm) {
-      this.mood = mood;
+  at(mood: Mood, now: number, calm: boolean, lit?: Lit): { levels: Levels; holdMs: number } {
+    const to = levelsFor(mood, lit);
+    const key = [mood, ...Object.values(to.lamps)].join();
+    if (this.key === undefined || calm) {
+      this.key = key;
+      this.to = to;
       this.since = -Infinity;
-      return { levels: MOOD_LEVELS[mood], holdMs: Infinity };
+      return { levels: to, holdMs: Infinity };
     }
-    if (mood !== this.mood) {
+    if (key !== this.key) {
       this.from = this.levels(now);
-      this.mood = mood;
+      this.key = key;
+      this.to = to;
       this.since = now;
     }
     const done = this.step(now) === FADE_STEPS;
@@ -109,9 +129,8 @@ export class Fade {
   }
 
   private levels(now: number): Levels {
-    const to = MOOD_LEVELS[this.mood ?? 'idle'];
     const step = this.step(now);
-    return step === FADE_STEPS ? to : between(this.from, to, step / FADE_STEPS);
+    return step === FADE_STEPS ? this.to : between(this.from, this.to, step / FADE_STEPS);
   }
 }
 

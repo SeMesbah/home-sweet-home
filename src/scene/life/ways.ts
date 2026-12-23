@@ -7,6 +7,8 @@ import {
   CAT_LEFT,
   LINKS,
   linkLength,
+  linkPoints,
+  type Bend,
   WALKS,
   type Facing,
   type FloorId,
@@ -46,16 +48,26 @@ export function release(locks: Locks, id: string): void {
     if (locks[link] === id) locks[link] = undefined;
 }
 
-/** Where someone is in the picture. */
-export function pointOf(pos: Position): { x: number; feetY: number } {
+/** Where someone is in the picture, and on a link how it is taken there. */
+export function pointOf(pos: Position): { x: number; feetY: number; by?: Bend['by']; dx?: number } {
   if (!onLink(pos)) return { x: pos.x, feetY: WALKS[pos.floor].feetY };
-  const link = LINKS[pos.link];
-  const share = pos.up / linkLength(link);
-  const foot = WALKS[link.lower].feetY;
-  return {
-    x: link.footX + (link.topX - link.footX) * share,
-    feetY: foot + (WALKS[link.upper].feetY - foot) * share,
-  };
+  const points = linkPoints(LINKS[pos.link]);
+  let left = pos.up;
+  for (let i = 1; ; i++) {
+    const from = points[i - 1] as Bend;
+    const to = points[i] as Bend;
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    if (left <= length || i === points.length - 1) {
+      const share = left / length;
+      return {
+        x: from.x + (to.x - from.x) * share,
+        feetY: from.y + (to.y - from.y) * share,
+        by: to.by,
+        dx: to.x - from.x,
+      };
+    }
+    left -= length;
+  }
 }
 
 export const stepOf = ({ motion, walked }: Walker): number =>

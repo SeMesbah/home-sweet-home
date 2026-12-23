@@ -13,6 +13,3 @@ export interface SceneState {
   /** How full the lungs are during guided breathing, from 0 to 1. The fire follows it. */
   breath?: number | undefined;
 }
-
-/** Size of the picture in real pixels. It is enlarged without smoothing, which gives the chunky look. */
-export const SCENE = { width: 320, height: 180 };
