@@ -42,7 +42,7 @@ const p = scene();
 p.save(here('sheet.png'), 4);
 p.crop(here('faces.png'), MID - 21, SEAT - 23, 42, 36, 10);
 // hair.png: the couple of the first picture beside his three versions; heads about equally high above, below all at 4x as on the screen
-const old = readPicture(here('../../../docs/looks/library/c-storybook-house.png'), 4), people = [SPRITES.HIM_SITS, SPRITES.HIM_SITS_2, SPRITES.HIM_SITS_3].map(scene);
+const old = readPicture(here('../../oldpic/mock.png'), 4), people = [SPRITES.HIM_SITS, SPRITES.HIM_SITS_2, SPRITES.HIM_SITS_3].map(scene);
 const big = new Picture(1584, 500, '#140a16');
 const paste = (from, sx, sy, w, h, at, top, scale) => { for (let y = 0; y < h * scale; y++) for (let x = 0; x < w * scale; x++) big.px(at + x, top + y, from.get(sx + Math.floor(x / scale), sy + Math.floor(y / scale))); };
 paste(old, 219, 151, 62, 47, 0, 4, 6); people.forEach((from, n) => paste(from, MID - 24, SEAT - 24, 48, 35, 384 + n * 400, 4, 8));
