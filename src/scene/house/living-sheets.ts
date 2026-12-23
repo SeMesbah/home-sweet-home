@@ -7,8 +7,15 @@ import type { drawCat } from '../figures/cat/draw';
 import { Picture, type Frame } from '../pixels/picture';
 import type { drawCatCorner, drawFishSign } from './cat-corner';
 import { readPng } from './read-png';
+import { drawTableMugs } from './sofa';
 import type { drawHotSteam } from './steam';
-import type { drawKettle, drawNotes, drawRecord, drawScreen, drawShootingStar } from './things';
+import {
+  drawKettle,
+  drawRecord,
+  drawScreen,
+  type drawNotes,
+  type drawShootingStar,
+} from './things';
 
 /** Stands in the fixtures for "nothing painted". */
 const NIGHT = 0x101436;
@@ -51,6 +58,14 @@ export function stored(path: URL): Int32Array {
     { length: rgb.length / 3 },
     (_, i) => ((rgb[i * 3] ?? 0) << 16) | ((rgb[i * 3 + 1] ?? 0) << 8) | (rgb[i * 3 + 2] ?? 0),
   );
+}
+
+/** The movable things when nothing happens: both mugs on the table, no steam, no music. */
+export function drawAtRest(p: Picture): void {
+  drawTableMugs(p, { hers: true, his: true });
+  drawKettle(p);
+  drawRecord(p);
+  drawScreen(p);
 }
 
 export const CAT_FRAMES = [

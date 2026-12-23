@@ -79,26 +79,6 @@ function computer(p: Picture): void {
   p.rect(mx + 17, my + 17, 2, 1, C.mid);
   p.rect(mx + 20, my + 17, 2, 1, C.mid);
   p.glowing(() => p.px(mx + 4, my + 17, 0xffb648));
-  // the screen: lines of text and a small creature
-  p.glowing(() => {
-    rr(p, mx + 4, my + 4, 18, 10, 0x0f3a34, 1);
-    const g = 0x7af0a0;
-    const d = 0x3aa878;
-    const lines = [
-      [5, 5, 5],
-      [7, 5, 3],
-      [9, 5, 4],
-      [11, 5, 2],
-    ] as const;
-    for (const [y, a, b] of lines) p.rect(mx + a, my + y, b, 1, d);
-    p.rect(mx + 8, my + 11, 1, 1, 0xd8fff0);
-    p.sprite(
-      ['g...g.', 'ggggg.', 'gkgkg.', 'ggggg.', '.ggggg', '.ggggg', '.g.g.g'],
-      { g, k: 0x0f3a34 },
-      mx + 14,
-      my + 5,
-    );
-  });
 }
 
 function onTheDesk(p: Picture): void {

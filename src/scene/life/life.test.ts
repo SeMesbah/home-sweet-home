@@ -279,6 +279,24 @@ describe('the rest of life', () => {
     expect(life.picture.lit.kitchen).toBe(true);
   });
 
+  it('lets stars fall and the record turn, but not in focus', () => {
+    const seen = (inputs: LifeInputs) => {
+      const life = createLife(2);
+      let stars = 0;
+      let music = 0;
+      for (let t = 0; t < 1200; t += 0.25) {
+        life.update(0.25, { ...inputs, music: true });
+        if (life.picture.star !== undefined) stars++;
+        if (life.picture.music) music++;
+      }
+      return { stars: stars > 0, music: music > 0 };
+    };
+    expect(seen(INPUTS)).toEqual({ stars: true, music: true });
+    expect(seen({ ...INPUTS, mood: 'idle' })).toEqual({ stars: true, music: true });
+    expect(seen({ ...INPUTS, mood: 'focus' })).toEqual({ stars: false, music: false });
+    expect(seen({ ...INPUTS, calm: true }).stars).toBe(false);
+  });
+
   it('puts the kettle on before the bell', () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const life = createLife(seed);

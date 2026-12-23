@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { readPng } from '../house/read-png';
 import { Picture } from '../pixels/picture';
-import { drawCatPose } from './cat';
+import { drawCat as drawSleeper, drawSnore } from './cat';
+import { drawCat } from './cat/draw';
 import { drawCouple } from './people';
-import { drawPose, drawPoseSteam } from './poses';
+import { drawPose } from './poses';
 import type { PageStep, Pose } from '../life/rhythms';
 
 const POSES: readonly Pose[] = ['read', 'rest', 'idle'];
@@ -23,8 +24,9 @@ describe('the poses', () => {
   it('are pixel for pixel the approved pictures, cats too', () => {
     const p = new Picture({ left: 0, top: 0, width: 168, height: 32 }, NIGHT);
     POSES.forEach((pose, i) => drawPose(p, i * 40 + 20, 21, pose));
-    drawCatPose(p, 132, 26, 'sleep');
-    drawCatPose(p, 156, 26, 'sit');
+    drawSleeper(p, 132, 26);
+    drawSnore(p, 132, 26);
+    drawCat(p, 156, 26, { pose: 'sit' });
     const { rgb } = readPng(new URL('./fixtures/poses.png', import.meta.url));
     const wanted = Int32Array.from(
       { length: rgb.length / 3 },
@@ -47,7 +49,6 @@ describe('the poses', () => {
           breath: on,
         });
       }
-      for (const who of ['her', 'him'] as const) drawPoseSteam(p, X, SEAT, pose, who, turn);
     }
     const outside = [...p.colour].filter((c, i) => {
       const x = (i % FRAME.width) - (X - 20);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Mood } from '../mood';
-import { clockAt, fireAt, sofaMoves, type Pose } from './rhythms';
+import { clockAt, fireAt, sofaMoves, starAt, STAR_STEP_MS, type Pose } from './rhythms';
 
 const STEP = 10;
 const HOUR = 3_600_000;
@@ -122,5 +122,23 @@ describe('the fire', () => {
     expect(fireAt(state('idle'), 0).low).toBe(true);
     expect(fireAt(state('idle', false, 0.5), 0).low).toBe(false);
     expect(fireAt(state('focus'), 0).low).toBe(false);
+  });
+});
+
+describe('the shooting star', () => {
+  it('falls every few minutes, in five pictures of at least 334 ms', () => {
+    const starts: number[] = [];
+    let before: number | undefined;
+    for (let now = 0; now < 3_600_000; now += 20) {
+      const step = starAt(clockAt(now));
+      if (step !== undefined && before === undefined) starts.push(now);
+      if (step !== before && step !== undefined) expect(step).toBe((before ?? -1) + 1);
+      before = step;
+    }
+    expect(STAR_STEP_MS).toBeGreaterThan(333);
+    expect(starts.length).toBeGreaterThan(10);
+    for (const [i, at] of starts.slice(1).entries()) {
+      expect(at - (starts[i] ?? 0)).toBeGreaterThan(60_000);
+    }
   });
 });

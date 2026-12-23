@@ -4,8 +4,8 @@ import { viewFor, type Framing } from '../view';
 import { drawEmbers, drawFire, type FireStep } from './fireplace';
 import { drawHouse } from './house';
 import { lamps, lampsFor } from './map';
+import { drawAtRest } from './living-sheets';
 import { readPng } from './read-png';
-import { drawFirstSteam, drawTableMugs } from './sofa';
 
 const NIGHT = 0x101436;
 
@@ -33,8 +33,7 @@ function composed(frame: Frame, step: FireStep | 'embers' = 1) {
   if (step === 'embers') drawEmbers(behind);
   else drawFire(behind, step);
   // the archived drawing has both mugs on the table
-  drawTableMugs(behind, { hers: true, his: true });
-  drawFirstSteam(behind);
+  drawAtRest(behind);
   const colour = behind.colour.slice();
   const glows = behind.glows.slice();
   front.colour.forEach((c, i) => {

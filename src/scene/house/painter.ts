@@ -3,72 +3,146 @@
  * No browser code.
  */
 
-import { drawCatPose } from '../figures/cat';
-import { drawAlone, drawPose, drawPoseSteam, drawSteam, drawWisp } from '../figures/poses';
-import { CAT_STAND_INS, PAIR_STAND_INS, PERSON_STAND_INS } from '../figures/stand-ins';
+import { drawSnore } from '../figures/cat';
+import { drawCat } from '../figures/cat/draw';
+import { HER, HIM } from '../figures/people';
+import { drawAlone, drawPose } from '../figures/poses';
+import { PAIR_STAND_INS, PERSON_STAND_INS } from '../figures/stand-ins';
 import { drawPerson, type PersonLook } from '../figures/walk';
-import type { CupPicture, LifePicture, PersonPicture, Who } from '../life/picture';
+import type { CupPicture, Facing, LifePicture, PersonPicture, Who } from '../life/picture';
 import type { Flames } from '../life/rhythms';
 import { develop } from '../pixels/light';
 import { Picture, type Frame } from '../pixels/picture';
+import { drawCatCorner, drawFishSign } from './cat-corner';
 import { drawEmbers, drawFire } from './fireplace';
 import { AMBIENT, drawHouse } from './house';
 import { GROUPS, INDOORS, LightGroups, type Levels } from './lighting';
 import { lampsFor, SOFA } from './map';
 import { drawTableMugs } from './sofa';
+import { drawHotSteam, STEAM_AT, steamInHand } from './steam';
+import { drawKettle, drawNotes, drawRecord, drawScreen, drawShootingStar } from './things';
 
 export { Fade, lightFor } from './lighting';
 
-/** Where the kettle's spout is, with room for its steam above. */
-const KETTLE = { x: 82, y: 122 };
+type Place = { x: number; y: number; lean: number };
 
-function steam(p: Picture, { x, y, heat }: CupPicture, loop: number): void {
-  if (heat === 2) drawSteam(p, x, y, loop);
-  else if (heat === 1) drawWisp(p, x, y, loop);
+/** Skin, blush, eyes and mouth of the two. */
+const FACE = new Set(
+  [HER, HIM].flatMap(({ palette }) => [...'lsSbmegwa'].flatMap((key) => palette[key] ?? [])),
+);
+
+/**
+ * Whatever `draw` paints within reach of a mug goes behind faces. A place for steam is safe for the
+ * one who holds the mug, but the other one may stand right beside it.
+ */
+function behindFaces(p: Picture, { x, y }: Place, draw: () => void): void {
+  const { left, top, width, height } = p.frame;
+  const kept: [number, number, number][] = [];
+  for (let j = Math.max(top, y - 16); j < Math.min(top + height, y); j++) {
+    for (let i = Math.max(left, x - 12); i < Math.min(left + width, x + 12); i++) {
+      const at = (j - top) * width + i - left;
+      const colour = p.colour[at] ?? -1;
+      if (FACE.has(colour)) kept.push([at, colour, p.glows[at] ?? 0]);
+    }
+  }
+  draw();
+  for (const [at, colour, glows] of kept) {
+    p.colour[at] = colour;
+    p.glows[at] = glows;
+  }
 }
 
-function drawTable(p: Picture, { cups, loop }: LifePicture): void {
-  const standing = cups.filter((cup) => cup.where === 'table');
-  const has = (who: Who) => standing.some((cup) => cup.who === who);
-  drawTableMugs(p, { hers: has('her'), his: has('him') });
-  for (const cup of standing) steam(p, cup, loop);
+/** Steam over one mug, if it is still warm enough to have any. */
+function steam(p: Picture, cup: CupPicture | undefined, at: Place, loop: number): void {
+  const heat = cup?.heat;
+  if (heat) behindFaces(p, at, () => drawHotSteam(p, at.x, at.y, loop, heat, at.lean));
 }
 
-function drawTheCat(p: Picture, { cat }: LifePicture): void {
+const cupOf = ({ cups }: LifePicture, who: Who, where: CupPicture['where']) =>
+  cups.find((cup) => cup.who === who && cup.where === where);
+
+/** The kettle, the record and the old computer. */
+function drawThings(p: Picture, { kettle, music, screen, loop }: LifePicture): void {
+  drawFishSign(p);
+  drawKettle(p, { ...kettle, step: loop });
+  drawRecord(p, music ? loop : 0);
+  if (music) drawNotes(p, loop);
+  // only the game moves; the cursor of the picture in focus stays as it is
+  drawScreen(p, screen, screen === 'game' ? loop : 0);
+}
+
+/** The mugs on the tea table behind the walkers, with their steam. */
+function drawTable(p: Picture, life: LifePicture): void {
+  const hers = cupOf(life, 'her', 'table');
+  const his = cupOf(life, 'him', 'table');
+  drawTableMugs(p, { hers: !!hers, his: !!his });
+  steam(p, hers, STEAM_AT.tableHers, life.loop);
+  steam(p, his, STEAM_AT.tableHis, life.loop);
+}
+
+/** The cat, and its bowls in front of it: their rims hide its chin. */
+function drawTheCat(p: Picture, { cat, catFood }: LifePicture): void {
   const x = Math.round(cat.x);
   const y = Math.round(cat.feetY);
-  drawCatPose(p, x, y, CAT_STAND_INS[cat.pose], {
-    breath: cat.step === 1,
-    tail: cat.step % 2 ? 1 : 0,
-  });
+  drawCat(p, x, y, cat);
+  if (cat.pose === 'sleep') drawSnore(p, x, y);
+  drawCatCorner(p, { food: catFood });
 }
 
-function drawOne(p: Picture, who: Who, person: PersonPicture): void {
+/** Someone on their feet, and the steam of the mug they hold. */
+function drawStanding(
+  p: Picture,
+  life: LifePicture,
+  who: Who,
+  x: number,
+  feetY: number,
+  look: PersonLook & { facing: Facing },
+): void {
+  drawPerson(p, who, x, feetY, look);
+  // from behind, the body hides the mug; on a ladder there is none
+  if (look.hold !== 'mug' || look.facing === 'back' || look.pose === 'climb') return;
+  steam(p, cupOf(life, who, 'hand'), steamInHand(who, look.facing, x, feetY), life.loop);
+}
+
+function drawOne(p: Picture, life: LifePicture, who: Who, person: PersonPicture): void {
   const { pose, facing, step, hold, blink } = person;
   const standIn = PERSON_STAND_INS[pose];
   if (standIn === 'sofa') {
     drawAlone(p, SOFA.x, SOFA.seat, who, pose === 'sofaDrink', blink);
+    // alone, the mug is held where the two hold theirs
+    const at = who === 'her' ? STEAM_AT.idleHer : STEAM_AT.restHis;
+    steam(p, cupOf(life, who, 'sofa'), at, life.loop);
     return;
   }
   const drawn = (standIn ?? pose) as NonNullable<PersonLook['pose']>;
   const x = Math.round(person.x);
-  drawPerson(p, who, x, Math.round(person.feetY), { pose: drawn, facing, step, hold, blink });
+  const look = { pose: drawn, facing, step, hold, blink };
+  drawStanding(p, life, who, x, Math.round(person.feetY), look);
+}
+
+/** The two on the sofa, with the steam of the mugs they hold. */
+function drawSofaScene(p: Picture, life: LifePicture, sofa: NonNullable<LifePicture['sofa']>) {
+  drawPose(p, SOFA.x, SOFA.seat, sofa.pose, sofa);
+  if (sofa.pose === 'idle') steam(p, cupOf(life, 'her', 'sofa'), STEAM_AT.idleHer, life.loop);
+  if (sofa.pose === 'rest') {
+    steam(p, cupOf(life, 'her', 'sofa'), STEAM_AT.restHer, life.loop);
+    steam(p, cupOf(life, 'him', 'sofa'), STEAM_AT.restHis, life.loop);
+  }
 }
 
 /** The two: as one picture on the sofa or as a pair, else each alone, the one further back first. */
 function drawCouple(p: Picture, life: LifePicture): void {
-  const { her, him, pair, sofa, cups } = life;
+  const { her, him, pair, sofa } = life;
   if (sofa) {
-    drawPose(p, SOFA.x, SOFA.seat, sofa.pose, sofa);
+    drawSofaScene(p, life, sofa);
     return;
   }
   const standIn = pair && PAIR_STAND_INS[pair.pose];
   if (pair && standIn) {
-    const holds = (who: Who) => cups.some((cup) => cup.who === who && cup.where === 'hand');
     (['her', 'him'] as const).forEach((who, i) => {
       const x = Math.round(pair.x) + (i ? standIn.apart : -standIn.apart);
-      const hold = holds(who) ? 'mug' : 'nothing';
-      drawPerson(p, who, x, pair.feetY, { facing: standIn.facing[i] ?? 'front', hold });
+      const hold = cupOf(life, who, 'hand') ? 'mug' : 'nothing';
+      drawStanding(p, life, who, x, pair.feetY, { facing: standIn.facing[i] ?? 'front', hold });
     });
     return;
   }
@@ -79,29 +153,19 @@ function drawCouple(p: Picture, life: LifePicture): void {
     ['him', him],
   ] as const;
   for (const [who, person] of [...two].sort((a, b) => depth(a[1]) - depth(b[1]))) {
-    drawOne(p, who, person);
+    drawOne(p, life, who, person);
   }
 }
 
-/** Steam over the mugs that someone holds. */
-function drawHeldSteam(p: Picture, { cups, sofa, loop }: LifePicture): void {
-  for (const cup of cups) {
-    if (cup.where === 'table' || !cup.heat) continue;
-    // On the sofa only where the pose leaves room beside the faces.
-    if (sofa) drawPoseSteam(p, SOFA.x, SOFA.seat, sofa.pose, cup.who, loop);
-    else drawWisp(p, cup.x, cup.y, loop);
-  }
-}
-
-/** Everything that can change: the fire, the mugs and their steam, the cat and the two. */
+/** Everything that can change, back to front. */
 export function drawMoving(p: Picture, life: LifePicture, flames: Flames): void {
   if (flames.low) drawEmbers(p);
   else drawFire(p, flames.step);
+  if (life.star !== undefined) drawShootingStar(p, life.star);
+  drawThings(p, life);
   drawTable(p, life);
   drawTheCat(p, life);
   drawCouple(p, life);
-  drawHeldSteam(p, life);
-  if (life.kettle.boiling) drawSteam(p, KETTLE.x, KETTLE.y, life.loop);
 }
 
 export class Painter {

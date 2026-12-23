@@ -23,6 +23,8 @@ const BLINK = { every: 5000, jitter: 1900, lasts: 150 };
 const TURN = { every: 52_500, jitter: 17_000, lasts: 400 };
 const SIP = { every: 30_000, jitter: 9500, lasts: 1200 };
 const BREATH_MS = 2200;
+/** A shooting star: five pictures, under 3 a second. */
+export const STAR_STEP_MS = 340;
 
 export const BLINK_HER: Rhythm = { ...BLINK, shift: 0, seed: 1 };
 export const BLINK_HIM: Rhythm = { ...BLINK, shift: 2500, seed: 2 };
@@ -30,6 +32,15 @@ const TURN_HER: Rhythm = { ...TURN, shift: 0, seed: 3 };
 const TURN_HIM: Rhythm = { ...TURN, shift: 26_000, seed: 4 };
 const SIP_HER: Rhythm = { ...SIP, shift: 0, seed: 5 };
 const SIP_HIM: Rhythm = { ...SIP, shift: 15_000, seed: 6 };
+
+/** One every few minutes: the first within a few minutes of the start. */
+export const STAR: Rhythm = {
+  every: 240_000,
+  jitter: 150_000,
+  lasts: 5 * STAR_STEP_MS,
+  shift: 30_000,
+  seed: 7,
+};
 
 /** A clock that remembers when the next change is due. */
 export function clockAt(nowMs: number) {
@@ -97,6 +108,15 @@ export const stillSofa = (pose: SofaPicture['pose']): SofaPicture => ({
   sipHim: false,
   breath: false,
 });
+
+/** Which picture of the falling star it is now, if one is falling. */
+export function starAt(clock: Clock): number | undefined {
+  const time = clock.since(STAR);
+  if (time < 0) return undefined;
+  const step = Math.floor(time / STAR_STEP_MS);
+  clock.until(clock.now - time + (step + 1) * STAR_STEP_MS);
+  return step;
+}
 
 /** How long one step of the fire stays. Never under 334 ms: at most 3 changes a second. */
 export const FIRE_MS: Record<Mood, number> = { rest: 400, focus: 900, idle: 900 };

@@ -16,7 +16,7 @@ import type {
   SofaPicture,
   Who,
 } from './picture';
-import { BLINK_HER, BLINK_HIM, clockAt, sofaMoves, stillSofa, type Clock } from './rhythms';
+import { BLINK_HER, BLINK_HIM, clockAt, sofaMoves, starAt, stillSofa, type Clock } from './rhythms';
 import { arrived, onLink, pointOf, stepOf } from './ways';
 
 /** Everything the picture depends on. */
@@ -40,7 +40,7 @@ export interface Scene {
 export const HOT_SECONDS = 120;
 export const WARM_SECONDS = 300;
 /** Loop pictures for steam, record and screen: under 3 changes a second. */
-const LOOP_MS = 500;
+const LOOP_MS = 400;
 /** One pixel of walking takes this long. */
 const MOVING_MS = 55;
 const BREATH_MS = 1750;
@@ -245,7 +245,9 @@ export function compose(scene: Scene): LifePicture {
   const boiling = scene.kettleOn && !lifted;
   const dancing = pair?.pose === 'dance';
   const playing = pair?.pose === 'playGame' || her.pose === 'type' || him.pose === 'type';
-  const loops = boiling || dancing || playing || scene.music || mugs.some((cup) => cup.heat > 0);
+  const music = scene.mood !== 'focus' && (scene.music || dancing);
+  const loops = boiling || playing || music || mugs.some((cup) => cup.heat > 0);
+  const star = scene.calm || scene.mood === 'focus' ? undefined : starAt(clock);
 
   let holdMs = Infinity;
   let loop = 0;
@@ -281,10 +283,12 @@ export function compose(scene: Scene): LifePicture {
     catFood: scene.catFood,
     kettle: { boiling, lifted },
     dancing,
+    music,
     playing,
     screen: playing ? 'game' : scene.mood === 'focus' ? 'cat' : 'off',
     lit: lamps(scene),
     loop,
+    ...(star === undefined ? {} : { star }),
     holdMs,
   };
 }

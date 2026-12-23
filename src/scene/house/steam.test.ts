@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HER, HIM } from '../figures/people';
-import { drawPose } from '../figures/poses';
+import { drawAlone, drawPose } from '../figures/poses';
 import type { PageStep, Pose } from '../life/rhythms';
 import { drawPerson } from '../figures/walk';
 import type { Facing, Who } from '../life/picture';
@@ -74,6 +74,20 @@ describe('the steam', () => {
             expect({ pose, at, hit }).toEqual({ pose, at, hit: [] });
           }
         }
+      }
+    }
+  });
+
+  it('goes past the face of one alone on the sofa', () => {
+    for (const [who, at] of [
+      ['her', STEAM_AT.idleHer],
+      ['him', STEAM_AT.restHis],
+    ] as const) {
+      for (const blink of [false, true]) {
+        const one = new Picture(FRAME);
+        drawAlone(one, SOFA.x, SOFA.seat, who, true, blink);
+        const hit = steamOf(FRAME, at).filter((i) => FACE.has(one.colour[i] ?? -1));
+        expect({ who, hit }).toEqual({ who, hit: [] });
       }
     }
   });

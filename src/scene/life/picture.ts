@@ -102,11 +102,15 @@ export interface LifePicture {
   catFood: 0 | 1 | 2;
   kettle: { boiling: boolean; lifted: boolean };
   dancing: boolean;
+  /** The record turns and notes drift from the horn: never in focus. */
+  music: boolean;
   playing: boolean;
   screen: 'cat' | 'game' | 'off';
   lit: Record<RoomName, boolean>;
   /** Picture number 0 to 3 for steam, record, notes, kettle and screen. */
   loop: number;
+  /** A shooting star is falling: its picture, 0 to 4. */
+  star?: number;
   /** For how many milliseconds nothing here changes. Infinity: until the inputs change. */
   holdMs: number;
 }

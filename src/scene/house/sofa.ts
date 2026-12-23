@@ -118,15 +118,3 @@ export function drawTableMugs(p: Picture, { hers, his }: { hers: boolean; his: b
   // the plate lies in front of their edges
   drawPlate(p);
 }
-
-/** The steam of the two mugs as the finished picture has it. The house itself now has none. */
-export function drawFirstSteam(p: Picture): void {
-  const { x, w, top } = TABLE;
-  p.glowing(() => {
-    for (const a of [x + 3, x + w - 4]) {
-      for (let j = 0; j < 3; j++) {
-        p.px(a + (j === 1 ? 1 : 0), top - 7 - j, j < 2 ? 0xdccce0 : 0xa090b0);
-      }
-    }
-  });
-}

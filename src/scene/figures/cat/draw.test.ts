@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catCells, CAT_FRAMES, sheet, stored } from '../../house/living-sheets';
 import { Picture } from '../../pixels/picture';
-import { drawCatPose, drawSnore } from '../cat';
+import { drawCat as drawSleeper } from '../cat';
 import { CAT_POSES, drawCat } from './draw';
 
 const FRAME = { left: 0, top: 0, width: 33, height: 28 };
@@ -41,17 +41,10 @@ describe('the cat that moves', () => {
     expect(drawn(16, 28, { pose: 'sit' }).glows).not.toContain(1);
   });
 
-  it.each([
-    [0, false],
-    [1, true],
-  ])('sleeps as the cat on the books does, step %i', (step, breath) => {
-    // today's picture has the two "z" above the cat
+  it('sleeps as the cat on the books does', () => {
     const before = new Picture(FRAME);
-    drawCatPose(before, 16, 28, 'sleep', { breath });
-    const snore = new Picture(FRAME);
-    drawSnore(snore, 16, 28);
-    const wanted = before.colour.map((c, i) => ((snore.colour[i] ?? -1) < 0 ? c : -1));
-    expect(drawn(16, 28, { pose: 'sleep', step }).colour).toEqual(wanted);
+    drawSleeper(before, 16, 28);
+    expect(drawn(16, 28, { pose: 'sleep' }).colour).toEqual(before.colour);
   });
 
   it('keeps head and ears still while it breathes', () => {

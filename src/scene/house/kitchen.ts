@@ -2,6 +2,7 @@
 
 import type { Lamp } from '../pixels/light';
 import type { Picture } from '../pixels/picture';
+import { cornerLamp } from './cat-corner';
 import {
   board,
   books,
@@ -76,23 +77,9 @@ function counter(p: Picture): void {
   });
 }
 
-/** Kettle, loaf and jar stand on the counter. */
+/** A loaf lies on the counter. The kettle moves, so it is drawn with the moving things. */
 function things(p: Picture): void {
   const top = COUNTER.top;
-  box(p, 85, top - 8, 11, 7, 0xc07038, 3);
-  p.rect(87, top - 7, 3, 1, 0xffd090);
-  p.line(84, top - 4, 82, top - 6, 0xd88048);
-  p.line(84, top - 3, 82, top - 5, 0x8a4428);
-  p.rect(87, top - 11, 7, 1, O);
-  p.rect(86, top - 10, 1, 1, O);
-  p.rect(94, top - 10, 1, 1, O);
-  p.rect(89, top - 9, 3, 1, brass[3]);
-  // steam
-  p.glowing(() => {
-    for (let j = 0; j < 5; j++) {
-      p.px(81 + Math.round(Math.sin(j * 0.9)), top - 8 - j, j < 3 ? 0xd8cce0 : 0x948aa8);
-    }
-  });
   box(p, 56, top - 4, 11, 3, 0xc08048, 1);
   p.px(59, top - 3, 0xf0c080);
   p.px(63, top - 3, 0xf0c080);
@@ -140,4 +127,5 @@ export const lamps: readonly Lamp[] = [
     glow: 0xffb850,
   },
   { room: 'kitchen', name: 'stove', x: 88, y: 140, rx: 40, ry: 26, color: 0xff8a44, power: 0.5 },
+  cornerLamp,
 ];

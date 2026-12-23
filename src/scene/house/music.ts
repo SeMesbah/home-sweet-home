@@ -33,9 +33,6 @@ function gramophone(p: Picture): void {
   for (const foot of [x + 1, x + w - 4]) p.rect(foot, back - 2, 3, 2, O);
   box(p, x + 2, top - 7, w - 4, 6, wood[3], 1);
   p.rect(x + 3, top - 4, w - 6, 1, brass[2]);
-  // the record
-  p.ellipse(x + 10, top - 8, 9, 1.6, 0x0c0610);
-  p.ellipse(x + 10, top - 8, 2.5, 0.8, 0xd8434e);
   // the neck is a curve of dots that grow thicker, first as outline, then in brass
   const bend = (t: number) =>
     [
@@ -66,21 +63,6 @@ function gramophone(p: Picture): void {
   p.px(hx - 6, hy - 3, 0xfff8d0);
 }
 
-function notes(p: Picture): void {
-  p.glowing(() => {
-    const two = [
-      [102, 161, 0xffdc8a],
-      [66, 160, 0xf0a878],
-    ] as const;
-    for (const [x, y, c] of two) {
-      p.rect(x, y, 1, 6, c);
-      p.rect(x + 1, y, 2, 1, c);
-      p.px(x + 2, y + 1, c);
-      p.rect(x - 2, y + 5, 3, 2, c);
-    }
-  });
-}
-
 export function drawBehind(p: Picture): void {
   const R = random(31);
   roomShell(p, ROOMS.music, 0x2b2448, 0x3a3260, 15);
@@ -88,7 +70,6 @@ export function drawBehind(p: Picture): void {
   shadow(p, 58, back + 1, 14, 2.5, 0.5);
   standingCase(p, R, 47, back, 22, 3, 11, 0.15);
   gramophone(p);
-  notes(p);
 }
 
 export const lamps: readonly Lamp[] = [

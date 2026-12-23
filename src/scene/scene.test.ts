@@ -8,7 +8,7 @@ import { createLife } from './life/life';
 import { fireAt, sofaMoves, clockAt } from './life/rhythms';
 import type { Mood, SceneState } from './mood';
 import { LightMap } from './pixels/light';
-import type { Frame } from './pixels/picture';
+import { Picture, type Frame } from './pixels/picture';
 import { createDrawer, STEP_MS } from './scene';
 import type { View } from './view';
 
@@ -182,6 +182,38 @@ describe('the lamps of the rooms', () => {
     expect(seen.size).toBe(6);
     const after = fade.at('focus', 5000, false, { ...lit, kitchen: true }).levels;
     expect([after.lamps.kitchen, after.ambient.kitchen, after.lamps.music]).toEqual([1, 1, 0.15]);
+  });
+});
+
+describe('the steam of a held mug', () => {
+  it('goes behind the face of the one standing beside', () => {
+    const face = new Set([0xe0a680, 0xd0b8ae, 0x331826, 0x241722]);
+    const life = startOf('rest', true);
+    for (let apart = -16; apart <= 16; apart++) {
+      const two = {
+        ...life,
+        pair: undefined,
+        sofa: undefined,
+        her: { ...life.her, x: 200, feetY: 208, pose: 'stand', facing: 'front', hold: 'nothing' },
+        him: {
+          ...life.him,
+          x: 200 + apart,
+          feetY: 208,
+          pose: 'stand',
+          facing: 'left',
+          hold: 'mug',
+        },
+      } as const;
+      const [cold, hot] = ([0, 2] as const).map((heat) => {
+        const p = new Picture(SIZE);
+        const cups = [{ who: 'him', x: 0, y: 0, heat, where: 'hand' } as const];
+        house.drawMoving(p, { ...two, cups }, { step: 1, low: false });
+        return p.colour;
+      });
+      const covered = cold?.filter((c, i) => face.has(c) && hot?.[i] !== c);
+      expect({ apart, covered: covered?.length }).toEqual({ apart, covered: 0 });
+      expect(hot).not.toEqual(cold);
+    }
   });
 });
 

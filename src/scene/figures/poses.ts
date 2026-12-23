@@ -1,6 +1,6 @@
 /**
  * The pictures of the two in a break and when nothing runs, and their small life: blink, page, sip,
- * breath and steam. Each layer is rows of characters and its offset from the corner of the pair,
+ * breath. Each layer is rows of characters and its offset from the corner of the pair,
  * which is (x - 20, seatY - 21). The pair is 40 px wide and 32 px high, the feet end in row 31.
  */
 
@@ -252,39 +252,6 @@ export function drawPose(
   }
 }
 
-/* ---------- steam ---------- */
-const STEAM: FigureColours = { glow: 'ab', palette: { a: 0xcfc0d8, b: 0x94849f } };
-/** Three quiet pictures, 4 px wide and 6 px high. */
-const STEAM_ROWS = [
-  ['.b..', '..b.', '..a.', '.a..', '.a..', '..a.'],
-  ['..b.', '.b..', '.a..', '..a.', '..a.', '.a..'],
-  ['....', '.b..', '..b.', '..a.', '.a..', '.a..'],
-];
-/** A held mug only gets a short wisp: a tall one would cross the face and look like tears. */
-const WISP_ROWS = [
-  ['.b..', '..a.', '.a..'],
-  ['..b.', '.a..', '..a.'],
-  ['....', '.b..', '.a..'],
-];
-/** Left upper corner of the wisp, from the corner of the pair. In the break her chin rests on her mug, so there is no room for one. */
-const WISP_AT: Record<Pose, Partial<Record<'her' | 'him', At>>> = {
-  read: {},
-  rest: { him: [27, 16] },
-  idle: { her: [8, 17] },
-};
-
-const picture = (list: readonly string[][], step: number) => list[step % list.length] ?? [];
-
-/** Steam over a mug on a table. x: middle of the mug, y: row of its rim. */
-export function drawSteam(p: Picture, x: number, y: number, step = 0): void {
-  figure(p, picture(STEAM_ROWS, step), STEAM, Math.round(x) - 2, y - 7);
-}
-
-/** A short wisp, for a mug in the hands or one that has cooled a little. x, y as in drawSteam. */
-export function drawWisp(p: Picture, x: number, y: number, step = 0): void {
-  figure(p, picture(WISP_ROWS, step), STEAM, Math.round(x) - 2, y - 4);
-}
-
 /** One of the two alone on the sofa, reading or with a mug. x and seatY as in drawPose. */
 export function drawAlone(
   p: Picture,
@@ -309,18 +276,4 @@ export function drawAlone(
   for (const { rows, colours, at } of layers) {
     figure(p, rows, colours, x + CORNER.x + at[0], seatY + CORNER.y + at[1]);
   }
-}
-
-/** The wisp over a held mug, where the pose has room for one. Leave it out during a sip. */
-export function drawPoseSteam(
-  p: Picture,
-  x: number,
-  seatY: number,
-  pose: Pose,
-  who: 'her' | 'him',
-  step = 0,
-): void {
-  const at = WISP_AT[pose][who];
-  if (at)
-    figure(p, picture(WISP_ROWS, step), STEAM, x + CORNER.x + at[0], seatY + CORNER.y + at[1]);
 }
