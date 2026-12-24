@@ -56,7 +56,12 @@ export function Things({ view, house, hidden, onPick }: ThingsProps) {
   return (
     <div ref={box} className="things" hidden={hidden}>
       {(Object.keys(house.THINGS) as Thing[]).map((thing) => (
-        <button key={thing} data-thing={thing} onClick={(e) => onPick(thing, e.currentTarget)}>
+        <button
+          key={thing}
+          data-thing={thing}
+          aria-label={text.things[thing]}
+          onClick={(e) => onPick(thing, e.currentTarget)}
+        >
           <span>{text.things[thing]}</span>
         </button>
       ))}
