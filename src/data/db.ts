@@ -1,5 +1,6 @@
 import { Dexie, type EntityTable, type Transaction } from 'dexie';
 import { z } from 'zod';
+import { newId } from '../core/id';
 import {
   FIRES,
   FOCUS_PRESET_IDS,
@@ -269,7 +270,7 @@ export class NookDatabase extends Dexie {
   ): Promise<void> {
     await this.sessions.add({
       ...record,
-      id: crypto.randomUUID(),
+      id: newId(),
       createdAt: now,
       schemaVersion: 1,
     });
@@ -283,7 +284,7 @@ export class NookDatabase extends Dexie {
   async addCheckIn(entry: NewCheckIn, now: number): Promise<CheckInRecord> {
     const record = checkInRecord.parse({
       ...entry,
-      id: crypto.randomUUID(),
+      id: newId(),
       createdAt: now,
       schemaVersion: 1,
     });

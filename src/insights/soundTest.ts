@@ -1,4 +1,5 @@
 import { SOUND_VERSION, type FocusPreset } from '../audio/mix';
+import { newId } from '../core/id';
 import { seededRandom } from '../core/random';
 import type { SoundTestRecord } from '../data/db';
 import { mean, seedFrom } from './stats';
@@ -30,7 +31,7 @@ export function newSoundTest(
     [order[i], order[j]] = [order[j] as 0 | 1, order[i] as 0 | 1];
   }
   return {
-    id: crypto.randomUUID(),
+    id: newId(),
     createdAt: now,
     schemaVersion: 1,
     options,

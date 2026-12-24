@@ -79,7 +79,9 @@ function publish(number: number) {
   writeFileSync(script, changed);
 }
 
-const build = (page: Page) => page.evaluate(() => (window as unknown as { build?: number }).build);
+/** Undefined also while the page is just loading again. */
+const build = (page: Page) =>
+  page.evaluate(() => (window as unknown as { build?: number }).build).catch(() => undefined);
 
 function problemsOf(context: BrowserContext) {
   const problems: string[] = [];

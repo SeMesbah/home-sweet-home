@@ -268,7 +268,8 @@ export function createNook() {
       if (state.settings.floatOnStart) void float();
       set({ notice: null, soundWaiting: false, listening: null });
       session?.start();
-      void navigator.storage.persist();
+      // Missing on addresses that a browser does not call secure.
+      void navigator.storage?.persist();
     },
     stop() {
       session?.stop();

@@ -1,0 +1,78 @@
+# Builds the Mac app and tries it out. It takes long, so it only runs when the Mac app itself changes,
+# or by hand after the page has changed.
+name: mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/mac/**', '.github/workflows/mac.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mac
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      APP: apps/mac/build/Home Sweet Home.app
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:public
+      - name: Build the app
+        id: build
+        # The reason of a failure then stands beside the run, readable without signing in.
+        run: |
+          set -o pipefail
+          bash apps/mac/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+            echo "::error title=Mac build::$( (grep -A 3 'error:' "$RUNNER_TEMP/build.log" || tail -n 20 "$RUNNER_TEMP/build.log") | head -n 90 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+            exit 1
+          }
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+      - name: Check the signature and both processors
+        run: |
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign --display --verbose=2 "$APP"
+          lipo -info "$APP/Contents/MacOS/Home Sweet Home"
+          lipo "$APP/Contents/MacOS/Home Sweet Home" -verify_arch arm64 x86_64
+          unzip -l apps/mac/build/Home-Sweet-Home-mac.zip
+          # Without a paid certificate this says "rejected". That is the warning people get.
+          spctl --assess --verbose "$APP" || true
+      - name: Start it like a person would
+        run: |
+          open "$APP"
+          sleep 10
+          mkdir -p apps/mac/build/start
+          screencapture -x apps/mac/build/start/screen.png || true
+          if ! pkill -x 'Home Sweet Home'; then
+            echo '::error::The app was not running ten seconds after its start.'
+            head -c 6000 ~/Library/Logs/DiagnosticReports/Home*Sweet*Home* || true
+            exit 1
+          fi
+      - name: Try it out
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bash apps/mac/test/run.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: Home-Sweet-Home-mac
+          path: apps/mac/build/Home-Sweet-Home-mac.zip
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-test
+          path: |
+            apps/mac/build/start
+            apps/mac/build/test
+          if-no-files-found: ignore
+          retention-days: 14

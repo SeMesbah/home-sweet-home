@@ -11,13 +11,14 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { isVisible } from './visible';
 
 const STOPS = 'button, input, select, textarea, summary, a[href], [tabindex]:not([data-turn])';
 
 /** Everything the Tab key would stop at, in order. */
 function tabStops(panel: HTMLElement): HTMLElement[] {
   return [...panel.querySelectorAll<HTMLElement>(STOPS)].filter((element) => {
-    if (element.tabIndex < 0 || element.matches(':disabled') || !element.checkVisibility()) {
+    if (element.tabIndex < 0 || element.matches(':disabled') || !isVisible(element)) {
       return false;
     }
     // Of a group of round buttons, Tab only stops at the chosen one.
@@ -42,7 +43,7 @@ export function usePanels<T extends string>() {
   const close = useCallback(() => {
     setOpen(null);
     const from = opener.current;
-    if (from?.checkVisibility()) from.focus({ preventScroll: true });
+    if (from && isVisible(from)) from.focus({ preventScroll: true });
     else later.current = from;
   }, []);
   useLayoutEffect(() => {

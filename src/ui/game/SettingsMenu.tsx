@@ -1,5 +1,6 @@
 /** SETTINGS: five tabs in the same frame as the menu. Every change applies at once. */
 import type { KeyboardEvent, ReactNode } from 'react';
+import { inApp } from '../../app/host';
 import type { Nook, NookState } from '../../app/nook';
 import { TIME_SETTINGS, WEATHER_SETTINGS } from '../../data/db';
 import { canFloat } from '../../pip/floatingWindow';
@@ -115,8 +116,8 @@ function AlertSettings({ nook, state: { settings, alerts } }: Props) {
           onChange={(floatOnStart) => nook.change({ floatOnStart })}
         />
       ) : (
-        // On phones nobody misses it, so there is nothing to explain.
-        !phone && <p>{text.noFloat}</p>
+        // On phones nobody misses it, and an app is no browser: there is nothing to explain.
+        !phone && !inApp() && <p>{text.noFloat}</p>
       )}
     </>
   );
