@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Home Sweet Home</string>
+    <string name="channel_session">Running session</string>
+    <string name="channel_session_note">The clock while a session runs. Without sound.</string>
+    <string name="channel_alerts">Breaks and new rounds</string>
+    <string name="channel_alerts_note">Without sound, because the app rings its own soft bell.</string>
+    <string name="unplugged">The headphones were unplugged, so the sound is off.</string>
+    <string name="other_app">Another app plays sound, so the sound here is off.</string>
+    <string name="sound_on">Turn sound back on</string>
+    <string name="sound_stays_off">Leave it off</string>
+    <string name="saved">Saved.</string>
+    <string name="not_saved">The file could not be saved.</string>
+    <string name="no_app">No app on this phone can open this.</string>
+    <string name="old_webview">This phone\'s “Android System WebView” is too old to show the house.\n\nPlease update “Android System WebView” and “Chrome” in the Play Store, then open Home Sweet Home again.</string>
+    <string name="page_failed">The house keeps crashing.\n\nPlease update “Android System WebView” in the Play Store, or restart the phone, then open Home Sweet Home again. Your entries are still there.</string>
+</resources>

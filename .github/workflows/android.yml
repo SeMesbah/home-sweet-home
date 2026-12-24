@@ -1,0 +1,65 @@
+name: android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/android/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+      IMAGE: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Choose the tools of the runner
+        # The key lives as long as this run. Apps built here cannot update the one on a phone.
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "SIGNING_DIR=$RUNNER_TEMP/signing" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Fetch what the runner does not have yet
+        run: |
+          (yes || true) | sdkmanager --licenses > /dev/null
+          sdkmanager --install 'build-tools;36.0.0' 'platforms;android-36' emulator "$IMAGE" > /dev/null
+      - run: node apps/android/build.mjs
+      - run: node apps/android/check.mjs
+      - run: node apps/android/page-test.mjs
+      - run: node apps/android/build.mjs --debug
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --name home --package "$IMAGE" --device pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd home -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -camera-back none -memory 4096 \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          adb shell input keyevent 82
+      - name: Try the app
+        timeout-minutes: 8
+        run: node apps/android/emulator-test.mjs
+      - if: failure()
+        run: tail -n 100 "$RUNNER_TEMP/emulator.log" || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-screenshots
+          path: apps/android/build/screenshots
+          if-no-files-found: ignore
+          retention-days: 14

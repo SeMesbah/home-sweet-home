@@ -9,6 +9,8 @@ export default defineConfig({
   timeout: 30_000,
   fullyParallel: true,
   workers: 4,
+  // On GitHub the reason of a failure then stands beside the run.
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
   // Without the service worker every test loads the build it was made for. offline.spec.ts allows it.
   use: {
     baseURL: `http://localhost:${port}`,
