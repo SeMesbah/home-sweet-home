@@ -64,7 +64,7 @@ test('says kindly what is missing when there is nothing yet', async ({ page }) =
   await expect(page.getByText('No focus time yet.')).toBeVisible();
   await section(page, 'Patterns');
   await expect(page.getByText('5 more breaks with a check-in at both ends')).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'Start focus' })).toBeVisible();
 });
 

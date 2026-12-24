@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { Nook, NookState } from '../app/nook';
 import { mixFor, musicHeard, soundNow } from '../app/sound';
@@ -8,15 +8,22 @@ import type { View } from '../scene/view';
 import { Breather } from './Breather';
 import { CheckIn, FocusRating, SupportLine } from './CheckIn';
 import { clock } from './clock';
+import { Broken } from './game/Broken';
 import { Volume } from './game/controls';
+import { Dialogue } from './game/Dialogue';
 import { usePanels } from './game/Frame';
 import { GameMenu } from './game/GameMenu';
+import { useHouseData } from './game/house';
 import { useFullScreenKey, useStillness } from './game/screen';
 import { SettingsMenu, type SettingsTab } from './game/SettingsMenu';
+import { Sheet } from './game/Sheet';
+import { Things } from './game/Things';
 import { offersExtension, TimerBar } from './game/TimerBar';
 import { MovementLine, useLessMotion } from './Movement';
+import { Support } from './patterns/SupportPage';
 import { Room } from './Room';
 import { text } from './strings';
+import { patternsText } from './strings.patterns';
 
 const Patterns = lazy(() =>
   import('./patterns/Patterns').then((module) => ({ default: module.Patterns })),
@@ -64,8 +71,8 @@ function Session({ nook, state }: Props) {
   );
 }
 
-type Page = 'patterns' | 'support';
-type Panel = 'menu' | 'settings';
+/** MENU and SETTINGS drop from the corner, the other two are large and stand in the middle. */
+type Panel = 'menu' | 'settings' | 'patterns' | 'support';
 
 /** The breathing flow, or the question of this break, whichever is open. */
 function Card(props: Props & { host: Window; calm: boolean; onSupport: () => void }) {
@@ -118,7 +125,13 @@ function Floating(props: {
           <strong role="timer">{clock(remainingSeconds)}</strong>
         </p>
       )}
-      <Card nook={nook} state={state} host={host} calm={calm} onSupport={onSupport} />
+      {(busy || breathing) && (
+        <div className="dialogue">
+          <div className="talk">
+            <Card nook={nook} state={state} host={host} calm={calm} onSupport={onSupport} />
+          </div>
+        </div>
+      )}
       {!busy && !breathing && <Session nook={nook} state={state} />}
       {state.offerSupport && !breathing && <SupportLine onSupport={onSupport} />}
       {!state.breather && (
@@ -133,7 +146,9 @@ function Floating(props: {
 
 export function App({ nook }: { nook: Nook }) {
   const state = useSyncExternalStore(nook.subscribe, nook.getState);
-  const [page, setPage] = useState<Page | null>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const house = useHouseData();
+  const [atFire, setAtFire] = useState(false);
   const panels = usePanels<Panel>();
   const [tab, setTab] = useState<SettingsTab>('sound');
   const lessMotion = useLessMotion(window);
@@ -168,13 +183,15 @@ export function App({ nook }: { nook: Nook }) {
     music: musicHeard(state.settings, playing, state.soundWaiting, state.testRound?.preset),
   };
 
-  // Breathing that starts in the floating window closes what is open here.
-  if (state.breather && panels.open) panels.drop();
-  const panel = state.breather ? null : panels.open;
+  // Breathing that starts in the floating window closes what is open here. Only Support may be open
+  // beside it, because a very high answer after breathing leads there.
+  const givesWay = state.breather !== null && panels.open !== 'support';
+  if (givesWay && panels.open) panels.drop();
+  const panel = givesWay ? null : panels.open;
   const paused = timer.phase !== 'idle' && timer.pausedRemainingMs !== null;
   const asking = state.breather !== null || state.askFocus || state.checkIn !== null;
   const told = state.notice !== null || state.soundWaiting || state.offerSupport;
-  const still = useStillness(running && !paused && !asking && !told && !panel && !page);
+  const still = useStillness(running && !paused && !asking && !told && !panel);
   useFullScreenKey();
 
   if (state.status === 'loading') return null;
@@ -189,7 +206,14 @@ export function App({ nook }: { nook: Nook }) {
       </main>
     );
   }
-  const openSupport = () => setPage('support');
+  /** Looking back and Support. The focus goes back to what opened them. */
+  const openSheet = (sheet: 'patterns' | 'support', from?: HTMLElement | null) => {
+    const at = from ?? document.activeElement;
+    const opener = at instanceof HTMLElement && at !== document.body ? at : menuButton.current;
+    if (opener) panels.show(sheet, opener);
+  };
+  const openSupport = () => openSheet('support');
+  const sheet = panel === 'patterns' || panel === 'support';
   const floating =
     state.floating &&
     createPortal(
@@ -199,36 +223,25 @@ export function App({ nook }: { nook: Nook }) {
         host={state.floating}
         scene={scene}
         onSupport={() => {
-          openSupport();
-          // The page opens in the tab, so the tab has to come forward.
+          openSheet('support', menuButton.current);
+          // The panel opens in the tab, so the tab has to come forward.
           window.focus();
         }}
       />,
       state.floating.document.body,
     );
-  if (page) {
-    return (
-      <>
-        <main className="page" data-mood={mood}>
-          <Suspense fallback={<p>{text.opening}</p>}>
-            <Patterns
-              nook={nook}
-              onClose={() => setPage(null)}
-              {...(page === 'support' ? { section: 'support' as const } : {})}
-            />
-          </Suspense>
-        </main>
-        {floating}
-      </>
-    );
-  }
   /** MENU and SETTINGS. A second click closes the panel again. */
-  const opener = (id: Panel) => (
+  const opener = (id: 'menu' | 'settings') => (
     <button
+      ref={id === 'menu' ? menuButton : undefined}
       className={id}
       aria-haspopup="dialog"
       aria-expanded={panel === id}
-      onClick={(e) => (panel === id ? panels.close() : panels.show(id, e.currentTarget))}
+      onClick={(e) => {
+        setAtFire(false);
+        if (panel === id) panels.close();
+        else panels.show(id, e.currentTarget);
+      }}
     >
       {text[id]}
     </button>
@@ -251,8 +264,9 @@ export function App({ nook }: { nook: Nook }) {
             nook={nook}
             state={state}
             calm={calm}
+            atFire={atFire}
             onClose={panels.close}
-            onLookBack={() => setPage('patterns')}
+            onLookBack={() => openSheet('patterns')}
             onSupport={openSupport}
           />
         )}
@@ -266,6 +280,22 @@ export function App({ nook }: { nook: Nook }) {
             onClose={panels.close}
           />
         )}
+        {panel === 'patterns' && (
+          <Sheet title={patternsText.title} calm={calm} onClose={panels.close}>
+            <Broken title={text.broken.lookBack} className="sheet-body">
+              <Suspense fallback={<p className="sheet-body">{text.opening}</p>}>
+                <Patterns nook={nook} />
+              </Suspense>
+            </Broken>
+          </Sheet>
+        )}
+        {panel === 'support' && (
+          <Sheet title={text.supportShort} calm={calm} onClose={panels.close}>
+            <div className="sheet-body" tabIndex={0}>
+              <Support />
+            </div>
+          </Sheet>
+        )}
         <div className="above">
           {state.notice && (
             <p className="notice" role="status">
@@ -278,10 +308,16 @@ export function App({ nook }: { nook: Nook }) {
             </button>
           )}
           {/* A question that arrives while a panel is open waits until it is closed. */}
-          {!panel && (
-            <Card nook={nook} state={state} host={window} calm={calm} onSupport={openSupport} />
+          {asking && (
+            <Dialogue view={view} house={house} calm={calm} hidden={panel !== null}>
+              <Card nook={nook} state={state} host={window} calm={calm} onSupport={openSupport} />
+            </Dialogue>
           )}
-          {state.offerSupport && !flow && <SupportLine onSupport={openSupport} />}
+          {state.offerSupport && !flow && (
+            <div hidden={sheet}>
+              <SupportLine onSupport={openSupport} />
+            </div>
+          )}
         </div>
       </div>
       <TimerBar
@@ -292,6 +328,19 @@ export function App({ nook }: { nook: Nook }) {
         behindPanel={panel !== null}
         calmButtons={<CalmButtons nook={nook} state={state} />}
       />
+      {view && house && (
+        <Things
+          view={view}
+          house={house}
+          hidden={panel !== null || asking}
+          onPick={(thing, from) => {
+            if (thing === 'computer') return openSheet('patterns', from);
+            setAtFire(thing === 'fire');
+            if (thing === 'gramophone') setTab('sound');
+            panels.show(thing === 'fire' ? 'menu' : 'settings', from);
+          }}
+        />
+      )}
       {floating}
     </main>
   );

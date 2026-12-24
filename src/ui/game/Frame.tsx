@@ -5,6 +5,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -36,10 +37,19 @@ export function usePanels<T extends string>() {
     opener.current = from;
     setOpen(panel);
   }, []);
+  /** An opener that is hidden while the panel is open gets the focus once it shows again. */
+  const later = useRef<HTMLElement>(null);
   const close = useCallback(() => {
     setOpen(null);
-    opener.current?.focus({ preventScroll: true });
+    const from = opener.current;
+    if (from?.checkVisibility()) from.focus({ preventScroll: true });
+    else later.current = from;
   }, []);
+  useLayoutEffect(() => {
+    if (open !== null) return;
+    later.current?.focus({ preventScroll: true });
+    later.current = null;
+  }, [open]);
 
   // Esc leaves the full screen without telling the page, so the panel follows here.
   useEffect(() => {

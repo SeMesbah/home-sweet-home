@@ -292,20 +292,15 @@
 }
 
 /* The frame: one step of 4 pixels is cut out of every corner, as in the drawing of the house. */
-.frame {
+/* The box in which the cat asks wears the same frame. */
+.frame,
+.dialogue {
   --p: 4px;
   --ink: var(--cream);
   --ink-soft: #d3b7ab;
   --wall: #1a0a17;
   --edge: var(--edge-night);
   --glow: var(--gold);
-  flex: 0 1 auto;
-  min-height: 0;
-  align-self: flex-end;
-  margin: calc(2 * var(--p)) calc(24px + var(--p)) auto auto;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--brass) var(--wall);
   color: var(--ink);
   background: var(--panel-night);
   box-shadow:
@@ -321,6 +316,15 @@
     0 calc(2 * var(--p)) var(--edge-night),
     calc(-2 * var(--p)) 0 var(--edge-night),
     calc(2 * var(--p)) 0 var(--edge-night);
+}
+.frame {
+  flex: 0 1 auto;
+  min-height: 0;
+  align-self: flex-end;
+  margin: calc(2 * var(--p)) calc(24px + var(--p)) auto auto;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--brass) var(--wall);
 }
 .frame:focus {
   outline: none;

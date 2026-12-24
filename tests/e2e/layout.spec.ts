@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { viewFor } from '../../src/scene/view.ts';
-import { closePanel, openMenu, openSettings, withoutFloatingWindow } from './panels.ts';
+import { choose, closePanel, openMenu, openSettings, withoutFloatingWindow } from './panels.ts';
 
 /** The row of the drawn floor under the couple. */
 const FLOOR = 212;
@@ -99,7 +99,7 @@ async function checkPanel(page: Page, mayScroll: boolean) {
       const { left, right, top, bottom } = control.getBoundingClientRect();
       const name = control.textContent || control.getAttribute('aria-label') || control.tagName;
       if (left < frame.left || right > frame.right) wrong.push(`${name} is cut at the side`);
-      const box = control.closest('[role=tabpanel]') ?? panel;
+      const box = control.closest('[role=tabpanel], .sheet-body') ?? panel;
       const scrolls = box.scrollHeight > box.clientHeight;
       // Half a pixel is rounding.
       const above = frame.top - top > 0.5;
@@ -128,6 +128,13 @@ async function panels(page: Page, mayScroll: boolean) {
     await checkPanel(page, mayScroll);
   }
   await closePanel(page);
+  // The large panels scroll inside themselves at every size.
+  for (const entry of ['Looking back', 'Support']) {
+    await choose(page, entry);
+    await expect(page.locator('.sheet-body').first()).toBeVisible();
+    await checkPanel(page, true);
+    await closePanel(page);
+  }
 }
 
 const SCREENS = [

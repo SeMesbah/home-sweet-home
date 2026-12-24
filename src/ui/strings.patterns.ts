@@ -72,7 +72,6 @@ const BARS: Record<Family, (key: string) => [string, string]> = {
 
 export const patternsText = {
   title: 'Looking back',
-  close: 'Back',
   nav: 'Sections',
   sections: {
     week: 'This week',
@@ -217,21 +216,5 @@ export const patternsText = {
     deleteNo: 'Keep my data',
     deleted: 'Everything was deleted.',
     failed: 'That did not work. Please try again.',
-  },
-
-  support: {
-    title: 'If things feel too heavy',
-    intro:
-      'You do not have to sit with it alone. Talking to someone can help, and you do not need a special reason to call.',
-    notHelp: 'Nook is a cozy focus timer. It is no replacement for help from a person.',
-    danger: 'If your life or someone else’s is in danger, call the emergency number now.',
-    emergency: 'In the European Union the emergency number is',
-    other: 'Another country? Find a helpline at',
-    otherName: 'findahelpline.com',
-    lines: 'Crisis lines by country',
-    checked: (date: string) =>
-      `Numbers checked on ${date} on the pages linked below. They can change.`,
-    source: 'Source',
-    languages: 'Languages',
   },
 };

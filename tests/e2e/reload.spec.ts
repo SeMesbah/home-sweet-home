@@ -133,7 +133,7 @@ test('nothing is left after "Delete everything" and after an import', async ({ p
   await expect(page.getByText(/added or updated/)).toBeVisible();
   expect(await kept(page)).toBeNull();
 
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(card(page)).toHaveCount(0);
   await button(page, 'Skip break').click();
   await page.clock.fastForward('25:00');

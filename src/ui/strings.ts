@@ -109,6 +109,11 @@ export const text = {
   todayEmpty: 'Nothing yet.',
   room: 'A storybook house at night, cut open: a library with a fireplace, a kitchen, a music room, an attic, an old computer and a balcony, with a couple and their cat',
   anxiousNow: 'I’m anxious now',
+  things: {
+    gramophone: 'Gramophone: sound',
+    computer: 'Old computer: looking back',
+    fire: 'Sit by the fire',
+  },
   opening: 'Opening…',
   motion: 'Movement in the room',
   motions: { system: 'Same as my computer', on: 'On', still: 'Still' },
@@ -145,6 +150,27 @@ export const text = {
   support: 'That sounds like a lot. Support is here if you want it.',
   supportLink: 'See support',
   supportShort: 'Support',
+  crisis: {
+    title: 'If things feel too heavy',
+    intro:
+      'You do not have to sit with it alone. Talking to someone can help, and you do not need a special reason to call.',
+    notHelp: 'Nook is a cozy focus timer. It is no replacement for help from a person.',
+    danger: 'If your life or someone else’s is in danger, call the emergency number now.',
+    emergency: 'In the European Union the emergency number is',
+    other: 'Another country? Find a helpline at',
+    otherName: 'findahelpline.com',
+    lines: 'Crisis lines by country',
+    checked: (date: string) =>
+      `Numbers checked on ${date} on the pages linked below. They can change.`,
+    source: 'Source',
+    languages: 'Languages',
+  },
+  broken: {
+    page: 'Something went wrong in Nook.',
+    lookBack: 'Looking back could not be opened.',
+    lines: 'The crisis lines are still here.',
+    reload: 'Reload',
+  },
   breathe: {
     title: 'Breathe with the fire',
     offer: 'Breathe with me',

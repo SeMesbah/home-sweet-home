@@ -20,7 +20,7 @@ function Entry({ icon, first, onChoose, children }: EntryProps) {
     <li>
       <button
         className="entry"
-        data-first={first}
+        data-first={first || undefined}
         onClick={onChoose}
         // One entry is always the chosen one, whether the mouse or the keys went there last.
         onPointerMove={(e) => {
@@ -99,13 +99,23 @@ interface GameMenuProps {
   nook: Nook;
   state: NookState;
   calm: boolean;
+  /** Opened at the fire: "I'm anxious now" is chosen, and nothing starts by itself. */
+  atFire?: boolean;
   /** Closes the menu and gives the keyboard focus back to its button. */
   onClose: () => void;
   onLookBack: () => void;
   onSupport: () => void;
 }
 
-export function GameMenu({ nook, state, calm, onClose, onLookBack, onSupport }: GameMenuProps) {
+export function GameMenu({
+  nook,
+  state,
+  calm,
+  atFire,
+  onClose,
+  onLookBack,
+  onSupport,
+}: GameMenuProps) {
   const fullScreen = useFullScreen();
   const { phase } = state.view.timer;
   const running = phase !== 'idle';
@@ -117,10 +127,10 @@ export function GameMenu({ nook, state, calm, onClose, onLookBack, onSupport }: 
   return (
     <Frame label={text.menu} className="game-menu" calm={calm} onClose={onClose}>
       <Entries>
-        <Entry icon="fire" first onChoose={onClose}>
+        <Entry icon="fire" first={!atFire} onChoose={onClose}>
           {text.continue}
         </Entry>
-        <Entry icon="heart" onChoose={then(nook.wellbeing.anxious)}>
+        <Entry icon="heart" first={atFire} onChoose={then(nook.wellbeing.anxious)}>
           {text.anxiousNow}
         </Entry>
         {phase === 'longBreak' && (

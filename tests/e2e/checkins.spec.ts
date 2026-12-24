@@ -144,6 +144,11 @@ test('anxious now pauses, breathes, logs and resumes', async ({ page }) => {
   );
   await button(page, '9').click();
   await expect(main(page).getByText('Support is here if you want it.')).toBeVisible();
+  // Support opens at once, not only after the entry is finished, and the answer is still there.
+  await button(page, 'See support').click();
+  await expect(page.getByRole('heading', { name: 'If things feel too heavy' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button(page, '9')).toHaveAttribute('aria-pressed', 'true');
   const note = '<img src=x onerror=alert(1)><script>alert(2)</script>';
   await main(page).getByRole('textbox').fill(note);
   await button(page, 'Save').click();

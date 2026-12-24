@@ -1,7 +1,7 @@
-import { patternsText } from '../strings.patterns';
+import { text } from '../strings';
 import { CRISIS_LINES, EMERGENCY, OTHER_COUNTRIES_URL, type CrisisLine } from './support';
 
-const t = patternsText.support;
+const t = text.crisis;
 
 const Outside = ({ href, children }: { href: string; children: string }) => (
   <a href={href} target="_blank" rel="noreferrer noopener">

@@ -7,7 +7,6 @@ import { SoundTest } from './SoundTest';
 import { Support } from './SupportPage';
 import { ThisWeek } from './ThisWeek';
 import { YourData } from './YourData';
-import './patterns.css';
 
 const SECTIONS = ['week', 'patterns', 'soundTest', 'data', 'support'] as const;
 type Section = (typeof SECTIONS)[number];
@@ -19,10 +18,11 @@ interface Data {
   now: number;
 }
 
-export function Patterns(props: { nook: Nook; onClose: () => void; section?: 'support' }) {
+/** What fills the panel "Looking back": the sections, and the one that is chosen. */
+export function Patterns(props: { nook: Nook }) {
   const { nook } = props;
   const { settings } = useSyncExternalStore(nook.subscribe, nook.getState);
-  const [section, setSection] = useState<Section>(props.section ?? 'week');
+  const [section, setSection] = useState<Section>('week');
   const [data, setData] = useState<Data>();
   const [failed, setFailed] = useState(false);
 
@@ -42,11 +42,7 @@ export function Patterns(props: { nook: Nook; onClose: () => void; section?: 'su
   );
 
   return (
-    <section className="lookback">
-      <header>
-        <h2>{patternsText.title}</h2>
-        <button onClick={props.onClose}>{patternsText.close}</button>
-      </header>
+    <>
       <nav aria-label={patternsText.nav}>
         {SECTIONS.map((id) => (
           <button
@@ -58,39 +54,41 @@ export function Patterns(props: { nook: Nook; onClose: () => void; section?: 'su
           </button>
         ))}
       </nav>
-      {failed && <p className="notice">{patternsText.failed}</p>}
-      {/* The crisis lines never wait for the database. */}
-      {section === 'support' ? (
-        <Support />
-      ) : !data ? (
-        !failed && <p>{patternsText.loading}</p>
-      ) : section === 'week' ? (
-        <ThisWeek
-          sessions={data.sessions}
-          checkIns={data.checkIns}
-          now={data.now}
-          checkInsOn={settings.checkIns}
-          setCheckIns={(checkIns) => nook.change({ checkIns })}
-        />
-      ) : section === 'patterns' ? (
-        <PatternList checkIns={data.checkIns} />
-      ) : section === 'soundTest' ? (
-        <SoundTest
-          db={nook.db}
-          tests={data.tests}
-          onChange={() => nook.dataReplaced().then(load)}
-          onFail={() => setFailed(true)}
-        />
-      ) : (
-        <YourData
-          nook={nook}
-          lastExportAt={settings.lastExportAt}
-          oldestRecordAt={Number.isFinite(oldest) ? oldest : null}
-          now={data.now}
-          onChange={load}
-        />
-      )}
-    </section>
+      <div className="sheet-body" key={section} tabIndex={0}>
+        {failed && <p className="notice">{patternsText.failed}</p>}
+        {/* The crisis lines never wait for the database. */}
+        {section === 'support' ? (
+          <Support />
+        ) : !data ? (
+          !failed && <p>{patternsText.loading}</p>
+        ) : section === 'week' ? (
+          <ThisWeek
+            sessions={data.sessions}
+            checkIns={data.checkIns}
+            now={data.now}
+            checkInsOn={settings.checkIns}
+            setCheckIns={(checkIns) => nook.change({ checkIns })}
+          />
+        ) : section === 'patterns' ? (
+          <PatternList checkIns={data.checkIns} />
+        ) : section === 'soundTest' ? (
+          <SoundTest
+            db={nook.db}
+            tests={data.tests}
+            onChange={() => nook.dataReplaced().then(load)}
+            onFail={() => setFailed(true)}
+          />
+        ) : (
+          <YourData
+            nook={nook}
+            lastExportAt={settings.lastExportAt}
+            oldestRecordAt={Number.isFinite(oldest) ? oldest : null}
+            now={data.now}
+            onChange={load}
+          />
+        )}
+      </div>
+    </>
   );
 }
 

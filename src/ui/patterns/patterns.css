@@ -3,12 +3,7 @@
   --series-a: #c98500;
   --series-b: #3987e5;
   --rest-bar: #8d7a66;
-  display: grid;
-  gap: 16px;
   min-width: 0;
-}
-.lookback > header {
-  align-items: center;
 }
 .lookback nav,
 .patterns-actions {
