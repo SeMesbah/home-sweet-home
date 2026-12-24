@@ -4,9 +4,10 @@
  */
 
 import { seededRandom } from '../../core/random';
-import type { Mood } from '../mood';
+import type { Mood, Outside } from '../mood';
 import {
   ACTIVITIES,
+  allows,
   dayPart,
   isTrip,
   named,
@@ -28,6 +29,7 @@ import {
   type Occasion,
   type Person,
 } from './agents';
+import { CLEAR_NIGHT } from '../house/look';
 import { Chooser, crowds, fitting, uses } from './choose';
 import { compose, type Scene } from './compose';
 import type { CatPose, LifePicture, PersonPose, Who } from './picture';
@@ -42,6 +44,8 @@ export interface LifeInputs {
   hour: number;
   /** Music is playing. */
   music?: boolean;
+  /** A clear night when left out. */
+  outside?: Outside;
 }
 
 export interface Life {
@@ -120,6 +124,7 @@ export function createLife(seed: number): Life {
     mood: 'idle',
     calm: false,
     music: false,
+    outside: CLEAR_NIGHT,
     endingSoon: false,
     her: person('her'),
     him: person('him'),
@@ -174,8 +179,12 @@ export function createLife(seed: number): Life {
     if (activity.catSteps) giveCat(activity);
   }
 
+  /** While it rains or snows the windows are worth more. */
+  const atWindow = (activity: Activity) =>
+    activity.window && scene.outside.weather !== 'clear' ? 3 : 1;
+
   const wanted = (activity: Activity) => {
-    let weight = activity.weight;
+    let weight = activity.weight * atWindow(activity);
     const does = activity.roles.flat().map((s) => s.does);
     if (does.includes('feed') && scene.catFood === 0) weight *= 5;
     if (scene.music && activity.roles.flat().some((s) => s.pair === 'dance')) weight *= 3;
@@ -186,7 +195,8 @@ export function createLife(seed: number): Life {
   /** Another one than last time, so that the other is not always at the same thing. */
   function nextOf(name: string): Activity {
     const others = ACTIVITIES.filter(
-      (a) => a.name.startsWith(`${name}-and-`) && a !== lastOf.get(name),
+      (a) =>
+        a.name.startsWith(`${name}-and-`) && a !== lastOf.get(name) && allows(scene.outside, a),
     );
     const next = others[Math.floor(random() * others.length)] as Activity;
     lastOf.set(name, next);
@@ -209,13 +219,13 @@ export function createLife(seed: number): Life {
       featuredScene();
       return;
     }
-    const found = people.pick(fitting(scene.mood, part, 'both'), wanted);
+    const found = people.pick(fitting(scene.mood, part, 'both', scene.outside), wanted);
     if (found) start(found);
   }
 
   function alone(who: Person): boolean {
     const other = who.partner();
-    const list = fitting(scene.mood, part, 'one').filter((a) => !crowds(a, other));
+    const list = fitting(scene.mood, part, 'one', scene.outside).filter((a) => !crowds(a, other));
     const found = people.pick(list, wanted);
     if (found) start(found, who);
     return !!found;
@@ -223,7 +233,7 @@ export function createLife(seed: number): Life {
 
   function catNext(): boolean {
     const focus = scene.mood === 'focus';
-    const list = fitting(scene.mood, part, 'cat').filter((a) => {
+    const list = fitting(scene.mood, part, 'cat', scene.outside).filter((a) => {
       const steps = a.catSteps ?? [];
       if (a.name === cat.plan.occasion.activity.name) return false;
       if (a.needsMusic && !scene.music && !dancing()) return false;
@@ -240,7 +250,7 @@ export function createLife(seed: number): Life {
         return false;
       return !focus || !isTrip(a) || (!scene.endingSoon && scene.now - lastCatTrip >= TRIP_CHOICE);
     });
-    const found = cats.pick(list, (a) => a.weight);
+    const found = cats.pick(list, (a) => a.weight * atWindow(a));
     if (!found) return false;
     giveCat(found);
     if (focus && isTrip(found)) lastCatTrip = scene.now;
@@ -259,7 +269,7 @@ export function createLife(seed: number): Life {
     if (catDone() && random() < 0.45) changed = catNext();
     if (!changed && !scene.endingSoon) {
       const who = random() < 0.5 ? scene.her : scene.him;
-      const list = fitting('focus', part, 'one').filter(
+      const list = fitting('focus', part, 'one', scene.outside).filter(
         (a) => !isTrip(a) || scene.now - lastTrip >= TRIP_CHOICE,
       );
       const found = people.pick(list, wanted);
@@ -345,6 +355,27 @@ export function createLife(seed: number): Life {
     }
   }
 
+  /**
+   * It begins to rain or snow, or the stars go: whoever is at something that no longer fits does
+   * something else, and comes in on the usual way.
+   */
+  function newSky() {
+    const fits = ({ plan }: Person | Cat) => allows(scene.outside, plan.occasion.activity);
+    const out = couple.filter((who) => !fits(who));
+    if (out.length) {
+      if (scene.mood === 'focus') {
+        for (const who of out) give(who, occasionOf('home', 'focus'), [home('focus', who.id)]);
+      } else if (scene.mood === 'rest') sharedScene();
+      else {
+        // both of a shared scene stop; each finds something of their own
+        for (const who of couple)
+          if (!fits(who)) who.plan = plan(occasionOf('home', 'idle'), [home('idle', who.id)]);
+        for (const who of out) alone(who);
+      }
+    }
+    if (!fits(cat) && !catNext()) giveCat(named('cat-by-the-fire'));
+  }
+
   function newMode() {
     cook = undefined;
     soonSince = undefined;
@@ -426,11 +457,13 @@ export function createLife(seed: number): Life {
         cat: cat.plan.occasion.activity.name,
       };
     },
-    update(dt, { mood, endingSoon, calm, hour, music = false }) {
+    update(dt, { mood, endingSoon, calm, hour, music = false, outside = CLEAR_NIGHT }) {
       const modeChanged = mood !== scene.mood;
       const changed = modeChanged || endingSoon !== scene.endingSoon || calm !== scene.calm;
+      const skyChanged =
+        outside.time !== scene.outside.time || outside.weather !== scene.outside.weather;
       if (modeChanged) dropCarried();
-      Object.assign(scene, { mood, endingSoon, calm, music });
+      Object.assign(scene, { mood, endingSoon, calm, music, outside });
       part = dayPart(hour);
 
       if (!started || calm || dt > PAUSE_SECONDS) {
@@ -439,6 +472,7 @@ export function createLife(seed: number): Life {
         started = true;
       } else {
         if (modeChanged) newMode();
+        if (skyChanged) newSky();
         for (let left = dt; left > 1e-9; left -= TICK) tick(Math.min(TICK, left));
       }
       picture = undefined;

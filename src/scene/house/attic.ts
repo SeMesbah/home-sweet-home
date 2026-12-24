@@ -23,6 +23,10 @@ import {
   wood,
   type Random,
 } from './base';
+import { NIGHT_LOOK, skyAt, type Look } from './look';
+import { dropsOnPane } from './pane';
+import { snowInWindow } from './snow';
+import { bird } from './wide/birds';
 
 const { x0, x1, feet, back } = ROOMS.attic;
 const WINDOW = { x: 240, y: 56, r: 13 };
@@ -73,12 +77,9 @@ function chimneyStack(p: Picture): void {
   }
 }
 
-function roundWindow(p: Picture): void {
+/** Stars and a planet with its ring, in a clear night. */
+function nightView(p: Picture): void {
   const { x, y, r } = WINDOW;
-  p.ellipse(x, y, r + 4, r + 4, O);
-  p.ellipse(x, y, r + 3, r + 3, wood[4]);
-  p.ellipse(x, y, r + 2, r + 2, wood[2]);
-  p.ellipse(x, y, r + 0.6, r + 0.6, O);
   p.glowing(() => {
     p.ellipse(x, y, r - 0.4, r - 0.4, 0x27407e);
     p.ellipse(x - 1, y - 3, r - 4, r - 5, 0x335296);
@@ -98,7 +99,64 @@ function roundWindow(p: Picture): void {
     p.ellipse(x - 6, y + 4, 2.4, 2.4, 0xe8a878);
     p.px(x - 7, y + 3, 0xf8d0a0);
     p.line(x - 10, y + 6, x - 2, y + 2, 0xf4dcb0);
-  });
+  }, 'pane');
+}
+
+const DROPS = [
+  [-8, -3, 3],
+  [-4, 4, 2],
+  [3, -9, 2],
+  [5, 2, 4],
+  [9, -2, 2],
+  [-6, 8, 1],
+] as const;
+
+/** Any other sky: clouds, by day a few birds, the first star at dusk; drops or snow on the glass. */
+function view(p: Picture, look: Look): void {
+  const { x, y, r } = WINDOW;
+  const { clouds, snow } = look;
+  const { time, weather } = look.outside;
+  const inside = (i: number, j: number) => Math.hypot(i - x, j - y) <= r - 0.4;
+  const put = (i: number, j: number, w: number, c: number) => {
+    for (let k = i; k < i + w; k++) if (inside(k, j)) p.px(k, j, c);
+  };
+  for (let j = y - r; j <= y + r; j++)
+    put(x - r, j, r * 2 + 1, skyAt(look, 20 + Math.round((j - y + r) / 4) * 13));
+  if (clouds) {
+    const [light, body, shade] = clouds.colours;
+    for (const [a, b, w] of [
+      [-11, 5, 12],
+      [1, -5, 11],
+    ] as const) {
+      put(x + a + 4, y + b - 3, w - 8, light);
+      put(x + a + 2, y + b - 2, w - 5, light);
+      put(x + a, y + b - 1, w, body);
+      put(x + a, y + b, w, body);
+      put(x + a + 2, y + b + 1, w - 4, shade);
+    }
+  }
+  if (weather === 'clear' && time === 'day') {
+    bird(p, x - 5, y - 4, 0x34648c);
+    bird(p, x + 6, y + 6, 0x34648c);
+  } else if (weather === 'clear') {
+    p.rect(x - 7, y - 5, 3, 1, 0xffe8d8);
+    p.rect(x - 6, y - 6, 1, 3, 0xffe8d8);
+  }
+  if (weather === 'rain') dropsOnPane(p, x, y, DROPS, inside);
+  if (snow) {
+    const floor = (i: number) => y + Math.floor(Math.sqrt((r - 0.4) ** 2 - (i - x) ** 2)) + 1;
+    snowInWindow(p, snow.onLand, x - 9, x + 10, floor);
+  }
+}
+
+function roundWindow(p: Picture, look: Look): void {
+  const { x, y, r } = WINDOW;
+  p.ellipse(x, y, r + 4, r + 4, O);
+  p.ellipse(x, y, r + 3, r + 3, wood[4]);
+  p.ellipse(x, y, r + 2, r + 2, wood[2]);
+  p.ellipse(x, y, r + 0.6, r + 0.6, O);
+  if (look.night) nightView(p);
+  else p.glowing(() => view(p, look), 'pane');
   p.rect(x, y - r, 1, r * 2, wood[2]);
   p.rect(x - r, y, r * 2, 1, wood[2]);
   for (let a = 0.39; a < 6.28; a += 0.785) {
@@ -163,12 +221,12 @@ function rightCorner(p: Picture, R: Random): void {
   p.rect(333, back - 5, 2, 2, brass[3]);
 }
 
-export function drawBehind(p: Picture): void {
+export function drawBehind(p: Picture, look: Look = NIGHT_LOOK): void {
   const R = random(81);
   shell(p);
   floorBoards(p, x0, x1, feet, [0x4e2a34, 0x583034, 0x462432], 5);
   chimneyStack(p);
-  roundWindow(p);
+  roundWindow(p, look);
   shadow(p, 184, back + 1, 13, 2, 0.5);
   standingCase(p, R, 173, back, 21, 2, 14, 0.15);
   telescope(p);

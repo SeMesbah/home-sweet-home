@@ -21,6 +21,9 @@ interface Clip {
   bottom: number;
 }
 
+/** What keeps its full colour: lamps and flames, the open sky, and the sky behind a window. */
+export const GLOW = { lamp: 1, sky: 2, pane: 3 } as const;
+
 /** Ordered dithering: thresholds between 0 and 1 in a 4 x 4 pattern. */
 const BAYER = Float64Array.from(
   [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5],
@@ -48,9 +51,9 @@ export class Picture {
   readonly frame: Frame;
   /** Row by row. -1 = nothing painted. */
   readonly colour: Int32Array;
-  /** 1 = this pixel keeps its full colour when the picture is lit. */
+  /** Not 0 = this pixel keeps its full colour when the picture is lit; which kind it is: `GLOW`. */
   readonly glows: Uint8Array;
-  private emit = 0;
+  private emit: number = 0;
   /** Drawing calls leave everything outside this untouched. Right and bottom are not included. */
   private clip: Clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
 
@@ -175,9 +178,9 @@ export class Picture {
   }
 
   /** Everything drawn inside keeps its full colour when lit: neon, lamps, screens, flames. */
-  glowing(draw: () => void): void {
+  glowing(draw: () => void, kind: keyof typeof GLOW = 'lamp'): void {
     const was = this.emit;
-    this.emit = 1;
+    this.emit = GLOW[kind];
     draw();
     this.emit = was;
   }

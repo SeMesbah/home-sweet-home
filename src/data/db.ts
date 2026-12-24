@@ -31,6 +31,10 @@ const mix = <P extends string>(presets: readonly [P, ...P[]]) =>
   });
 const phase = z.enum(['focus', 'break', 'longBreak']);
 
+/** What can be chosen for the sky around the house. The first of each leaves it to the app. */
+export const TIME_SETTINGS = ['clock', 'day', 'sunset', 'night'] as const;
+export const WEATHER_SETTINGS = ['changing', 'clear', 'rain', 'snow'] as const;
+
 export const sessionRecord = z.object({
   ...base,
   id: z.uuid(),
@@ -56,6 +60,8 @@ export const settingsRecord = z.object({
   floatOnStart: z.boolean(),
   motion: z.enum(['system', 'on', 'still']),
   checkIns: z.boolean(),
+  timeOfDay: z.enum(TIME_SETTINGS),
+  weather: z.enum(WEATHER_SETTINGS),
   lastExportAt: z.number().int().nonnegative().nullable(),
 });
 export type SettingsRecord = z.infer<typeof settingsRecord>;
@@ -70,6 +76,8 @@ export const DEFAULT_SETTINGS: Settings = {
   floatOnStart: true,
   motion: 'system',
   checkIns: true,
+  timeOfDay: 'clock',
+  weather: 'changing',
   lastExportAt: null,
 };
 

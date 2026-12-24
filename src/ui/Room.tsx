@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Settings } from '../data/db';
-import type { Mood } from '../scene/mood';
+import type { Mood, Outside } from '../scene/mood';
 import { loadScene, type DrawScene } from '../scene/scene';
 import { viewFor, type Framing, type View } from '../scene/view';
 import { text } from './strings';
@@ -18,7 +18,8 @@ interface RoomProps {
   /** Told whenever the size of the view changes. */
   onView?: (view: View) => void;
   endingSoon?: boolean;
-  raining?: boolean;
+  /** The time of day and the weather around the house. */
+  outside: Outside;
   /** Music can be heard right now. */
   music?: boolean;
   motion: Settings['motion'];
@@ -43,7 +44,8 @@ function devicePixels(entry: ResizeObserverEntry, ratio: number): [number, numbe
 /** Draws with the clock of the window it is shown in, so the floating copy keeps moving when this tab is hidden. */
 export function Room(props: RoomProps) {
   const { mood, host, framing, onView, motion, breath } = props;
-  const { endingSoon = false, raining = false, music = false } = props;
+  const { endingSoon = false, music = false } = props;
+  const { time, weather } = props.outside;
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>(null);
@@ -90,7 +92,8 @@ export function Room(props: RoomProps) {
       const paint = () => {
         if (!view.current) return UNSIZED_MS;
         const calm = motion === 'still' || (motion === 'system' && system.matches);
-        const state = { mood, endingSoon, raining, calm, music, breath: breath?.(calm) };
+        const outside = { time, weather };
+        const state = { mood, endingSoon, outside, calm, music, breath: breath?.(calm) };
         return scene(g, state, view.current);
       };
       repaint.current = paint;
@@ -115,11 +118,11 @@ export function Room(props: RoomProps) {
       host.clearTimeout(timer);
       host.cancelAnimationFrame(request);
     };
-  }, [mood, host, endingSoon, raining, music, motion, breath]);
+  }, [mood, host, endingSoon, time, weather, music, motion, breath]);
 
   return (
     <div ref={frame} className="room-frame">
-      <canvas ref={canvas} className="room" role="img" aria-label={text.room} />
+      <canvas ref={canvas} className="room" role="img" aria-label={text.room(time, weather)} />
     </div>
   );
 }

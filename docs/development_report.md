@@ -206,7 +206,9 @@ New phase numbers: 5 the house fills the page, 6 they live in the house, 7 sound
 
 `archive/3d-library/` holds the old look, `archive/storybook-picture/` the first version of the picture and `archive/storybook-house/` the first drawings of the corrected house, the couple and the cat.
 
-Next: the user looks at the living house. Then the real MENU and SETTINGS and the rest of Phase 5, then the open tasks of Phase 6 (rain and clouds, floating window follows, measuring on the laptop).
+Next: the user looks at the living house. Then the real MENU and SETTINGS and the rest of Phase 5, then the open tasks of Phase 6 (floating window follows, measuring on the laptop).
+
+Added on 24 December: dawn, day, sunset and night, each with a clear sky, rain or snow. `src/app/outside.ts` decides which, `src/scene/air.ts` moves it, `look`, `falling`, `snow`, `open-air` and `pane` in `src/scene/house` draw it. Activities like cocoa still follow the real clock when another time of day is chosen.
 
 The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.
 

@@ -8,7 +8,7 @@ const folder = new URL('./fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(name, folder), 'utf8')) as Backup;
 
-const latest = fixture('phase-4.json');
+const latest = fixture('phase-6.json');
 const record = latest.settings[0];
 if (!record) throw new Error('no settings in the fixture');
 const keys = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];

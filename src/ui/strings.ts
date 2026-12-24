@@ -1,3 +1,7 @@
+/** How the picture's description names the sky. */
+const SKY_TIMES = { dawn: 'at dawn', day: 'by day', sunset: 'at sunset', night: 'at night' };
+const SKY_WEATHERS = { clear: '', rain: ' in the rain', snow: ' in falling snow' };
+
 /** Every text the user sees, in one place, so that other languages can be added. */
 export const text = {
   appName: 'Nook',
@@ -107,7 +111,14 @@ export const text = {
     `${rounds} focus ${rounds === 1 ? 'round' : 'rounds'}, ${minutes} min`,
   todayBreaks: (taken: number, offered: number) => `${taken} of ${offered} breaks taken`,
   todayEmpty: 'Nothing yet.',
-  room: 'A storybook house at night, cut open: a library with a fireplace, a kitchen, a music room, an attic, an old computer and a balcony, with a couple and their cat',
+  room: (time: keyof typeof SKY_TIMES, weather: keyof typeof SKY_WEATHERS) =>
+    `A storybook house ${SKY_TIMES[time]}${SKY_WEATHERS[weather]}, cut open: a library with a fireplace, a kitchen, a music room, an attic, an old computer and a balcony, with a couple and their cat`,
+  timeOfDay: 'Time of day',
+  timesOfDay: { clock: 'Follows the clock', day: 'Day', sunset: 'Sunset', night: 'Night' },
+  weather: 'Weather',
+  weathers: { changing: 'Changes by itself', clear: 'Sunny', rain: 'Rain', snow: 'Snow' },
+  weatherNote:
+    'Made up on this computer, not fetched from the internet. With “Changes by itself” it rains while the rain sound plays.',
   anxiousNow: 'I’m anxious now',
   things: {
     gramophone: 'Gramophone: sound',

@@ -3,8 +3,8 @@
  * which mode. A new activity only needs an entry here.
  */
 
-import { groundRoom, PLACES, type Facing, type PlaceName } from '../house/map';
-import type { Mood } from '../mood';
+import { groundRoom, PLACES, WALKS, type Facing, type PlaceName } from '../house/map';
+import type { Mood, Outside } from '../mood';
 import type { CatPose, Hold, PairPose, PersonPose } from './picture';
 
 export type DayPart = 'morning' | 'midday' | 'afternoon' | 'evening' | 'night';
@@ -49,6 +49,10 @@ export interface Activity {
   swap?: boolean;
   /** Only while music plays. */
   needsMusic?: boolean;
+  /** Looks at the stars or the moon: only at dusk or at night, under a clear sky. */
+  stars?: boolean;
+  /** At a window: they like it more while it rains or snows. */
+  window?: boolean;
   /** Activities of one theme count as the same when looking for something new. */
   theme?: string;
 }
@@ -79,7 +83,10 @@ const drink = (seconds: readonly [number, number] = [50, 110], more: More = {}) 
 const pourTea = step('teaPlace', 'pour', [6, 9], { hold: 'teapot', does: 'fill' });
 
 type Extra = Partial<
-  Pick<Activity, 'parts' | 'weight' | 'swap' | 'catSteps' | 'needsMusic' | 'theme'>
+  Pick<
+    Activity,
+    'parts' | 'weight' | 'swap' | 'catSteps' | 'needsMusic' | 'theme' | 'stars' | 'window'
+  >
 >;
 const one = (name: string, modes: readonly Mood[], steps: Step[], extra: Extra = {}): Activity => ({
   name,
@@ -113,8 +120,14 @@ const QUIET: Activity[] = [
     read(),
   ]),
   one('warm-the-hands', FOCUS, [step('fire', 'crouch', [8, 14]), read()]),
-  one('wave-at-the-moon', FOCUS, [step('window', 'wave', [3, 4]), read()], { weight: 0.5 }),
-  one('look-outside', FOCUS, [step('window', 'stand', [8, 14]), read()], { weight: 1.5 }),
+  one('wave-at-the-moon', FOCUS, [step('window', 'wave', [3, 4]), read()], {
+    weight: 0.5,
+    stars: true,
+  }),
+  one('look-outside', FOCUS, [step('window', 'stand', [8, 14]), read()], {
+    weight: 1.5,
+    window: true,
+  }),
   one('stretch', FOCUS, [step('byWindow', 'stretch', [4, 6]), read()], { weight: 1.5 }),
   one('fetch-tea', FOCUS, [pourTea, read(undefined, { carry: 'mug' })], { weight: 0.6 }),
 ];
@@ -148,7 +161,7 @@ const ALONE: Activity[] = [
     'coffee-at-the-window',
     IDLE,
     [pourTea, step('window', 'drink', [20, 35], { carry: 'mug', hold: 'mug' }), read()],
-    { parts: DAYLIGHT, weight: 1.5 },
+    { parts: DAYLIGHT, weight: 1.5, window: true },
   ),
   one('feed-the-cat-alone', IDLE, [
     step('feeding', 'crouch', [5, 7], { carry: 'catFood', hold: 'catFood', does: 'feed' }),
@@ -300,7 +313,7 @@ const TOGETHER: Activity[] = [
     'stars-from-the-balcony',
     [step('railMiddle', 'lean', [45, 80], { pair: 'stargaze' })],
     [step('railMiddle', 'lean', [45, 80], { pair: 'stargaze' })],
-    { weight: 2, theme: 'stars' },
+    { weight: 2, theme: 'stars', stars: true },
   ),
   both(
     'flowers-and-air',
@@ -371,7 +384,7 @@ const CAT: Activity[] = [
   ),
   cat('cat-washes', [doing('catRug', 'wash', [12, 24]), doing('catRug', 'sit', [20, 50])], 1.5),
   cat('cat-plays', [doing('rugLeft', 'play', [10, 20]), doing('rugLeft', 'sit', [20, 40])]),
-  cat('cat-at-the-window', [doing('catWindow', 'gaze', [30, 70])]),
+  cat('cat-at-the-window', [doing('catWindow', 'gaze', [30, 70])], 1, { window: true }),
   cat('cat-on-the-keyboard', [
     doing('catKeyboard', 'sit', [8, 15]),
     doing('catKeyboard', 'sleep', [40, 90]),
@@ -430,6 +443,22 @@ const outsideHall = (at: PlaceName | 'sofa') => {
   if (at === 'sofa') return false;
   const { floor, x } = PLACES[at];
   return floor !== 'ground' || groundRoom(x) !== 'hall';
+};
+
+/** Out on the balcony, the bridge or the roof. */
+export const inTheOpen = (at: PlaceName | 'sofa'): boolean => {
+  if (at === 'sofa') return false;
+  const { floor, x } = PLACES[at];
+  return floor === 'balcony' || floor === 'roof' || (floor === 'kitchen' && x < WALKS.kitchen.x0);
+};
+
+const goesOut = ({ roles, catSteps = [] }: Activity): boolean =>
+  [...roles.flat(), ...catSteps].some((s) => inTheOpen(s.at));
+
+/** Whether the time of day and the weather allow it. */
+export const allows = ({ time, weather }: Outside, activity: Activity): boolean => {
+  if (weather !== 'clear' && goesOut(activity)) return false;
+  return !activity.stars || (weather === 'clear' && (time === 'sunset' || time === 'night'));
 };
 
 /** A trip leaves the hall. It follows from the places, so it cannot be forgotten. */

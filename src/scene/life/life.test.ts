@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LINKS, linkPoints, PLACES, WALKS, type FloorId } from '../house/map';
-import type { Mood } from '../mood';
-import { ACTIVITIES, named } from './activities';
+import { TIMES, WEATHERS, type Mood, type Outside } from '../mood';
+import { ACTIVITIES, allows, named } from './activities';
 import { SPREAD } from '../figures/together';
 import { createLife, TRIP_EVERY, type Life, type LifeInputs } from './life';
 import type { LifePicture, PersonPicture } from './picture';
@@ -20,6 +20,15 @@ function day(hours: number): { mood: Mood; seconds: number }[] {
   }
   return phases;
 }
+
+/** Every time with every weather, in an order that differs from seed to seed; clear ones twice. */
+const SKIES: Outside[] = TIMES.flatMap((time) =>
+  [...WEATHERS, 'clear' as const].map((weather) => ({ time, weather })),
+);
+const skyAt = (seed: number, now: number): Outside =>
+  SKIES[(seed * 5 + Math.floor(now / 1700) * 7) % SKIES.length] as Outside;
+/** Whoever is out when it begins to rain or snow has this long to come in. */
+const COME_IN = 75;
 
 /** Where someone may stand still: at a named place, in a pair, or waiting beside a link. */
 const stops = new Set<string>();
@@ -100,6 +109,8 @@ interface Seen {
 
 function simulate(seed: number, startHour: number, hours = 8): Seen {
   const life = createLife(seed);
+  let sky = skyAt(seed, 0);
+  let skySince = 0;
   const seen: Seen = {
     faults: [],
     activities: new Set(),
@@ -119,17 +130,34 @@ function simulate(seed: number, startHour: number, hours = 8): Seen {
       const hour = Math.floor(startHour + now / 3600) % 24;
       const endingSoon = mood === 'focus' && seconds - t <= 60;
       const music = Math.floor(now / 1800) % 2 === 1;
-      life.update(1, { mood, endingSoon, calm: false, hour, music });
+      const outside = skyAt(seed, now);
+      if (outside !== sky) skySince = now;
+      sky = outside;
+      life.update(1, { mood, endingSoon, calm: false, hour, music, outside });
       const { picture, doing } = life;
       const say = (text: string) =>
         seen.faults.push(`seed ${seed} ${mood} ${now} s (+${t}): ${text}`);
       faults(picture).forEach(say);
+      const wet = outside.weather !== 'clear';
+      if (wet && now - skySince > COME_IN) {
+        for (const id of WHO) {
+          const { x, feetY, pose } = picture[id];
+          if (pose === 'water' || (feetY <= 150 && x > 356))
+            say(`${id} is out in the ${outside.weather}`);
+        }
+        const { x, feetY } = picture.cat;
+        if (x < 44 || (feetY <= 147 && x > 356) || (feetY < 90 && x < 130))
+          say(`the cat is out in the ${outside.weather}`);
+      }
+      if (picture.star !== undefined && (wet || outside.time !== 'night')) say('a star falls');
 
       for (const id of [...WHO, 'cat'] as const) {
         const name = doing[id];
         seen.activities.add(name);
-        if (name !== 'home' && name !== 'kettle' && !named(name).modes.includes(mood))
-          say(`${name} during ${mood}`);
+        if (name !== 'home' && name !== 'kettle') {
+          if (!named(name).modes.includes(mood)) say(`${name} during ${mood}`);
+          if (!allows(outside, named(name))) say(`${name}: ${outside.time}, ${outside.weather}`);
+        }
         const { x, feetY, pose } = picture[id];
         walking[id] = pose === 'walk' || pose === 'climb' ? walking[id] + 1 : 0;
         if (walking[id] === 90) say(`${id} walks for ever`);
@@ -234,6 +262,33 @@ describe('a change of mode', () => {
         WHO.some((id) => p[id].pose === 'climb' && p[id].feetY > 165 && p[id].feetY < 190),
       );
       ringAndCheck(life);
+    }
+  });
+
+  it('brings everyone in on their feet when it begins to snow', () => {
+    const wet: LifeInputs = { ...INPUTS, outside: { time: 'night', weather: 'snow' } };
+    const cases: ((p: LifePicture) => boolean)[] = [
+      (p) => WHO.every((id) => p[id].feetY === 147 && p[id].x > 356),
+      (p) => p.cat.feetY < 90 && p.cat.x < 80,
+      (p) => p.cat.pose === 'gaze' && p.cat.x < 44,
+    ];
+    for (const out of cases) {
+      const life = createLife(3);
+      runUntil(life, INPUTS, out);
+      let before = life.picture;
+      for (let step = 0; step < COME_IN * 5; step++) {
+        life.update(0.2, wet);
+        const after = life.picture;
+        expect(faults(after)).toEqual([]);
+        for (const id of [...WHO, 'cat'] as const) {
+          if (/^sofa|jump/.test(after[id].pose + before[id].pose)) continue;
+          const moved = Math.hypot(after[id].x - before[id].x, after[id].feetY - before[id].feetY);
+          if (id !== 'cat') expect(moved).toBeLessThanOrEqual(18 * 0.2 + 3.01);
+          else expect(moved).toBeLessThan(16);
+        }
+        before = after;
+      }
+      expect(out(before)).toBe(false);
     }
   });
 
@@ -373,10 +428,12 @@ describe('what must be seen', () => {
     (seed) => {
       const life = createLife(seed);
       const hour = seed * 4 - 3;
+      // each seed under another sky, three of them wet
+      const outside = SKIES[(seed * 5) % SKIES.length] as Outside;
       const run = (seconds: number, mood: Mood) => {
         const seen = new Set<string>();
         for (let t = 0; t < seconds; t += 0.5) {
-          life.update(0.5, { ...INPUTS, mood, hour, endingSoon: false });
+          life.update(0.5, { ...INPUTS, mood, hour, outside, endingSoon: false });
           if (t < 60) for (const name of shown(life.picture)) seen.add(name);
         }
         return seen;

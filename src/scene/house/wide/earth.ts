@@ -1,7 +1,8 @@
 /** The ground beyond today's picture: grass, earth that gets darker with depth, stones, roots, mushrooms. */
 
-import { dither, type Frame, type Picture } from '../../pixels/picture';
+import { dither, type Colour, type Frame, type Picture } from '../../pixels/picture';
 import { mix, pick, rr, type Random } from '../base';
+import type { Look } from '../look';
 import { groundTop } from './forest';
 import { beside, clearOfHouse, HOUSE, inFrame, nearWater, tileRandom, tiles } from './tools';
 
@@ -12,7 +13,7 @@ const LAST = DEPTHS.length - 1;
 /** 0 at the bottom edge of today's picture, 1 very deep down. */
 const depth = (y: number) => Math.max(0, Math.min(1, (y - 270) / 560));
 
-function soil(p: Picture, f: Frame): void {
+function soil(p: Picture, f: Frame, grass: readonly Colour[]): void {
   const right = f.left + f.width;
   const bottom = f.top + f.height;
   const y0 = Math.max(f.top, 204);
@@ -24,7 +25,7 @@ function soil(p: Picture, f: Frame): void {
     for (let y = Math.max(y0, inside ? HOUSE.bottom : top); y < bottom; y++) {
       const d = y - top + wave;
       if (d < 3) {
-        p.px(x, y, pick(GRASS, Math.max(0, Math.floor(d))));
+        p.px(x, y, pick(grass, Math.max(0, Math.floor(d))));
         continue;
       }
       const t = Math.max(0, Math.min(1, (y + bend - 284) / 560)) * LAST;
@@ -168,9 +169,9 @@ function mushrooms(p: Picture, f: Frame): void {
   });
 }
 
-export function drawEarth(p: Picture, f: Frame): void {
+export function drawEarth(p: Picture, f: Frame, { snow }: Look): void {
   if (f.top + f.height <= 204) return;
-  soil(p, f);
+  soil(p, f, snow?.onHouse ?? GRASS);
   tufts(p, f);
   stones(p, f);
   roots(p, f);

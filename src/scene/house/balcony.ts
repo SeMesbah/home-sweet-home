@@ -1,13 +1,17 @@
 /** Balcony on top of the study: a real house wall with door and window, awning, lantern string, railing in front. */
 
 import type { Lamp } from '../pixels/light';
-import type { Picture } from '../pixels/picture';
+import { mix, type Picture } from '../pixels/picture';
 import { box, brass, O, pick, random, ROOMS, rr, wine, wood, type Random } from './base';
+import { NIGHT_LOOK, skyAt, type Look } from './look';
 
 const { x0, feet, back } = ROOMS.balcony;
 const WALL = { x: x0, right: 405, top: 95 };
 const DOOR = { x: 361, w: 16, top: 106 };
 const POST = 445;
+/** Warm light behind the glass. */
+const PANE = 0xe89a4c;
+const PANE_LIT = 0xf8bc6c;
 
 export const places = { stool: { x: 390, y: 134 }, door: { x: DOOR.x + DOOR.w / 2, y: feet } };
 
@@ -30,7 +34,18 @@ function wall(p: Picture, R: Random): void {
   p.rect(WALL.right - 4, WALL.top, 1, feet - WALL.top, wood[4]);
 }
 
-function door(p: Picture): void {
+/** Glass that looks out: by day it mirrors the sky, with one bright stripe across. */
+function mirror(p: Picture, look: Look, x: number, y: number, w: number, h: number): void {
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      if (p.get(x + i, y + j) !== PANE && p.get(x + i, y + j) !== PANE_LIT) continue;
+      const stripe = (i + j) % 11 < 3 ? 0.55 : 0;
+      p.px(x + i, y + j, mix(skyAt(look, 40 + j * 7), 0xffffff, stripe));
+    }
+  }
+}
+
+function door(p: Picture, look: Look): void {
   const { x, w, top } = DOOR;
   const h = feet - top - 1;
   // arched above, straight below: each layer is a rounded and a plain rectangle
@@ -41,9 +56,10 @@ function door(p: Picture): void {
   rr(p, x, top, w, h + 1, wood[2], 6);
   p.rect(x, top + 10, w, h - 9, wood[2]);
   p.glowing(() => {
-    rr(p, x + 2, top + 2, w - 4, 20, 0xe89a4c, 5);
-    p.rect(x + 2, top + 12, w - 4, 10, 0xe89a4c);
-    p.rect(x + 3, top + 8, w - 6, 6, 0xf8bc6c);
+    rr(p, x + 2, top + 2, w - 4, 20, PANE, 5);
+    p.rect(x + 2, top + 12, w - 4, 10, PANE);
+    p.rect(x + 3, top + 8, w - 6, 6, PANE_LIT);
+    if (!look.lanterns) mirror(p, look, x + 2, top + 2, w - 4, 20);
   });
   p.rect(x + w / 2 - 1, top + 2, 2, 20, wood[2]);
   p.rect(x + 2, top + 12, w - 4, 1, wood[2]);
@@ -52,11 +68,12 @@ function door(p: Picture): void {
   p.rect(x + w - 4, top + 23, 2, 2, brass[4]);
 }
 
-function window(p: Picture): void {
+function window(p: Picture, look: Look): void {
   box(p, 383, 112, 14, 15, wood[3], 1);
   p.glowing(() => {
-    p.rect(385, 114, 10, 11, 0xe89a4c);
-    p.rect(386, 116, 8, 5, 0xf8bc6c);
+    p.rect(385, 114, 10, 11, PANE);
+    p.rect(386, 116, 8, 5, PANE_LIT);
+    if (!look.lanterns) mirror(p, look, 385, 114, 10, 11);
   });
   p.rect(389, 114, 2, 11, wood[2]);
   p.rect(385, 119, 10, 1, wood[2]);
@@ -105,7 +122,7 @@ const LANTERNS = [
   [435, 102, 0xffd878],
 ] as const;
 
-function lanternString(p: Picture): void {
+function lanternString(p: Picture, lit: boolean): void {
   p.rect(POST - 1, 97, 4, feet - 96, O);
   p.rect(POST, 97, 2, feet - 97, wood[2]);
   p.rect(POST, 97, 1, feet - 97, wood[4]);
@@ -120,21 +137,23 @@ function lanternString(p: Picture): void {
   }
   for (const [x, y, c] of LANTERNS) {
     p.rect(x - 1, y - 1, 3, 1, brass[1]);
-    p.glowing(() => {
-      rr(p, x - 2, y, 5, 6, c, 2);
-      p.rect(x, y + 1, 1, 4, 0xfff0c0);
-    });
+    const paper = () => {
+      rr(p, x - 2, y, 5, 6, lit ? c : mix(c, 0x9c8478, 0.45), 2);
+      p.rect(x, y + 1, 1, 4, lit ? 0xfff0c0 : mix(c, 0xd8c8b0, 0.6));
+    };
+    if (lit) p.glowing(paper);
+    else paper();
     p.rect(x - 1, y + 6, 3, 1, brass[1]);
   }
 }
 
-export function drawBehind(p: Picture): void {
+export function drawBehind(p: Picture, look: Look = NIGHT_LOOK): void {
   const R = random(61);
   wall(p, R);
-  door(p);
-  window(p);
+  door(p, look);
+  window(p, look);
   awning(p);
-  lanternString(p);
+  lanternString(p, look.lanterns);
   for (let x = x0; x < 448; x++) {
     p.rect(x, feet - 4, 1, 5, x % 9 ? wood[2] : wood[1]);
     p.px(x, feet - 4, x < WALL.right ? wood[0] : wood[3]);

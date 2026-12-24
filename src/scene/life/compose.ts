@@ -10,7 +10,7 @@ import {
   type RoomName,
 } from '../house/map';
 import { TABLE_MUGS } from '../house/coffee-table';
-import type { Mood } from '../mood';
+import type { Mood, Outside } from '../mood';
 import { PATIENCE, secondsOf, startOf, stepNow, type Cat, type Person } from './agents';
 import type {
   CatPicture,
@@ -33,6 +33,7 @@ export interface Scene {
   mood: Mood;
   calm: boolean;
   music: boolean;
+  outside: Outside;
   endingSoon: boolean;
   her: Person;
   him: Person;
@@ -318,7 +319,9 @@ export function compose(scene: Scene): LifePicture {
   const playing = her.pose === 'type' || him.pose === 'type';
   const music = scene.mood !== 'focus' && (scene.music || dancing);
   const loops = boiling || lifted || playing || music || mugs.some((cup) => cup.heat > 0);
-  const star = scene.calm || scene.mood === 'focus' ? undefined : starAt(clock);
+  const { time, weather } = scene.outside;
+  const starry = time === 'night' && weather === 'clear' && scene.mood !== 'focus';
+  const star = starry && !scene.calm ? starAt(clock) : undefined;
 
   let holdMs = Infinity;
   let loop = 0;

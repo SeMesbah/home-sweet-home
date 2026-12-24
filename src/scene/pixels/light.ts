@@ -15,6 +15,11 @@ export interface Lamp {
   bloom?: readonly [number, number, number?];
   /** Colour of the haze, if it is not `color`. */
   glow?: Colour;
+  /**
+   * Light through a window instead of a pool: `width` wide at the top of the lamp's box, where it is
+   * faint, and moved by `shift` at its lower edge. It must stay inside x � rx and y � ry.
+   */
+  beam?: { left: number; width: number; shift: number };
 }
 
 /** `strength` from 0 to 1 dims the lamp and its haze. Without it the lamp is fully on. */
@@ -52,6 +57,24 @@ function pool(
   }
 }
 
+/** The slanting light of a window, in dithered bands like the pools. */
+function shaft(frame: Frame, { y, ry, beam }: Lamp, at: (index: number, q: number) => void): void {
+  if (!beam) return;
+  const top = Math.round(y - ry);
+  const rows = Math.round(ry * 2);
+  for (let j = Math.max(top, frame.top); j < Math.min(top + rows, frame.top + frame.height); j++) {
+    const down = (j - top) / rows;
+    const from = beam.left + Math.round(beam.shift * down);
+    for (let i = from; i < from + beam.width; i++) {
+      if (i < frame.left || i >= frame.left + frame.width) continue;
+      const rim = Math.min(1, (Math.min(i - from, from + beam.width - 1 - i) + 1) / 4);
+      const f = (0.25 + 0.75 * down) * rim * BANDS;
+      const q = (Math.floor(f) + (f % 1 > dither(i, j) ? 1 : 0)) / BANDS;
+      at(((j - frame.top) * frame.width + (i - frame.left)) * 3, q);
+    }
+  }
+}
+
 const channels = (colour: Colour) =>
   [(colour >> 16) / 255, ((colour >> 8) & 255) / 255, (colour & 255) / 255] as const;
 
@@ -77,11 +100,13 @@ export class LightMap {
       const power = lamp.power * strength;
       if (power !== 0) {
         const [r, g, b] = channels(lamp.color);
-        pool(frame, lamp, lamp.rx, lamp.ry, 1.3, BANDS, (i, q) => {
+        const add = (i: number, q: number) => {
           light[i] = (light[i] ?? 0) + r * q * power;
           light[i + 1] = (light[i + 1] ?? 0) + g * q * power;
           light[i + 2] = (light[i + 2] ?? 0) + b * q * power;
-        });
+        };
+        if (lamp.beam) shaft(frame, lamp, add);
+        else pool(frame, lamp, lamp.rx, lamp.ry, 1.3, BANDS, add);
       }
       if (!lamp.bloom) continue;
       const [radius, bloomPower, radiusY = radius] = lamp.bloom;

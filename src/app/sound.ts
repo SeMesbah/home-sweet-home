@@ -21,14 +21,19 @@ export function mixFor(settings: Settings, mood: Mood, testPreset?: FocusPreset)
   return testPreset ? FOCUS_PRESETS[testPreset] : settings.focusMix;
 }
 
-/** Whether music can be heard: the gramophone plays along only then. */
-export function musicHeard(
-  settings: Settings,
-  playing: Mood | null,
-  waitingForClick: boolean,
-  testPreset?: FocusPreset,
-): boolean {
+function heard(channel: 'music' | 'rain') {
   return (
-    playing !== null && !waitingForClick && mixFor(settings, playing, testPreset).levels.music > 0
-  );
+    settings: Settings,
+    playing: Mood | null,
+    waitingForClick: boolean,
+    testPreset?: FocusPreset,
+  ): boolean =>
+    playing !== null &&
+    !waitingForClick &&
+    mixFor(settings, playing, testPreset).levels[channel] > 0;
 }
+
+/** Whether music can be heard: the gramophone plays along only then. */
+export const musicHeard = heard('music');
+/** Whether the rain can be heard: with changing weather it then rains around the house too. */
+export const rainHeard = heard('rain');

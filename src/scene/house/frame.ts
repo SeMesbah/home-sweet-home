@@ -25,6 +25,7 @@ import {
   wood,
   type Doorway,
 } from './base';
+import { NIGHT_LOOK, skyAt, type Look } from './look';
 import { drawStair } from './stair';
 
 /* ---------- roofs ---------- */
@@ -69,13 +70,13 @@ export function shingles(
 }
 
 /** Edge of the roof over the right annex. */
-const annexTop = (x: number) =>
+export const annexTop = (x: number) =>
   x > 392
     ? Math.round(77 + 18 * ((x - 392) / 20) ** 1.1 - (x > 407 ? (x - 407) * 0.8 : 0))
     : Math.round(77 - (392 - x) * 0.05);
 
 /** Stands exactly above the fireplace; slightly crooked, as it always was. */
-function chimney(p: Picture): void {
+function chimney(p: Picture, [rim, body]: Look['smoke']): void {
   const blocks = [
     [FIRE_X - 10, 40, 20, 26],
     [FIRE_X - 11, 29, 20, 11],
@@ -103,14 +104,14 @@ function chimney(p: Picture): void {
       [196, 2, 3],
     ] as const;
     for (const [x, y, r] of puffs) {
-      p.ellipse(x, y, r + 1, r, 0x474f82);
-      p.ellipse(x - 1, y - 1, r - 1, r - 2, 0x6b73a4);
+      p.ellipse(x, y, r + 1, r, rim);
+      p.ellipse(x - 1, y - 1, r - 1, r - 2, body);
     }
   });
 }
 
 /** Small house on the kitchen roof: own wall, own roof, round window in the middle of the wall. */
-function dormer(p: Picture, cx: number): void {
+function dormer(p: Picture, cx: number, look: Look): void {
   p.rect(cx - 10, 72, 21, 17, O);
   p.rect(cx - 9, 72, 19, 16, wood[1]);
   for (const x of [cx - 9, cx + 8]) {
@@ -134,17 +135,20 @@ function dormer(p: Picture, cx: number): void {
   p.ellipse(cx, 78, 5.5, 5.5, wood[4]);
   p.ellipse(cx, 78, 4.4, 4.4, O);
   p.glowing(() => {
-    p.ellipse(cx, 78, 4.2, 4.2, 0xffca6a);
-    p.ellipse(cx - 1, 77, 2, 2, 0xffe6a0);
+    const [pane, shine] = look.lanterns
+      ? [0xffca6a, 0xffe6a0]
+      : [skyAt(look, 90), mix(skyAt(look, 90), 0xffffff, 0.6)];
+    p.ellipse(cx, 78, 4.2, 4.2, pane);
+    p.ellipse(cx - 1, 77, 2, 2, shine);
     p.rect(cx, 74, 1, 9, wood[1]);
     p.rect(cx - 4, 78, 9, 1, wood[1]);
   });
 }
 
-export function drawBehind(p: Picture): void {
-  chimney(p);
+export function drawBehind(p: Picture, look: Look = NIGHT_LOOK): void {
+  chimney(p, look.smoke);
   shingles(p, (x, y) => x >= 28 && x < 146 && y >= wingTop(x) && y < 93, 27, 147, 58, 94);
-  dormer(p, 84);
+  dormer(p, 84, look);
   shingles(p, (x, y) => x >= 330 && x < 412 && y >= annexTop(x) && y < 95, 329, 413, 66, 97);
   // dark block of the house, so no sky shows through any joint; the balcony stays open to the sky
   p.rect(37, 93, 319, 124, O);
@@ -164,7 +168,7 @@ export function drawBehind(p: Picture): void {
   p.rect(240, 1, 1, 7, brass[2]);
   p.glowing(() => {
     p.ellipse(240, 2, 2.5, 2.5, brass[3]);
-    p.ellipse(242, 1, 2, 2, 0x141a40);
+    p.ellipse(242, 1, 2, 2, look.night ? 0x141a40 : skyAt(look, 1));
   });
 }
 

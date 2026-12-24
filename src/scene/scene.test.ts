@@ -17,7 +17,7 @@ const state = (mood: Mood, more: Partial<SceneState> = {}): SceneState => ({
   mood,
   calm: false,
   endingSoon: false,
-  raining: false,
+  outside: { time: 'night', weather: 'clear' },
   music: false,
   ...more,
 });

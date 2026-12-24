@@ -1,5 +1,17 @@
 export type Mood = 'idle' | 'focus' | 'rest';
 
+export const TIMES = ['dawn', 'day', 'sunset', 'night'] as const;
+export type TimeOfDay = (typeof TIMES)[number];
+
+export const WEATHERS = ['clear', 'rain', 'snow'] as const;
+export type Weather = (typeof WEATHERS)[number];
+
+/** What it is like around the house. The page decides it, the scene only draws it. */
+export interface Outside {
+  time: TimeOfDay;
+  weather: Weather;
+}
+
 /** What the picture has to show. */
 export interface SceneState {
   mood: Mood;
@@ -7,7 +19,7 @@ export interface SceneState {
   calm: boolean;
   /** The last minute of focus. */
   endingSoon: boolean;
-  raining: boolean;
+  outside: Outside;
   /** Sound is playing, so the jukebox is lit. */
   music: boolean;
   /** How full the lungs are during guided breathing, from 0 to 1. The fire follows it. */

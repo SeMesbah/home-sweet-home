@@ -339,6 +339,11 @@ test('the house is drawn, the fire grows for focus and the other rooms light up 
 }) => {
   await page.goto('/');
   await withoutFloatingWindow(page);
+  // By day or in falling snow the light would be another one.
+  const settings = await openSettings(page, 'Room');
+  await settings.getByRole('radio', { name: 'Night' }).check({ force: true });
+  await settings.getByRole('radio', { name: 'Sunny' }).check({ force: true });
+  await closePanel(page);
   await expect
     .poll(async () => (await picture(page)).colors, { timeout: 15_000 })
     .toBeGreaterThan(200);

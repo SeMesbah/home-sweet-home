@@ -1,6 +1,7 @@
 /** SETTINGS: five tabs in the same frame as the menu. Every change applies at once. */
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Nook, NookState } from '../../app/nook';
+import { TIME_SETTINGS, WEATHER_SETTINGS } from '../../data/db';
 import { canFloat } from '../../pip/floatingWindow';
 import { MovementLine } from '../Movement';
 import { text } from '../strings';
@@ -54,6 +55,23 @@ function RhythmSettings({ nook, state: { settings } }: Props) {
 function RoomSettings({ nook, state: { settings } }: Props) {
   return (
     <>
+      <Choices
+        legend={text.timeOfDay}
+        name="timeOfDay"
+        options={TIME_SETTINGS}
+        labels={text.timesOfDay}
+        value={settings.timeOfDay}
+        onPick={(timeOfDay) => nook.change({ timeOfDay })}
+      />
+      <Choices
+        legend={text.weather}
+        name="weather"
+        options={WEATHER_SETTINGS}
+        labels={text.weathers}
+        value={settings.weather}
+        onPick={(weather) => nook.change({ weather })}
+        note={text.weatherNote}
+      />
       <Choices
         legend={text.motion}
         name="motion"

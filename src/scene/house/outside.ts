@@ -1,13 +1,12 @@
-/** Night sky, hills, trees and the rope bridge that arrives at the kitchen door. */
+/** The sky of a clear night, hills, trees and the rope bridge that arrives at the kitchen door. */
 
 import type { Lamp } from '../pixels/light';
-import type { Picture } from '../pixels/picture';
+import { Picture, type Colour } from '../pixels/picture';
 import {
   box,
   brass,
   BRIDGE,
   bridgeTop,
-  leaf,
   O,
   pick,
   random,
@@ -16,6 +15,8 @@ import {
   wood,
   type Random,
 } from './base';
+import { NIGHT_LOOK, type Land, type Look } from './look';
+import { snowOnCrown, snowOnTier, type Snow } from './snow';
 
 function sky(p: Picture, R: Random): void {
   p.gradient(0, 0, 480, 230, 0x0b0e2c, 0x35477e, 11);
@@ -43,9 +44,9 @@ function sky(p: Picture, R: Random): void {
   }
 }
 
-function moon(p: Picture): void {
-  p.ellipse(58, 32, 20, 20, 0x1d2555);
-  p.ellipse(58, 32, 16, 16, 0x34427e);
+export function drawMoon(p: Picture, halo: readonly [Colour, Colour] = [0x1d2555, 0x34427e]): void {
+  p.ellipse(58, 32, 20, 20, halo[0]);
+  p.ellipse(58, 32, 16, 16, halo[1]);
   p.ellipse(58, 32, 13, 13, 0xfbeec6);
   p.ellipse(55, 29, 9, 9, 0xfffae2);
   const craters = [
@@ -54,30 +55,41 @@ function moon(p: Picture): void {
     [64, 27, 1.5],
   ] as const;
   for (const [x, y, r] of craters) p.ellipse(x, y, r, r, 0xe2cfa4);
-  const clouds = [
+}
+
+function clouds(p: Picture): void {
+  const banks = [
     [18, 42, 38],
     [34, 46, 46],
     [392, 40, 40],
     [414, 44, 52],
     [96, 24, 26],
   ] as const;
-  for (const [x, y, w] of clouds) {
+  for (const [x, y, w] of banks) {
     p.rect(x, y, w, 2, 0x2c3766);
     p.rect(x + 5, y - 1, w - 14, 1, 0x465489);
   }
 }
 
-function hills(p: Picture): void {
+function hills(p: Picture, { hill, hillTop }: Land): void {
   for (let x = 0; x < 480; x++) {
     const y = Math.round(172 + Math.sin(x / 29) * 9 + Math.sin(x / 11) * 3);
-    p.rect(x, y, 1, 100, 0x232d5c);
-    p.px(x, y, 0x3d4c85);
+    p.rect(x, y, 1, 100, hill);
+    p.px(x, y, hillTop);
   }
 }
 
 /** The crown of a leafy tree, lit from the upper left. */
-function crown(p: Picture, R: Random, cx: number, cy: number, r: number): void {
-  p.ellipse(cx, cy, r + 1, r * 0.85 + 1, 0x080c1e);
+function crown(
+  p: Picture,
+  R: Random,
+  { leaves: leaf, edge }: Land,
+  cx: number,
+  cy: number,
+  r: number,
+  snow?: Snow,
+): void {
+  p.ellipse(cx, cy, r + 1, r * 0.85 + 1, edge);
   p.ellipse(cx, cy, r, r * 0.85, leaf[1]);
   for (let i = 0; i < r * 3.2; i++) {
     const a = R() * 6.28;
@@ -89,10 +101,19 @@ function crown(p: Picture, R: Random, cx: number, cy: number, r: number): void {
     p.ellipse(x, y, 3, 2, pick(leaf, k));
     p.rect(x - 1, y - 2, 2, 1, pick(leaf, Math.min(4, k + 1)));
   }
+  if (snow) snowOnCrown(p, snow, cx, cy, r);
 }
 
-function pine(p: Picture, cx: number, base: number, h: number, w: number): void {
-  p.rect(cx - 1, base - 6, 3, 8, 0x1c1424);
+function pine(
+  p: Picture,
+  { leaves: leaf, edge, bark }: Land,
+  cx: number,
+  base: number,
+  h: number,
+  w: number,
+  snow?: Snow,
+): void {
+  p.rect(cx - 1, base - 6, 3, 8, bark);
   const tiers = 5;
   for (let t = 0; t < tiers; t++) {
     const top = base - h + (t * (h - 8)) / tiers;
@@ -100,17 +121,18 @@ function pine(p: Picture, cx: number, base: number, h: number, w: number): void 
     const half = w * (0.35 + (0.65 * t) / (tiers - 1));
     for (let j = 0; j < tierHeight; j++) {
       const hw = Math.round((half * (j + 1)) / tierHeight);
-      p.rect(cx - hw - 1, top + j, hw * 2 + 3, 1, 0x080c1e);
+      p.rect(cx - hw - 1, top + j, hw * 2 + 3, 1, edge);
       p.rect(cx - hw, top + j, hw * 2 + 1, 1, leaf[1]);
       p.rect(cx - hw, top + j, Math.ceil(hw * 0.6), 1, leaf[2]);
       if (j > tierHeight - 3) p.rect(cx - hw, top + j, hw * 2 + 1, 1, leaf[0]);
       if (hw > 1 && j % 2) p.px(cx - hw, top + j, leaf[3]);
+      if (snow) snowOnTier(p, snow, cx, top + j, hw, j, tierHeight);
     }
   }
 }
 
 /** Rope bridge from the big tree. Its planks lie on the kitchen's feet line and end on a small landing. */
-function bridge(p: Picture): void {
+function bridge(p: Picture, lit: boolean): void {
   const deck = ROOMS.kitchen.feet + 1;
   const { x0, x1: end } = BRIDGE;
   // tree trunk that carries the far end, and its lamp
@@ -136,27 +158,38 @@ function bridge(p: Picture): void {
   p.rect(26, 135, 1, deck - 135, wood[4]);
   box(p, 4, 118, 4, 31, wood[2], 1);
   p.rect(1, 108, 10, 1, brass[1]);
+  if (!lit) {
+    rr(p, 2, 109, 8, 9, 0xa8a88c, 3);
+    p.rect(4, 110, 2, 5, 0xd8d8bc);
+    return;
+  }
   p.glowing(() => {
     rr(p, 2, 109, 8, 9, 0xffcc70, 3);
     p.rect(5, 111, 2, 5, 0xfff4c8);
   });
 }
 
-export function drawBehind(p: Picture): void {
+/** Any other sky than that of a clear night is there already. */
+export function drawBehind(p: Picture, look: Look = NIGHT_LOOK): void {
   const R = random(11);
+  const { land } = look;
+  const snow = look.snow?.onLand;
   p.glowing(() => {
-    sky(p, R);
-    moon(p);
-    hills(p);
+    sky(look.night ? p : new Picture({ left: 0, top: 0, width: 0, height: 0 }), R);
+    if (look.night) {
+      drawMoon(p);
+      clouds(p);
+    }
+    hills(p, land);
     const pines = [
       [9, 216, 104, 15],
       [26, 222, 46, 12],
       [462, 214, 92, 15],
       [478, 222, 62, 13],
     ] as const;
-    for (const [x, base, h, w] of pines) pine(p, x, base, h, w);
+    for (const [x, base, h, w] of pines) pine(p, land, x, base, h, w, snow);
   });
-  bridge(p);
+  bridge(p, look.lanterns);
   p.glowing(() => {
     const crowns = [
       [1, 176, 14],
@@ -167,7 +200,7 @@ export function drawBehind(p: Picture): void {
       [458, 236, 20],
       [478, 256, 30],
     ] as const;
-    for (const [x, y, r] of crowns) crown(p, R, x, y, r);
+    for (const [x, y, r] of crowns) crown(p, R, land, x, y, r, snow);
   });
 }
 

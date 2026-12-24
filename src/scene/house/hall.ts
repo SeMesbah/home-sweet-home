@@ -22,6 +22,9 @@ import {
 } from './base';
 import { drawCoffeeTable } from './coffee-table';
 import { drawFireplace } from './fireplace';
+import { NIGHT_LOOK, skyAt, type Look } from './look';
+import { dropsOnPane } from './pane';
+import { snowInWindow } from './snow';
 import { drawSofa } from './sofa';
 
 const { x0, x1, ceil, feet } = ROOMS.hall;
@@ -72,7 +75,90 @@ function garland(p: Picture): void {
   });
 }
 
-function archedWindow(p: Picture): void {
+/** Stars, moon and hills of a clear night behind the glass. */
+function nightView(p: Picture, tint: (y: number) => Colour): void {
+  const { x: cx, r, top, bottom } = WINDOW;
+  const stars = [
+    [-11, 138],
+    [-5, 134],
+    [4, 147],
+    [13, 148],
+    [-3, 153],
+    [10, 154],
+    [-13, 150],
+  ] as const;
+  for (const [a, b] of stars) p.px(cx + a, b, 0xe8edff);
+  p.ellipse(cx + 7, top + 7, 3.4, 3.4, 0xfff3cc);
+  p.ellipse(cx + 9, top + 6, 2.8, 2.8, tint(top + 6));
+  for (let x = cx - r; x < cx + r; x++) {
+    const y = bottom - 9 + Math.round(Math.sin(x / 4) * 2 + Math.sin(x / 7) * 2);
+    p.rect(x, y, 1, bottom - y, 0x152248);
+  }
+}
+
+/** Any other sky: a cloud, the sun if it stands low, the hill with two pines, and snow on the sill. */
+function view(p: Picture, look: Look, inside: (x: number, y: number) => boolean): void {
+  const { x: cx, r, top, bottom } = WINDOW;
+  const { land, clouds, sun, snow } = look;
+  const { time } = look.outside;
+  const put = (x: number, y: number, w: number, c: Colour) => {
+    for (let i = x; i < x + w; i++) if (inside(i, y)) p.px(i, y, c);
+  };
+  if (sun && time !== 'day') {
+    p.ellipse(cx + 8, bottom - 12, 5, 5, sun.rim);
+    p.ellipse(cx + 8, bottom - 12, 3.6, 3.6, sun.body);
+  }
+  if (clouds) {
+    const [light, body, shade] = clouds.colours;
+    for (const [x, y, w] of [
+      [-13, top + 17, 10],
+      [3, top + 8, 11],
+    ] as const) {
+      put(cx + x + 3, y - 2, w - 6, light);
+      put(cx + x + 1, y - 1, w - 3, light);
+      put(cx + x, y, w, body);
+      put(cx + x + 2, y + 1, w - 3, shade);
+    }
+  }
+  for (let x = cx - r; x < cx + r; x++) {
+    const y = bottom - 9 + Math.round(Math.sin(x / 4) * 2 + Math.sin(x / 7) * 2);
+    p.rect(x, y, 1, bottom - y, land.hill);
+    p.px(x, y, land.hillTop);
+  }
+  for (const [x, h] of [
+    [cx - 11, 9],
+    [cx - 6, 6],
+  ] as const) {
+    for (let j = 0; j < h; j++) {
+      const half = Math.floor(((j % 4) + j / 2) / 2);
+      p.rect(
+        x - half,
+        bottom - 3 - h + j,
+        half * 2 + 1,
+        1,
+        snow && j % 4 < 2 ? snow.onLand[1] : land.leaves[1],
+      );
+    }
+  }
+  if (snow) snowInWindow(p, snow.onLand, cx - r, cx + r, () => bottom);
+}
+
+/** Drops that hang on the outside of a pane or have run down it: [from the middle, row, length]. */
+const DROPS = [
+  [-12, 14, 3],
+  [-9, 23, 1],
+  [-6, 7, 2],
+  [-4, 17, 4],
+  [-13, 28, 2],
+  [4, 5, 1],
+  [6, 20, 3],
+  [9, 12, 2],
+  [12, 25, 4],
+  [3, 27, 1],
+  [13, 16, 1],
+] as const;
+
+function archedWindow(p: Picture, look: Look): void {
   const { x: cx, r, top, middle, bottom } = WINDOW;
   /** Inside the arch, grown by g pixels. */
   const inside = (x: number, y: number, g: number) =>
@@ -80,34 +166,22 @@ function archedWindow(p: Picture): void {
     (y >= top + r
       ? Math.abs(x + 0.5 - cx) <= r + g
       : Math.hypot(x + 0.5 - cx, y - top - r) <= r + g);
-  const tint = (y: number) =>
-    mix(0x18214e, 0x4a6cac, Math.round(((y - top) / (bottom - top)) * 7) / 7);
+  const tint = (y: number) => {
+    const share = Math.round(((y - top) / (bottom - top)) * 7) / 7;
+    return look.night ? mix(0x18214e, 0x4a6cac, share) : skyAt(look, 30 + share * 170);
+  };
   for (let y = top - 4; y < bottom; y++) {
     for (let x = cx - r - 5; x < cx + r + 5; x++) {
       if (!inside(x, y, 4)) continue;
-      if (inside(x, y, 0)) p.glowing(() => p.px(x, y, tint(y)));
+      if (inside(x, y, 0)) p.glowing(() => p.px(x, y, tint(y)), 'pane');
       else p.px(x, y, inside(x, y, 1) ? O : inside(x, y, 3) ? wood[3] : wood[4]);
     }
   }
-  // stars, moon and hills behind the glass
-  p.glowing(() => {
-    const stars = [
-      [-11, 138],
-      [-5, 134],
-      [4, 147],
-      [13, 148],
-      [-3, 153],
-      [10, 154],
-      [-13, 150],
-    ] as const;
-    for (const [a, b] of stars) p.px(cx + a, b, 0xe8edff);
-    p.ellipse(cx + 7, top + 7, 3.4, 3.4, 0xfff3cc);
-    p.ellipse(cx + 9, top + 6, 2.8, 2.8, tint(top + 6));
-    for (let x = cx - r; x < cx + r; x++) {
-      const y = bottom - 9 + Math.round(Math.sin(x / 4) * 2 + Math.sin(x / 7) * 2);
-      p.rect(x, y, 1, bottom - y, 0x152248);
-    }
-  });
+  p.glowing(
+    () => (look.night ? nightView(p, tint) : view(p, look, (x, y) => inside(x, y, 0))),
+    'pane',
+  );
+  if (look.outside.weather === 'rain') dropsOnPane(p, cx, top, DROPS, (x, y) => inside(x, y, 0));
   p.rect(cx - 1, top, 2, bottom - top, wood[2]);
   p.rect(cx - r, middle, r * 2, 2, wood[2]);
   box(p, cx - r - 5, bottom, r * 2 + 10, 3, wood[3], 1);
@@ -144,13 +218,16 @@ function picture(p: Picture): void {
  * overFire: the band also runs over the fireplace, on the chimney breast, in place of the ship picture.
  * On unless { overFire: false } is asked for; then the ship picture hangs there.
  */
-export function drawBehind(p: Picture, { overFire = true }: { overFire?: boolean } = {}): void {
+export function drawBehind(
+  p: Picture,
+  { overFire = true, look = NIGHT_LOOK }: { overFire?: boolean; look?: Look } = {},
+): void {
   const R = random(41);
   roomShell(p, ROOMS.hall, 0x43203a, 0x542946, 14);
   floorBoards(p, x0, x1, feet);
   wallShelves(p, R);
   garland(p);
-  archedWindow(p);
+  archedWindow(p, look);
   picture(p);
   lantern(p, 330, ceil, ceil + 4);
   drawFireplace(p, { picture: !overFire });

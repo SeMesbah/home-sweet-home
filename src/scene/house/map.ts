@@ -18,6 +18,7 @@ import {
 } from './base';
 import * as cellar from './cellar';
 import * as computer from './computer';
+import { NIGHT_LOOK, type Look } from './look';
 import * as frame from './frame';
 import * as hall from './hall';
 import * as kitchen from './kitchen';
@@ -265,6 +266,55 @@ export const lamps: readonly Lamp[] = [
 ].flatMap((part) => part.lamps);
 
 /** Every lamp that can light this frame: the house's own and those far out in the wide world. */
-export function lampsFor(frame: Frame): readonly Lamp[] {
-  return [...lamps, ...wideLamps(frame)];
+export function lampsFor(frame: Frame, look: Look = NIGHT_LOOK): readonly Lamp[] {
+  return [...(look.night ? lamps : lampsUnder(look)), ...wideLamps(frame)];
+}
+
+const dimmed = (lamp: Lamp, share: number): Lamp => {
+  const { bloom } = lamp;
+  const power = lamp.power * share;
+  if (!bloom) return { ...lamp, power };
+  const [radius, thick, high] = bloom;
+  return { ...lamp, power, bloom: [radius, thick * share, high ?? radius] };
+};
+
+/** The house's lamps at another time or in other weather, and the daylight that comes in. */
+function lampsUnder({ light, sun }: Look): Lamp[] {
+  const { colour: color, power } = light.window;
+  const own = lamps.flatMap((lamp): Lamp[] => {
+    const { name, room } = lamp;
+    if (name === 'window') return [{ ...lamp, color, power, rx: 78, ry: 74 }];
+    if (name === 'round window') return [{ ...lamp, color, power, rx: 74, ry: 50 }];
+    const outdoors = room === 'outside' || room === 'balcony';
+    const share = name.startsWith('moon')
+      ? light.moon
+      : name === 'fire' || name === 'floor glow'
+        ? light.fire
+        : outdoors
+          ? light.outdoorLamps
+          : light.indoorLamps;
+    return share ? [dimmed(lamp, share)] : [];
+  });
+  // through the kitchen's open side
+  const door = { room: 'kitchen', name: 'daylight', x: 40, y: 128, rx: 74, ry: 46, color, power };
+  if (light.moon === 0 && power) own.push(door);
+  if (light.beam) {
+    const beam = { color, power: light.beam };
+    own.push(
+      {
+        ...{ room: 'hall', name: 'beam', x: 282, y: 188, rx: 40, ry: 22, ...beam },
+        beam: { left: 250, width: 33, shift: 34 },
+      },
+      {
+        ...{ room: 'attic', name: 'beam', x: 246, y: 80, rx: 26, ry: 14, ...beam },
+        beam: { left: 229, width: 23, shift: 16 },
+      },
+    );
+  }
+  if (sun) {
+    const { x, y, body } = sun;
+    const haze = { color: body, power: 0, bloom: [64, 0.4] as const };
+    own.push({ room: 'outside', name: 'sun', x, y, rx: 1, ry: 1, ...haze });
+  }
+  return own;
 }

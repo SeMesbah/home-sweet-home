@@ -13,15 +13,19 @@ import { drawPerson, type PersonLook } from '../figures/walk';
 import type { CupPicture, LifePicture, PersonPicture, Who } from '../life/picture';
 import type { Flames } from '../life/rhythms';
 import { develop } from '../pixels/light';
-import { Picture, type Frame } from '../pixels/picture';
+import type { Outside } from '../mood';
+import { GLOW, Picture, type Frame } from '../pixels/picture';
 import { drawCatCorner, drawFishSign } from './cat-corner';
 import { drawBiscuitTray, drawBoardGame, drawCatCushion, drawTableMugs } from './coffee-table';
 import { drawEmbers, drawFire } from './fireplace';
+import { Falling } from './falling';
 import { HOLES } from './frame';
 import { AMBIENT, drawHouse } from './house';
 import { GROUPS, INDOORS, LightGroups, type Levels } from './lighting';
+import { CLEAR_NIGHT, lookFor, type Look } from './look';
 import { lampsFor, SOFA } from './map';
 import { drawHotSteam, STEAM_AT, steamInHand } from './steam';
+import { drawClouds } from './wide/open-sky';
 import { drawKettle, drawNotes, drawRecord, drawScreen, drawShootingStar } from './things';
 
 export { Fade, lightFor } from './lighting';
@@ -215,21 +219,69 @@ export class Painter {
   private readonly behind: Picture;
   private readonly front: Picture;
   private readonly light: LightGroups;
+  private readonly look: Look;
+  private readonly falling: Falling | undefined;
+  /** The clouds in the open sky, and where they were before. */
+  private clouds: Picture;
+  private sparePlane: Picture;
+  private drift: number | undefined;
   private moving: Picture;
   private spare: Picture;
   /** What `out` holds now. */
   private shown: { out: Uint8ClampedArray; levels: Levels } | undefined;
 
-  constructor(frame: Frame) {
+  constructor(frame: Frame, outside: Outside = CLEAR_NIGHT) {
     this.frame = { ...frame };
-    ({ behind: this.behind, front: this.front } = drawHouse(frame));
-    this.light = new LightGroups(frame, AMBIENT, lampsFor(frame));
+    const look = lookFor(outside);
+    this.look = look;
+    ({ behind: this.behind, front: this.front } = drawHouse(frame, { outside }));
+    const { light } = look;
+    const lamps = lampsFor(frame, look);
+    this.light = new LightGroups(
+      frame,
+      look.night ? AMBIENT : light.house,
+      lamps,
+      look.night ? undefined : light,
+    );
+    this.clouds = new Picture(frame);
+    this.sparePlane = new Picture(frame);
+    if (outside.weather !== 'clear') {
+      this.falling = new Falling(frame, outside, this.behind, this.front);
+    }
     this.moving = new Picture(frame);
     this.spare = new Picture(frame);
   }
 
-  /** Brings `out` up to date. Give the same buffer every time; a new one is drawn completely. */
-  paint(life: LifePicture, flames: Flames, levels: Levels, out: Uint8ClampedArray): void {
+  /** Rain or snow over a finished picture of this painter. `out` is not the buffer of `paint`. */
+  fall(out: Uint8ClampedArray, fallen: number, count: number, share: number): void {
+    this.falling?.draw(out, this.moving, fallen, count, share);
+  }
+
+  /** Moves the clouds to `drift`; says whether they have moved. */
+  private moveClouds(drift: number): boolean {
+    if (!this.look.clouds || this.drift === drift) return false;
+    this.drift = drift;
+    const next = this.sparePlane;
+    next.colour.fill(-1);
+    next.glowing(() => drawClouds(next, this.look, drift), 'sky');
+    const { glows } = this.behind;
+    for (let i = 0; i < glows.length; i++) if (glows[i] !== GLOW.sky) next.colour[i] = -1;
+    this.sparePlane = this.clouds;
+    this.clouds = next;
+    return true;
+  }
+
+  /**
+   * Brings `out` up to date. Give the same buffer every time; a new one is drawn completely.
+   * `drift`: how many pixels the clouds have moved.
+   */
+  paint(
+    life: LifePicture,
+    flames: Flames,
+    levels: Levels,
+    out: Uint8ClampedArray,
+    drift = 0,
+  ): void {
     const before = this.moving;
     const next = this.spare;
     next.colour.fill(-1);
@@ -237,7 +289,10 @@ export class Painter {
     drawMoving(next, life, flames);
     this.moving = next;
     this.spare = before;
-    const layers = [this.behind, next, this.front];
+    const cloudsMoved = this.moveClouds(drift);
+    const layers = this.look.clouds
+      ? [this.behind, this.clouds, next, this.front]
+      : [this.behind, next, this.front];
     const { light, frame } = this;
 
     if (this.shown?.out !== out) {
@@ -254,6 +309,7 @@ export class Painter {
       // First all the light, then the pixels: the areas may overlap.
       for (const area of areas) light.combine(levels, area);
       for (const area of areas) develop(layers, light.map, out, area);
+      if (cloudsMoved) this.developClouds(layers, out);
       // Row by row, from the first to the last pixel that moved.
       for (let y = 0; y < frame.height; y++) {
         let first = -1;
@@ -269,5 +325,23 @@ export class Painter {
       }
     }
     this.shown = { out, levels };
+  }
+
+  /** Every stretch of a row where the clouds are not what they were. */
+  private developClouds(layers: readonly Picture[], out: Uint8ClampedArray): void {
+    const { frame, light, clouds, sparePlane } = this;
+    const { left, top, width, height } = frame;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const row = y * width;
+        if (clouds.colour[row + x] === sparePlane.colour[row + x]) continue;
+        const from = x;
+        while (x < width && clouds.colour[row + x] !== sparePlane.colour[row + x]) x++;
+        develop(layers, light.map, out, {
+          ...{ left: left + from, top: top + y },
+          ...{ width: x - from, height: 1 },
+        });
+      }
+    }
   }
 }

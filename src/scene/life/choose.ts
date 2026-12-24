@@ -1,8 +1,8 @@
 /** Weighted choice of what comes next, preferring what has not been seen for a while. */
 
 import { PLACES } from '../house/map';
-import type { Mood } from '../mood';
-import { ACTIVITIES, type Activity, type DayPart } from './activities';
+import type { Mood, Outside } from '../mood';
+import { ACTIVITIES, allows, type Activity, type DayPart } from './activities';
 import { placeName, type Agent } from './agents';
 
 /** This many activities pass before one comes round again, if there is a choice. */
@@ -34,9 +34,18 @@ export class Chooser {
   }
 }
 
-export const fitting = (mode: Mood, part: DayPart, who: Activity['who']): Activity[] =>
+export const fitting = (
+  mode: Mood,
+  part: DayPart,
+  who: Activity['who'],
+  outside: Outside,
+): Activity[] =>
   ACTIVITIES.filter(
-    (a) => a.who === who && a.modes.includes(mode) && (a.parts?.includes(part) ?? true),
+    (a) =>
+      a.who === who &&
+      a.modes.includes(mode) &&
+      (a.parts?.includes(part) ?? true) &&
+      allows(outside, a),
   );
 
 /** Whether the activity would put someone where `other` is or is going. The sofa has two seats. */

@@ -35,6 +35,8 @@ export interface NookState extends WellbeingState {
   settings: Settings;
   today: DaySummary;
   alerts: AlertPermission;
+  /** Counts up once a minute, so that the sky around the house is looked at again. */
+  minute: number;
   floating: Window | null;
   notice: Notice | null;
   /** The sound being tried out while no session runs. */
@@ -73,6 +75,7 @@ export function createNook() {
     settings: DEFAULT_SETTINGS,
     today: { focusRounds: 0, focusMinutes: 0, breaksTaken: 0, breaksOffered: 0 },
     alerts: alertPermission(),
+    minute: 0,
     floating: null,
     notice: null,
     listening: null,
@@ -99,6 +102,11 @@ export function createNook() {
     state = { ...state, ...change };
     if ('checkIn' in change) keepCheckIn();
     for (const listener of listeners) listener();
+  }
+
+  function lookOutside() {
+    const minute = Math.floor(Date.now() / 60_000);
+    if (minute !== state.minute) set({ minute });
   }
 
   const saving = (work: Promise<unknown>) => work.catch(() => set({ notice: 'notSaved' }));
@@ -193,6 +201,7 @@ export function createNook() {
       session?.beat();
       wellbeing.beat();
       audio.tick();
+      lookOutside();
     });
     await saving(refreshToday());
   }

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   NookDatabase,
+  readSettings,
   openCheckIn,
   summarize,
   type SessionRecord,
@@ -48,6 +49,19 @@ describe('database', () => {
     expect(await db.loadSettings()).toEqual(DEFAULT_SETTINGS);
   });
 
+  it('gives an unknown time of day or weather its default and keeps the rest', () => {
+    const chosen = { ...DEFAULT_SETTINGS, volume: 0.2, timeOfDay: 'night', weather: 'snow' };
+    expect(readSettings(chosen)).toEqual(chosen);
+    expect(readSettings({ ...chosen, timeOfDay: 'noon' })).toEqual({
+      ...chosen,
+      timeOfDay: 'clock',
+    });
+    expect(readSettings({ ...chosen, weather: 'hail' })).toEqual({
+      ...chosen,
+      weather: 'changing',
+    });
+  });
+
   it('refuses to save settings outside their limits', async () => {
     await expect(db.saveSettings({ ...DEFAULT_SETTINGS, volume: 2 }, 1)).rejects.toThrow();
   });
@@ -83,6 +97,8 @@ describe('database', () => {
       breakMix: { preset: restPreset },
       motion: 'system',
       checkIns: true,
+      timeOfDay: 'clock',
+      weather: 'changing',
       lastExportAt: null,
     });
     if (focusPreset === 'custom') expect(settings.focusMix.noise).toBe(focus);

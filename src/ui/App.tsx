@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import type { Nook, NookState } from '../app/nook';
-import { mixFor, musicHeard, soundNow } from '../app/sound';
+import { outsideAt } from '../app/outside';
+import { musicHeard, rainHeard, soundNow } from '../app/sound';
 import { breathAt } from '../checkins/breathing';
 import type { Mood } from '../scene/mood';
 import type { View } from '../scene/view';
@@ -178,8 +179,12 @@ export function App({ nook }: { nook: Nook }) {
       timer.phase === 'focus' &&
       timer.pausedRemainingMs === null &&
       state.view.remainingSeconds <= ENDING_SOON_SECONDS,
-    raining:
-      playing !== null && mixFor(state.settings, playing, state.testRound?.preset).levels.rain > 0,
+    // The app publishes a new state every minute, so the sky is looked at again then.
+    outside: outsideAt(
+      state.settings,
+      new Date(),
+      rainHeard(state.settings, playing, state.soundWaiting, state.testRound?.preset),
+    ),
     music: musicHeard(state.settings, playing, state.soundWaiting, state.testRound?.preset),
   };
 

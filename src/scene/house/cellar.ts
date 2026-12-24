@@ -17,6 +17,7 @@ import {
   wood,
   type Random,
 } from './base';
+import { NIGHT_LOOK, type Look } from './look';
 
 const CELLARS = [
   { x0: 54, x1: 142, lamp: 126 },
@@ -25,9 +26,9 @@ const CELLARS = [
 const CEIL = 231;
 const FEET = 264;
 
-function earth(p: Picture, R: Random): void {
+function earth(p: Picture, R: Random, snow: Look['snow']): void {
   p.rect(0, 217, 480, 53, 0x1a1230);
-  const grass = [0x2f5a52, 0x244644, 0x1c3038];
+  const grass = snow?.onHouse ?? [0x2f5a52, 0x244644, 0x1c3038];
   for (let y = 217; y < 270; y++) {
     for (let x = 0; x < 480; x++) {
       const d = y - 217 + Math.sin(x / 19) * 3;
@@ -99,9 +100,9 @@ function mushrooms(p: Picture): void {
   }
 }
 
-export function drawBehind(p: Picture): void {
+export function drawBehind(p: Picture, look: Look = NIGHT_LOOK): void {
   const R = random(71);
-  earth(p, R);
+  earth(p, R, look.snow);
   footing(p);
   root(p, 40, 219, -0.9, 44, 4);
   root(p, 47, 221, -0.1, 42, 2.5);

@@ -2,6 +2,7 @@
 
 import { dither, type Colour, type Frame, type Picture } from '../../pixels/picture';
 import { mix, pick } from '../base';
+import { NIGHT_LOOK, skyAt, type Look } from '../look';
 import { clearOfHouse, HOUSE, inFrame, tiles } from './tools';
 
 const TOP = 0x0b0e2c;
@@ -220,10 +221,11 @@ const SMOKE = [
   [259, -30, 2, 0.8],
 ] as const;
 
-function smoke(p: Picture): void {
+export function drawSmoke(p: Picture, look: Look = NIGHT_LOOK): void {
+  const [rim, body] = look.smoke;
   for (const [x, y, r, t] of SMOKE) {
-    p.ellipse(x, y, r + 1, r, mix(0x474f82, TOP, t));
-    p.ellipse(x - 1, y - 1, r - 1, r - 1.6, mix(0x6b73a4, TOP, t));
+    p.ellipse(x, y, r + 1, r, mix(rim, look.night ? TOP : skyAt(look, y), t));
+    p.ellipse(x - 1, y - 1, r - 1, r - 1.6, mix(body, look.night ? TOP : skyAt(look, y), t));
   }
 }
 
@@ -232,5 +234,5 @@ export function drawSky(p: Picture, f: Frame): void {
   stars(p, f);
   clouds(p, f);
   constellations(p, f);
-  if (f.top < 0) smoke(p);
+  if (f.top < 0) drawSmoke(p);
 }

@@ -9,6 +9,7 @@ import type { RoomName } from './map';
 import { LightMap, type Ambient, type Lamp } from '../pixels/light';
 import type { Frame } from '../pixels/picture';
 import { atticTop, ROOMS } from './base';
+import { kindAt } from './open-air';
 
 export const GROUPS = [
   'outside',
@@ -184,16 +185,28 @@ const roomBox = (room: Indoors): Frame => {
 const groupOf = (lamp: Lamp): Group =>
   lamp.name === 'fire' ? 'fire' : (lamp.room as Exclude<Group, 'fire'>);
 
+/** In `room`: open to the sky, and under the grass. */
+const OUTDOORS = INDOORS.length + 1;
+const EARTH = INDOORS.length + 2;
+
+export interface Around {
+  outdoors: Ambient;
+  earth: Ambient;
+}
+
 export class LightGroups {
   /** The combined light, ready for `develop`. */
   readonly map: { frame: Frame; light: Float32Array; haze: Float32Array };
   private readonly ambient: Ambient;
   private readonly shares: { group: Group; share: LightMap }[];
-  /** Per pixel: 0, or 1 + the index in INDOORS. */
+  /** Per pixel: 0, or 1 + the index in INDOORS, or one of the two below. */
   private readonly room: Uint8Array;
+  private readonly around: Around;
 
-  constructor(frame: Frame, ambient: Ambient, lamps: readonly Lamp[]) {
+  /** `around`: what lies outside the house can have a light of its own. */
+  constructor(frame: Frame, ambient: Ambient, lamps: readonly Lamp[], around?: Around) {
     this.ambient = ambient;
+    this.around = around ?? { outdoors: ambient, earth: ambient };
     const size = frame.width * frame.height;
     this.map = {
       frame: { ...frame },
@@ -205,6 +218,14 @@ export class LightGroups {
       return { group, share: new LightMap(overlap(frame, reach(own)), [0, 0, 0], own) };
     });
     this.room = new Uint8Array(size);
+    if (around) {
+      for (let i = 0, y = frame.top; y < frame.top + frame.height; y++) {
+        for (let x = frame.left; x < frame.left + frame.width; x++, i++) {
+          const kind = kindAt(x, y);
+          if (kind !== 'house') this.room[i] = kind === 'open' ? OUTDOORS : EARTH;
+        }
+      }
+    }
     INDOORS.forEach((name, n) => {
       const box = overlap(frame, roomBox(name));
       for (let y = box.top; y < box.top + box.height; y++) {
@@ -231,15 +252,17 @@ export class LightGroups {
   combine({ lamps, ambient }: Levels, area: Frame = this.map.frame): void {
     const { frame, light, haze } = this.map;
     const box = overlap(frame, area);
-    const kept = [1, ...INDOORS.map((name) => ambient[name])];
+    const own = (k: number): Ambient => [r * k, g * k, b * k];
     const [r, g, b] = this.ambient;
+    const { outdoors, earth } = this.around;
+    const base = [own(1), ...INDOORS.map((name) => own(ambient[name])), outdoors, earth];
     for (let y = box.top; y < box.top + box.height; y++) {
       const row = (y - frame.top) * frame.width + (box.left - frame.left);
       for (let n = row; n < row + box.width; n++) {
-        const k = kept[this.room[n] ?? 0] ?? 1;
-        light[n * 3] = r * k;
-        light[n * 3 + 1] = g * k;
-        light[n * 3 + 2] = b * k;
+        const at = base[this.room[n] as number] as Ambient;
+        light[n * 3] = at[0];
+        light[n * 3 + 1] = at[1];
+        light[n * 3 + 2] = at[2];
       }
       haze.fill(1, row * 3, (row + box.width) * 3);
     }
