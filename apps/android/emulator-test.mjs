@@ -56,7 +56,8 @@ const inFront = () =>
   shell('dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"').includes(
     PACKAGE,
   );
-const holdsWakeLock = () => shell('dumpsys power').includes('HomeSweetHome:session');
+/** Only the locks held now. Android also keeps a log of those that were given back. */
+const holdsWakeLock = () => /_WAKE_LOCK +'HomeSweetHome:session'/.test(shell('dumpsys power'));
 const turn = (rotation) => {
   shell('settings put system accelerometer_rotation 0');
   shell(`settings put system user_rotation ${rotation}`);
@@ -276,7 +277,10 @@ async function comeBack(page) {
 
   await button(next, 'Menu').click();
   await button(next, 'End session').click();
-  await until('the service ends', () => !service().includes('ServiceRecord'));
+  // WebView keeps its page in a service that Android also counts as the app's.
+  const services = () => [...new Set(service().match(/[\w.]+Service(?=[:\w]*[ }])/g))].join(', ');
+  const ends = until('the service ends', () => !service().includes('.SessionService'));
+  await ends.finally(() => note(`    services after the end: ${services() || 'none'}`));
   equal(holdsWakeLock(), false, 'the wake lock stayed');
   say('end of the session');
 }
