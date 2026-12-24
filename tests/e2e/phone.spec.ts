@@ -297,14 +297,16 @@ test.describe('a phone', () => {
     await button(page, 'Start focus').tap();
     await page.clock.fastForward('10:00');
     const clock = page.getByRole('timer');
-    await expect(clock).toHaveText('15:00');
+    // A slow computer needs a few seconds for all this. A new session would show 25:00.
+    const goesOn = /^(15:00|14:\d\d)$/;
+    await expect(clock).toHaveText(goesOn);
     for (const [width, height, turned] of [
       [844, 390, false],
       [390, 844, true],
     ] as const) {
       await page.setViewportSize({ width, height });
       expect(await pointsDown(page)).toBe(turned);
-      await expect(clock).toHaveText('15:00');
+      await expect(clock).toHaveText(goesOn);
       await checkHouse(page);
     }
     // An open panel stays open, too.

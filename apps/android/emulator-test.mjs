@@ -22,7 +22,18 @@ const adb = (...args) => execFileSync(adbProgram, args, { maxBuffer: 1 << 28 });
 const shell = (command) => adb('shell', command).toString().trim();
 const picture = (name) =>
   writeFileSync(join(pictures, `${name}.png`), adb('exec-out', 'screencap', '-p'));
-const say = (text) => console.log(`ok  ${text}`);
+const said = [];
+const note = (text) => {
+  said.push(text);
+  console.log(text);
+};
+const say = (text) => note(`ok  ${text}`);
+/** Shown beside the run on GitHub, readable without signing in. */
+const onGitHub = (kind, text) => {
+  if (!process.env.GITHUB_ACTIONS) return;
+  const line = text.replaceAll('%', '%25').replaceAll('\r', '').replaceAll('\n', '%0A');
+  console.log(`::${kind} title=Android app::${line}`);
+};
 
 async function until(what, test, seconds = 30) {
   const end = Date.now() + seconds * 1000;
@@ -172,7 +183,7 @@ async function focus(page) {
   shell('input keyevent KEYCODE_SLEEP');
   // The deepest sleep a phone knows, which else takes about an hour on a table.
   shell('dumpsys battery unplug');
-  console.log(`    ${shell('dumpsys deviceidle force-idle')}`);
+  note(`    ${shell('dumpsys deviceidle force-idle')}`);
   const levels = [];
   while (Date.now() - at < SCREEN_OFF_S * 1000) {
     await wait(10_000);
@@ -180,7 +191,9 @@ async function focus(page) {
   }
   const after = await state(page);
   const passed = (Date.now() - at) / 1000;
-  console.log(`    ${passed.toFixed(0)} s, levels ${levels.join(' ')}`, before, after);
+  note(
+    `    ${passed.toFixed(0)} s, levels ${levels.join(' ')} ${JSON.stringify({ before, after })}`,
+  );
   shell('dumpsys deviceidle unforce');
   shell('dumpsys battery reset');
   shell('input keyevent KEYCODE_WAKEUP');
@@ -194,7 +207,7 @@ async function focus(page) {
 
 /** Only the system may say that headphones were unplugged, so this needs `adb root`. */
 async function unplug(page, isRoot) {
-  if (!isRoot) return console.log('--  headphones not tried: no root');
+  if (!isRoot) return note('--  headphones not tried: no root');
   await until('the app is seen again', inFront);
   shell('am broadcast -a android.media.AUDIO_BECOMING_NOISY');
   await until('silence', async () => (await state(page)).context === 'suspended');
@@ -218,7 +231,7 @@ async function call(page) {
     await until('sound after the call', async () => (await state(page)).db > -50, 15);
     say('a phone call');
   } catch (error) {
-    console.log(`--  a phone call could not be shown: ${error.message}`);
+    note(`--  a phone call could not be shown: ${error.message}`);
   }
 }
 
@@ -268,8 +281,15 @@ try {
   const crashes = shell('logcat -d -b crash');
   ok(!crashes.includes(PACKAGE), crashes);
   await device.close();
+  onGitHub('notice', said.join('\n'));
 } catch (error) {
   picture('failed');
-  console.log(shell('logcat -d -t 400'));
+  const log = shell('logcat -d -t 400');
+  console.log(log);
+  const ours = log
+    .split('\n')
+    .filter((line) => /homesweethome|chromium|AndroidRuntime/i.test(line));
+  const why = `${error.stack}\n${error.cause ?? ''}`;
+  onGitHub('error', [...said, why, ...ours.slice(-15)].join('\n').slice(0, 6000));
   throw error;
 }
