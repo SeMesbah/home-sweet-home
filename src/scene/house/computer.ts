@@ -23,12 +23,15 @@ const { x0, x1, ceil, feet, back } = ROOMS.computer;
 
 export const DESK = { x: 376, w: 45, top: 190 };
 
+/** The middle of the chair: so close that whoever sits there types with bent elbows. */
+const CHAIR = 371;
+
 /** The beige of the old machines. */
 const C = { light: 0xefe6cc, body: 0xddd0a6, mid: 0xbcab80, dark: 0x857660, slot: 0x4a4038 };
 
 export const places = {
   computer: { x: 393, y: DESK.top },
-  deskChair: { x: 366, y: feet - 10 },
+  deskChair: { x: CHAIR, y: feet - 10 },
   shelf: { x: 372, y: feet },
 };
 
@@ -84,11 +87,11 @@ function computer(p: Picture): void {
 function onTheDesk(p: Picture): void {
   const top = DESK.top;
   // keyboard and mouse lie on the front edge of the desk
-  p.rect(380, top - 1, 21, 4, O);
-  p.rect(381, top - 1, 19, 3, C.body);
-  p.rect(381, top - 1, 19, 1, C.light);
-  for (let i = 382; i < 399; i += 2) p.px(i, top, C.dark);
-  p.rect(385, top + 1, 9, 1, C.mid);
+  p.rect(376, top - 1, 21, 4, O);
+  p.rect(377, top - 1, 19, 3, C.body);
+  p.rect(377, top - 1, 19, 1, C.light);
+  for (let i = 378; i < 395; i += 2) p.px(i, top, C.dark);
+  p.rect(381, top + 1, 9, 1, C.mid);
   p.rect(402, top - 1, 6, 4, O);
   p.rect(403, top, 4, 2, C.light);
   p.px(404, top, C.dark);
@@ -111,18 +114,19 @@ const CHAIR_BAR = 0x761f33;
 
 function chair(p: Picture): void {
   const s = feet - 10;
-  shadow(p, 366, back + 1, 9, 2, 0.5);
-  p.rect(359, s - 14, 4, 24, O);
-  p.rect(360, s - 14, 2, 23, wood[3]);
-  p.rect(360, s - 14, 1, 23, wood[4]);
-  p.rect(362, s - 12, 2, 7, O);
-  p.rect(362, s - 12, 1, 7, CHAIR_BAR);
-  box(p, 361, s, 11, 2, wood[4], 0);
-  p.rect(361, s - 2, 11, 2, 0x9c2f3c);
-  p.rect(362, s - 2, 9, 1, 0xc04a48);
-  p.rect(369, s + 2, 4, 8, O);
-  p.rect(370, s + 2, 2, 7, wood[3]);
-  p.rect(362, s + 5, 8, 1, wood[2]);
+  const x = CHAIR - 7;
+  shadow(p, CHAIR, back + 1, 9, 2, 0.5);
+  p.rect(x, s - 14, 4, 24, O);
+  p.rect(x + 1, s - 14, 2, 23, wood[3]);
+  p.rect(x + 1, s - 14, 1, 23, wood[4]);
+  p.rect(x + 3, s - 12, 2, 7, O);
+  p.rect(x + 3, s - 12, 1, 7, CHAIR_BAR);
+  box(p, x + 2, s, 11, 2, wood[4], 0);
+  p.rect(x + 2, s - 2, 11, 2, 0x9c2f3c);
+  p.rect(x + 3, s - 2, 9, 1, 0xc04a48);
+  p.rect(x + 10, s + 2, 4, 8, O);
+  p.rect(x + 11, s + 2, 2, 7, wood[3]);
+  p.rect(x + 3, s + 5, 8, 1, wood[2]);
 }
 
 function wallShelf(p: Picture, R: Random): void {

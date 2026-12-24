@@ -1,7 +1,15 @@
 /** Turns where everyone is and what they are at into the description of the picture. */
 
-import { groundRoom, PLACES, SOFA, type Place, type PlaceName, type RoomName } from '../house/map';
-import { TABLE_MUGS } from '../house/sofa';
+import {
+  groundRoom,
+  LINKS,
+  PLACES,
+  SOFA,
+  type Place,
+  type PlaceName,
+  type RoomName,
+} from '../house/map';
+import { TABLE_MUGS } from '../house/coffee-table';
 import type { Mood } from '../mood';
 import { PATIENCE, secondsOf, startOf, stepNow, type Cat, type Person } from './agents';
 import type {
@@ -17,7 +25,7 @@ import type {
   Who,
 } from './picture';
 import { BLINK_HER, BLINK_HIM, clockAt, sofaMoves, starAt, stillSofa, type Clock } from './rhythms';
-import { arrived, onLink, pointOf, stepOf } from './ways';
+import { arrived, onLink, pointOf, stepOf, type Walker } from './ways';
 
 /** Everything the picture depends on. */
 export interface Scene {
@@ -60,7 +68,6 @@ const PERSON_STEPS: Partial<Record<PersonPose, readonly [number, number]>> = {
 const PAIR_STEPS: Partial<Record<PairPose, readonly [number, number]>> = {
   dance: [700, 4],
   handOver: [900, 2],
-  playGame: [500, 2],
   hug: [1750, 2],
 };
 /** A move in the board game. */
@@ -83,6 +90,9 @@ function holdOf(person: Person): Hold {
   return step.hold ?? (step.meet || step.pair ? step.carry : undefined) ?? 'nothing';
 }
 
+/** So far above their feet the two hold on while they climb. */
+const HAND_REACH = 28;
+
 function personPicture(scene: Scene, clock: Clock, person: Person): PersonPicture {
   const step = stepNow(person);
   const pose: PersonPose = onLink(person.pos)
@@ -93,13 +103,18 @@ function personPicture(scene: Scene, clock: Clock, person: Person): PersonPictur
         ? 'stand'
         : step.pose;
   const timing = PERSON_STEPS[pose];
+  // on the last rungs both hands are at the rails
+  const over = pose === 'climb' && overRails(person, HAND_REACH) > 0 ? 2 : 0;
   const moves = pose === 'sofaRead' || pose === 'sofaDrink' ? alone(scene, clock, person) : {};
   return {
     ...moves,
     ...pointOf(person.pos),
     pose,
     facing: person.facing,
-    step: timing && !scene.calm ? clock.count(timing[0]) % timing[1] : stepOf(person),
+    step:
+      timing && !scene.calm
+        ? clock.count(timing[0]) % timing[1]
+        : over + stepOf(person, person.motion),
     hold: holdOf(person),
     blink: !scene.calm && clock.on(person.id === 'her' ? BLINK_HER : BLINK_HIM),
   };
@@ -162,6 +177,14 @@ function sofaPicture(scene: Scene, clock: Clock): SofaPicture | undefined {
   return scene.calm ? stillSofa(pose) : sofaMoves(clock, pose);
 }
 
+/** So far above its feet the cat's higher paw holds on while it climbs. */
+const CAT_REACH = 26;
+
+/** How far a climber's hands would be over the end of the rails, if they are `reach` above the feet. */
+function overRails({ pos }: Walker, reach: number): number {
+  return onLink(pos) ? LINKS[pos.link].railTop - (pointOf(pos).feetY - reach) : 0;
+}
+
 function catPicture(scene: Scene, clock: Clock): CatPicture {
   const { cat } = scene;
   const step = stepNow(cat);
@@ -169,27 +192,37 @@ function catPicture(scene: Scene, clock: Clock): CatPicture {
   const feetY = Math.round(at.feetY - cat.lift);
   // Not there yet and not on the way: it jumps up or down, or is about to set off.
   const place: Place = PLACES[step.at as PlaceName];
-  const between = cat.lift !== 0 || arrived(cat, place);
+  const between = cat.perch !== undefined || arrived(cat, place);
   const underway = between ? 'jump' : 'sit';
+  // Along the roof it looks where it goes, on the way down the other way round.
+  const down = cat.plan.steps[cat.plan.index]?.at !== 'catRoof';
   let pose: CatPicture['pose'] = onLink(cat.pos)
-    ? (at.by ?? 'climb')
+    ? at.by === 'slope'
+      ? down
+        ? 'walkDown'
+        : 'walkUp'
+      : (at.by ?? 'climb')
     : cat.motion === 'walk'
       ? 'walk'
       : cat.plan.at === undefined
         ? underway
         : step.pose;
   if (pose === 'eat' && scene.catFood === 0) pose = 'sit';
-  let picture = pose === 'walk' || pose === 'climb' ? stepOf(cat) : 0;
+  let picture = pose === 'climb' ? stepOf(cat, 'climb') : 0;
+  const above = overRails(cat, CAT_REACH);
+  if (pose === 'climb' && above > 0) {
+    pose = 'climbOver';
+    picture = Math.min(3, Math.ceil(above / 4)) - 1;
+  }
+  if (pose.startsWith('walk')) picture = stepOf(cat, 'walk');
   const timing = CAT_STEPS[pose];
   if (!scene.calm) {
     if (timing) picture = clock.count(timing[0]) % timing[1];
     if (pose === 'sleep') picture = clock.count(BREATH_MS) % 2;
     if (pose === 'jump') picture = cat.lift > 4 ? 1 : 0;
   }
-  // Along a bent way it looks where it goes, on the way down the other way round.
   const bent = at.by && at.by !== 'climb' && at.dx;
-  const down = bent && cat.plan.steps[cat.plan.index]?.at !== 'catRoof';
-  const facing = bent ? ((at.dx ?? 0) < 0 !== !!down ? 'left' : 'right') : cat.facing;
+  const facing = bent ? ((at.dx ?? 0) < 0 !== down ? 'left' : 'right') : cat.facing;
   return { x: at.x, feetY, pose, facing, step: picture };
 }
 
@@ -274,7 +307,7 @@ export function compose(scene: Scene): LifePicture {
   const sofa = sofaPicture(scene, clock);
   const cat = catPicture(scene, clock);
   const table = onTable(scene, clock);
-  // the small table has no room for mugs beside the game or the tray
+  // the table has no room for mugs beside the game or the tray
   const mugs = cups(scene, clock, sofa, pair, { her, him }).filter(
     (cup) => !table || cup.where !== 'table',
   );
@@ -282,7 +315,7 @@ export function compose(scene: Scene): LifePicture {
   const lifted = her.hold === 'teapot' || him.hold === 'teapot';
   const boiling = scene.kettleOn && !lifted;
   const dancing = pair?.pose === 'dance';
-  const playing = pair?.pose === 'playGame' || her.pose === 'type' || him.pose === 'type';
+  const playing = her.pose === 'type' || him.pose === 'type';
   const music = scene.mood !== 'focus' && (scene.music || dancing);
   const loops = boiling || lifted || playing || music || mugs.some((cup) => cup.heat > 0);
   const star = scene.calm || scene.mood === 'focus' ? undefined : starAt(clock);

@@ -45,6 +45,16 @@ export const FLOORS = {
   balcony: { x: 356, w: 94, y: 148, h: 8 },
 };
 
+/** The deck of the rope bridge at x: it hangs through a little between the big tree and the landing. */
+export const BRIDGE = { x0: 6, x1: 27 };
+export function bridgeTop(x: number): number {
+  const s = Math.sin(((x - BRIDGE.x0) / (BRIDGE.x1 - BRIDGE.x0)) * Math.PI);
+  return ROOMS.kitchen.feet + 1 + Math.round(s * 3);
+}
+
+/** The cat's ladder: the middle of the plank from the bridge to its end just above the eave. */
+export const CAT_LADDER = { footX: 21, footY: 151, topX: 30, topY: 82 };
+
 export interface Doorway {
   from: string;
   to: string;
@@ -76,10 +86,17 @@ export const STAIR = {
   hatch: [280, 301] as const,
 };
 
+/** Edge of the roof over the kitchen wing at x, from its eave at 28. */
+export const wingTop = (x: number): number =>
+  x < 54
+    ? Math.round(92 - 23 * ((x - 28) / 26) ** 0.85 - (x < 34 ? (34 - x) * 0.7 : 0))
+    : Math.round(69 - (x - 54) * 0.05);
+
 /** Fire, flue and chimney share one middle line. */
 export const FIRE_X = 162;
 export const SOFA = { x: 216, w: 68, seat: 197 };
-export const CAT_BOOKS = { x: 273, w: 32, top: 186 };
+/** Beside the sofa's right arm, so that the legs of the readers stay free. The cat has a cushion on it. */
+export const COFFEE_TABLE = { x: 253, w: 43, top: 192, cushion: { x: 281, top: 190 } };
 
 /** Outer edge of the main roof at x. */
 export function gableTop(x: number): number {
@@ -339,11 +356,14 @@ export function floorBoards(
   }
 }
 
+/** The rails of a ladder reach this far above the upper floor. */
+export const RAIL_OVER = 7;
+
 /** Two rails and rungs from y1 (top) to y0 (floor), upright, so it always stands where the plan says. */
 export function ladder(
   p: Picture,
   { x, w, y0, y1 }: { x: number; w: number; y0: number; y1: number },
-  over = 7,
+  over = RAIL_OVER,
 ): void {
   for (let y = y1 + 2; y < y0 - 1; y += 5) {
     p.rect(x, y, w, 2, wood[4]);

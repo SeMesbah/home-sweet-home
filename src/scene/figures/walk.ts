@@ -17,7 +17,9 @@ function plain({ who, pose, facing, step, hold, blink }: Look): Layer[] {
   if (pose === 'climb') {
     const { high, low, legs } = CLIMB[who];
     const turn = step % 2 ? mirror : (part: typeof legs) => part;
-    return [turn(legs), BODIES[who].back, turn(high), turn(low), HEADS[who].back].map((part) =>
+    // from step 2 on no rung is left over the head: both hands are at the rails, before the body
+    const hands = step < 2 ? [turn(high), turn(low)] : [low, mirror(low)];
+    return [turn(legs), BODIES[who].back, ...hands, HEADS[who].back].map((part) =>
       layer(part, 'flat'),
     );
   }
@@ -52,6 +54,8 @@ function layersOf(look: Look): { layers: Layer[]; left: boolean } {
     const turned = layers.map((one) => ({ ...one, part: mirror(one.part) }));
     return { layers: facing === 'right' ? turned : layers, left: false };
   }
+  // the one who waves turns to us, or away from us
+  if (pose === 'wave') return { layers: FACING.wave(look), left: false };
   if (pose === 'stretch' || pose === 'lean') return { layers: FACING[pose](look), left };
   const sideOnly = side || NEVER_FRONTAL.includes(pose) || (pose === 'drink' && facing === 'back');
   if (has(SIDE, pose) && sideOnly) return { layers: SIDE[pose](look), left };

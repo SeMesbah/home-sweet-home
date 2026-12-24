@@ -5,6 +5,7 @@
 
 import {
   CAT_LEFT,
+  feetAt,
   LINKS,
   linkLength,
   linkPoints,
@@ -51,7 +52,7 @@ export function release(locks: Locks, id: string): void {
 
 /** Where someone is in the picture, and on a link how it is taken there. */
 export function pointOf(pos: Position): { x: number; feetY: number; by?: Bend['by']; dx?: number } {
-  if (!onLink(pos)) return { x: pos.x, feetY: WALKS[pos.floor].feetY };
+  if (!onLink(pos)) return { x: pos.x, feetY: feetAt(pos.floor, pos.x) };
   const points = linkPoints(LINKS[pos.link]);
   let left = pos.up;
   for (let i = 1; ; i++) {
@@ -71,7 +72,8 @@ export function pointOf(pos: Position): { x: number; feetY: number; by?: Bend['b
   }
 }
 
-export const stepOf = ({ motion, walked, small }: Walker): number =>
+/** The step picture. `motion`: walking along the roof is still a way for climbers. */
+export const stepOf = ({ walked, small }: Walker, motion: Walker['motion']): number =>
   motion === 'walk'
     ? small
       ? Math.floor(walked / CAT_STRIDE) % 4

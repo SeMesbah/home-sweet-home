@@ -7,6 +7,7 @@ import {
   box,
   brass,
   brick,
+  CAT_LADDER,
   DOORS,
   FIRE_X,
   FLOORS,
@@ -20,6 +21,7 @@ import {
   STAIR,
   tile,
   WALLS,
+  wingTop,
   wood,
   type Doorway,
 } from './base';
@@ -65,12 +67,6 @@ export function shingles(
     }
   }
 }
-
-/** Edge of the roof over the kitchen wing. */
-const wingTop = (x: number) =>
-  x < 54
-    ? Math.round(92 - 23 * ((x - 28) / 26) ** 0.85 - (x < 34 ? (34 - x) * 0.7 : 0))
-    : Math.round(69 - (x - 54) * 0.05);
 
 /** Edge of the roof over the right annex. */
 const annexTop = (x: number) =>
@@ -261,6 +257,33 @@ function ivy(p: Picture, x: number, y: number, n: number, dy: number, dx = 0): v
   }
 }
 
+/** Middle of the cat's ladder at the height y. */
+export const catLadderAt = (y: number): number => {
+  const { footX, footY, topX, topY } = CAT_LADDER;
+  return Math.round(footX + ((topX - footX) * (footY - y)) / (footY - topY));
+};
+
+/** A narrow plank with rungs for the cat: it stands on the bridge and leans on the eave. */
+function catLadder(p: Picture): void {
+  const { footY, topY } = CAT_LADDER;
+  for (let y = topY; y < footY; y++) {
+    const x = catLadderAt(y);
+    p.rect(x - 3, y, 7, 1, O);
+    if (y > topY) {
+      p.rect(x - 2, y, 5, 1, wood[3]);
+      p.px(x - 2, y, wood[4]);
+      p.px(x + 2, y, wood[2]);
+    }
+  }
+  for (let y = topY + 4; y < footY - 2; y += 6) {
+    const x = catLadderAt(y);
+    p.rect(x - 7, y - 1, 15, 4, O);
+    p.rect(x - 2, y - 1, 5, 4, wood[2]);
+    p.rect(x - 6, y, 13, 1, wood[4]);
+    p.rect(x - 6, y + 1, 13, 1, wood[3]);
+  }
+}
+
 /** Opening in a floor: the beam is cut, with a trimmer on both sides. */
 export function hatch(p: Picture, a: number, b: number, { y, h }: { y: number; h: number }): void {
   p.rect(a, y - 2, b - a, h + 3, 0x1a0c1c);
@@ -308,6 +331,7 @@ export function frameOfTheHouse(p: Picture): void {
   }
   hatch(p, ...STAIR.hatch, FLOORS.attic);
   drawStair(p);
+  catLadder(p);
   ivy(p, 38, 160, 48, 1);
   ivy(p, 31, 93, 9, 0.1, 1.2);
   ivy(p, 60, 93, 30, 0.03, 1.4);

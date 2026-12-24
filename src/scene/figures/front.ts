@@ -26,6 +26,16 @@ const sleeve = (who: Who, view: View, side: 'Left' | 'Right') =>
 const thing = (piece: Part) => layer(piece, 'thing');
 const viewOf = ({ facing }: Look): View => (facing === 'back' ? 'back' : 'front');
 
+/** The arm on our right: turned round, with its shade on the right again. */
+const SHADE: Record<string, string> = { Y: 'v', r: 'k', s: 'S', S: 's' };
+const otherSide = (arm: Part): Part => {
+  const { at, rows } = mirror(arm);
+  return part(
+    at,
+    rows.map((row) => row.replace(/[YrsS]/g, (c) => SHADE[c] ?? c)),
+  );
+};
+
 /** What the raised hand takes from the shelf; nothing for every other hold. */
 function inHand(who: Who, hold: Hold): Layer[] {
   const { at, rows } = FROM_SHELF[who];
@@ -64,7 +74,7 @@ export const FACING: Record<FrontPose, (look: Look) => Layer[]> = {
       body(who, view),
       flat(ARMS[who].frontLeft),
       ...head(who, view, 0, blink),
-      flat(slide(FRONT[who].wave, sway)),
+      flat(slide(otherSide(FRONT[who].reach), sway)),
     ];
   },
   // front: the forearms on the rail, looking out. back: looking at the sky behind the house

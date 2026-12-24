@@ -5,7 +5,7 @@ import { develop, LightMap } from '../pixels/light';
 import { Picture, type Frame } from '../pixels/picture';
 import { drawFire } from './fireplace';
 import { AMBIENT, drawHouse } from './house';
-import { CAT_BOOKS, lamps, SOFA } from './map';
+import { COFFEE_TABLE, lamps, SOFA } from './map';
 import { drawAtRest } from './living-sheets';
 import { readPng } from './read-png';
 
@@ -20,10 +20,10 @@ function scene(frame: Frame, people = false): Picture[] {
   drawAtRest(behind);
   const figures = new Picture(frame);
   if (people) {
-    const catX = CAT_BOOKS.x + CAT_BOOKS.w / 2;
+    const { x, top } = COFFEE_TABLE.cushion;
     drawCouple(figures, SOFA.x, SOFA.seat);
-    drawCat(figures, catX, CAT_BOOKS.top);
-    drawSnore(figures, catX, CAT_BOOKS.top);
+    drawCat(figures, x, top);
+    drawSnore(figures, x, top);
   }
   return [behind, figures, front];
 }

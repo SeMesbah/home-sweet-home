@@ -178,6 +178,35 @@ const ALONE: Activity[] = [
   ]),
 ];
 
+/** One plays the old game, the other does something of their own meanwhile. Never two at the desk. */
+export const OLD_GAME = 'old-game';
+const plays = step('deskChair', 'type', [60, 110]);
+const game = (name: string, meanwhile: Step[], extra: Extra = {}) =>
+  both(`${OLD_GAME}-and-${name}`, [plays], meanwhile, {
+    theme: OLD_GAME,
+    weight: 0.5,
+    swap: true,
+    ...extra,
+  });
+const besideTheReader = (at: PlaceName): Extra => ({
+  swap: false,
+  catSteps: [stepOf<CatPose>(at, 'sit', [6, 10]), stepOf<CatPose>(at, 'sleep', [50, 90])],
+});
+const GAMES: Activity[] = [
+  game('his-book', [read([70, 120])], besideTheReader('catBesideHim')),
+  {
+    ...game('her-book', [read([70, 120])], besideTheReader('catBesideHer')),
+    roles: [[read([70, 120])], [plays]],
+  },
+  game('flowers', [
+    step('flowers', 'water', [12, 18], { carry: 'wateringCan', hold: 'wateringCan' }),
+    step('rail', 'lean', [40, 70]),
+  ]),
+  game('soup', [step('counter', 'pour', [25, 40]), step('teaPlace', 'stand', [15, 25]), read()]),
+  game('stars', [step('telescope', 'telescope', [30, 50]), step('roundWindow', 'stand', [30, 50])]),
+  game('sky', [step('railRight', 'lean', [50, 90])]),
+];
+
 /** Together. The last step of each is where they stay for a while. */
 const TOGETHER: Activity[] = [
   // she pours: coming from the kitchen she reaches her side of the two without walking past him
@@ -243,12 +272,7 @@ const TOGETHER: Activity[] = [
     ],
     { weight: 3 },
   ),
-  both(
-    'old-game',
-    [step('desk', 'stand', [50, 100], { pair: 'playGame' })],
-    [step('desk', 'stand', [50, 100], { pair: 'playGame' })],
-    { weight: 2.5 },
-  ),
+  ...GAMES,
   both(
     'telescope-for-two',
     [
@@ -307,7 +331,7 @@ const TOGETHER: Activity[] = [
     {
       weight: 1.5,
       swap: true,
-      catSteps: [stepOf<CatPose>('catRug', 'play', [40, 60])],
+      catSteps: [stepOf<CatPose>('catBetween', 'play', [40, 60])],
     },
   ),
 ];
@@ -325,7 +349,7 @@ const doing = (at: PlaceName, pose: CatPose, seconds: readonly [number, number])
   stepOf(at, pose, seconds);
 
 const CAT: Activity[] = [
-  cat('cat-on-the-books', [doing('catOnBooks', 'sleep', [90, 200])], 3),
+  cat('cat-on-the-table', [doing('catOnTable', 'sleep', [90, 200])], 3),
   cat(
     'cat-by-the-fire',
     [doing('catByFire', 'stretch', [4, 6]), doing('catByFire', 'sleep', [80, 180])],

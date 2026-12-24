@@ -28,11 +28,15 @@ export type PersonPose =
   | 'sofaRead'
   | 'sofaDrink';
 
-export type PairPose = 'dance' | 'handOver' | 'hug' | 'stargaze' | 'playGame';
+export type PairPose = 'dance' | 'handOver' | 'hug' | 'stargaze';
 
+/** `walkUp` and `walkDown`: along the edge of the roof. `climbOver`: the end of a ladder. */
 export type CatPose =
   | 'walk'
+  | 'walkUp'
+  | 'walkDown'
   | 'climb'
+  | 'climbOver'
   | 'jump'
   | 'sit'
   | 'sleep'
@@ -104,7 +108,7 @@ export interface LifePicture {
   cat: CatPicture;
   cups: CupPicture[];
   catFood: 0 | 1 | 2;
-  /** What stands on the tea table while a scene lasts; `step` is the picture of the game. */
+  /** What stands on the coffee table while a scene lasts; `step` is the picture of the game. */
   table?: { what: 'biscuits' } | { what: 'game'; step: number };
   kettle: { boiling: boolean; lifted: boolean };
   dancing: boolean;

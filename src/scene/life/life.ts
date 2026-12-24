@@ -5,12 +5,22 @@
 
 import { seededRandom } from '../../core/random';
 import type { Mood } from '../mood';
-import { dayPart, isTrip, named, type Activity, type DayPart, type Step } from './activities';
+import {
+  ACTIVITIES,
+  dayPart,
+  isTrip,
+  named,
+  OLD_GAME,
+  type Activity,
+  type DayPart,
+  type Step,
+} from './activities';
 import {
   live,
   liveCat,
   plan,
   putAt,
+  putCat,
   stepNow,
   isLast,
   type Cat,
@@ -57,7 +67,8 @@ const KETTLE_PATIENCE = 15;
 const KETTLE_AFTER = 40;
 const CUP_GONE = 900;
 /** A break begins with the next of these, so that all are seen; without the timer they come too. */
-export const FEATURED = ['tea-for-you', 'slow-dance', 'old-game', 'telescope-for-two'];
+export const FEATURED = ['tea-for-you', 'slow-dance', OLD_GAME, 'telescope-for-two'];
+const GAMES = ACTIVITIES.filter((a) => a.theme === OLD_GAME);
 /** Where a person would stand over the cat's bowls. */
 const BY_THE_BOWLS = ['counter', 'mugs', 'feeding'];
 
@@ -71,6 +82,7 @@ const occasionOf = (name: string, mood: Mood, share = 0): Occasion => ({
   activity: { name, modes: [mood], who: 'one', roles: [], weight: 1 },
   share,
 });
+const activityOf = ({ activity }: Occasion) => activity.name;
 const KETTLE: Step<PersonPose>[] = [
   { at: 'stove', pose: 'stand', seconds: [2, 2], does: 'kettle' },
   { at: 'stove', pose: 'stand', seconds: [Infinity, Infinity] },
@@ -101,7 +113,7 @@ export function createLife(seed: number): Life {
     walked: 0,
     motion: 'still',
     lift: 0,
-    plan: plan(occasionOf('cat-on-the-books', 'idle'), named('cat-on-the-books').catSteps ?? []),
+    plan: plan(occasionOf('cat-on-the-table', 'idle'), named('cat-on-the-table').catSteps ?? []),
   };
   const scene: Scene = {
     now: 0,
@@ -127,16 +139,20 @@ export function createLife(seed: number): Life {
   let cook: Person | undefined;
   let kettleUntil = 0;
   let featured = Math.floor(random() * FEATURED.length);
+  let lastGame: Activity | undefined;
 
   const catBusyAt = (...places: string[]) => uses(scene.cat.plan.steps, ...places);
 
   function give(who: Person, occasion: Occasion, steps: readonly Step<PersonPose>[]) {
     who.plan = plan(occasion, steps);
     // The warm spot and the keyboard belong to the people again.
-    const sofa = uses(steps, 'sofa') && catBusyAt('catOnSofa');
-    const desk = uses(steps, 'deskChair', 'desk') && catBusyAt('catKeyboard');
+    const sofa = uses(steps, 'sofa') && catBusyAt('catOnSofa', 'catBesideHer', 'catBesideHim');
+    const desk = uses(steps, 'deskChair') && catBusyAt('catKeyboard');
     const bowls = uses(steps, ...BY_THE_BOWLS) && catBusyAt('catBowls', 'catWater');
-    if (sofa || desk || bowls) giveCat(named('cat-on-the-books'));
+    if (sofa || desk || bowls) giveCat(named('cat-on-the-table'));
+    // The board game takes the whole table.
+    if (activityOf(occasion) === 'board-game' && catBusyAt('catOnTable'))
+      giveCat(named('cat-by-the-fire'));
   }
 
   function giveCat(activity: Activity) {
@@ -166,8 +182,15 @@ export function createLife(seed: number): Life {
     return weight;
   };
 
+  /** Another one than last time, so that the other is not always at the same thing. */
+  function nextGame(): Activity {
+    const others = GAMES.filter((a) => a !== lastGame);
+    return (lastGame = others[Math.floor(random() * others.length)] as Activity);
+  }
+
   function featuredScene() {
-    const activity = named(FEATURED[featured++ % FEATURED.length] as string);
+    const name = FEATURED[featured++ % FEATURED.length] as string;
+    const activity = name === OLD_GAME ? nextGame() : named(name);
     people.note(activity);
     start(activity);
   }
@@ -199,8 +222,13 @@ export function createLife(seed: number): Life {
       const steps = a.catSteps ?? [];
       if (a.name === cat.plan.occasion.activity.name) return false;
       if (a.needsMusic && !scene.music && !dancing()) return false;
+      if (
+        uses(steps, 'catOnTable') &&
+        couple.some((p) => activityOf(p.plan.occasion) === 'board-game')
+      )
+        return false;
       if (uses(steps, 'catOnSofa') && couple.some((p) => uses(p.plan.steps, 'sofa'))) return false;
-      if (uses(steps, 'catKeyboard') && couple.some((p) => uses(p.plan.steps, 'deskChair', 'desk')))
+      if (uses(steps, 'catKeyboard') && couple.some((p) => uses(p.plan.steps, 'deskChair')))
         return false;
       // Nobody stands over it while it eats: it eats later.
       if (uses(steps, 'catBowls') && couple.some((p) => uses(p.plan.steps, ...BY_THE_BOWLS)))
@@ -332,7 +360,7 @@ export function createLife(seed: number): Life {
     lastTrip = lastCatTrip = scene.now;
     scene.nextChange = scene.now + between(45, 90);
     const { activity } = cat.plan.occasion;
-    if (isTrip(activity) || !activity.modes.includes('focus')) giveCat(named('cat-on-the-books'));
+    if (isTrip(activity) || !activity.modes.includes('focus')) giveCat(named('cat-on-the-table'));
   }
 
   /** Everyone at once where the mode wants them: at the start, after a pause and without motion. */
@@ -348,9 +376,8 @@ export function createLife(seed: number): Life {
       putAt(who, locks, now);
       if (home(mood, who.id).pose === 'sofaDrink') scene.cups[who.id] ??= now;
     }
-    giveCat(named(mood === 'idle' ? 'cat-by-the-fire' : 'cat-on-the-books'));
-    putAt(cat, locks, now);
-    cat.lift = mood === 'idle' ? 0 : 22;
+    giveCat(named(mood === 'idle' ? 'cat-by-the-fire' : 'cat-on-the-table'));
+    putCat(cat, now);
     if (mood === 'focus' && scene.endingSoon) {
       cook = scene.him;
       give(cook, occasionOf('kettle', 'focus'), KETTLE);

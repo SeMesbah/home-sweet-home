@@ -15,14 +15,13 @@ import type { Flames } from '../life/rhythms';
 import { develop } from '../pixels/light';
 import { Picture, type Frame } from '../pixels/picture';
 import { drawCatCorner, drawFishSign } from './cat-corner';
+import { drawBiscuitTray, drawBoardGame, drawCatCushion, drawTableMugs } from './coffee-table';
 import { drawEmbers, drawFire } from './fireplace';
 import { HOLES } from './frame';
 import { AMBIENT, drawHouse } from './house';
 import { GROUPS, INDOORS, LightGroups, type Levels } from './lighting';
 import { lampsFor, SOFA } from './map';
-import { drawTableMugs } from './sofa';
 import { drawHotSteam, STEAM_AT, steamInHand } from './steam';
-import { drawBiscuitTray, drawBoardGame } from './table-things';
 import { drawKettle, drawNotes, drawRecord, drawScreen, drawShootingStar } from './things';
 
 export { Fade, lightFor } from './lighting';
@@ -74,10 +73,14 @@ function drawThings(p: Picture, { kettle, music, screen, loop }: LifePicture): v
   drawScreen(p, screen, screen === 'game' ? loop : 0);
 }
 
-/** What is on the tea table behind the walkers: a game or biscuits, or the mugs with their steam. */
+/**
+ * What is on the coffee table behind the walkers: a game or biscuits, or the mugs with their steam.
+ * The cat's cushion makes room for the game.
+ */
 function drawTable(p: Picture, life: LifePicture): void {
   const { table } = life;
   if (table?.what === 'game') drawBoardGame(p, table.step);
+  else drawCatCushion(p);
   if (table?.what === 'biscuits') drawBiscuitTray(p);
   const hers = cupOf(life, 'her', 'table');
   const his = cupOf(life, 'him', 'table');
@@ -109,7 +112,8 @@ function throughFloor(p: Picture, x: number, draw: () => void): void {
 function drawTheCat(p: Picture, { cat, catFood }: LifePicture): void {
   const x = Math.round(cat.x);
   const y = Math.round(cat.feetY);
-  if (cat.pose === 'climb') throughFloor(p, x, () => drawCat(p, x, y, cat));
+  if (cat.pose === 'climb' || cat.pose === 'climbOver')
+    throughFloor(p, x, () => drawCat(p, x, y, cat));
   else drawCat(p, x, y, cat);
   if (cat.pose === 'sleep') drawSnore(p, x, y);
   drawCatCorner(p, { food: catFood });

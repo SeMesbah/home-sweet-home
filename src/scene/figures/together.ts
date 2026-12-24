@@ -7,17 +7,16 @@ import { HEADS, part } from './parts';
 import { ARMS, BODIES } from './parts-body';
 import { LEGS, WALK_LEGS } from './parts-legs';
 import { MUG } from './parts-things';
-import { AROUND, DANCE, GIVE, HUG, LEAN_ON } from './parts-together';
-import { face, SIDE, slide, upper } from './side';
+import { AROUND, DANCE, GIVE, HUG } from './parts-together';
+import { face, slide, upper } from './side';
 import { drawPerson } from './walk';
 
 /** Where each of the two stands, seen from the middle between them. */
 export const SPREAD: Record<PairPose, Record<Who, number>> = {
   dance: { her: -8, him: 8 },
-  handOver: { her: -11, him: 11 },
-  hug: { her: -6, him: 6 },
-  stargaze: { her: -8, him: 7 },
-  playGame: { her: -10, him: 10 },
+  handOver: { her: -10, him: 10 },
+  hug: { her: -5, him: 5 },
+  stargaze: { her: -7, him: 6 },
 };
 
 interface Spot {
@@ -96,19 +95,19 @@ function handOver(spot: Spot): void {
   ];
   one(spot, 'handOver', 'him', side('him', false, 0), true);
   one(spot, 'handOver', 'her', [
-    layer(part([18, 19], MUG.her), 'thing'),
+    layer(part([17, 19], MUG.her), 'thing'),
     ...side('her', near === 1, near ? 0 : -2),
   ]);
 }
 
-/** She is seen from behind, he looks over her shoulder, his arms are on her back. 1: breathed in. */
+/** She is seen from behind, he looks over her shoulder, his arm is on her back. 1: breathed in. */
 function hug(spot: Spot): void {
   const up = -(spot.step % 2);
   one(spot, 'hug', 'him', [
     flat(LEGS.him.front),
     flat(BODIES.him.front),
     flat(BODIES.him.front, up),
-    flat(part([15, 19], ['kkko', 'kkko', 'kkxo']), up),
+    flat(HUG.under, up),
     flat(HEADS.him.front, up),
     flat(part([5, 11], ['.ss....ss.', 'ess....sse', '.ee....ee.']), up),
   ]);
@@ -122,7 +121,7 @@ function hug(spot: Spot): void {
       up,
     ),
   ]);
-  one(spot, 'hug', 'him', [flat(HUG.under, up), flat(HUG.over, up)]);
+  one(spot, 'hug', 'him', [flat(HUG.over, up)]);
 }
 
 /** Seen from behind: her head on his shoulder, his arm around her. */
@@ -142,34 +141,11 @@ function stargaze(spot: Spot): void {
   one(spot, 'stargaze', 'him', [flat(AROUND)]);
 }
 
-/** He sits at the keyboard, she bends towards the screen with a hand on his shoulder. */
-function playGame(spot: Spot): void {
-  const { step } = spot;
-  one(
-    spot,
-    'playGame',
-    'him',
-    SIDE.type({ who: 'him', pose: 'type', facing: 'right', step, hold: 'nothing', blink: false }),
-  );
-  one(spot, 'playGame', 'her', [
-    flat(LEGS.her.right),
-    layer(
-      slide(BODIES.her.right, (j) => Math.max(0, 3 - Math.floor(j / 3))),
-      'body',
-      0,
-      2,
-    ),
-    ...face('her', 4, 3 + (step % 2), false),
-    layer(LEAN_ON.her, 'body', 0, 2),
-  ]);
-}
-
 const PAIRS: Record<PairPose, (spot: Spot) => void> = {
   dance,
   handOver,
   hug,
   stargaze,
-  playGame,
 };
 
 export interface PairLook {

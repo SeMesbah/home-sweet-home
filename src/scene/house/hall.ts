@@ -1,4 +1,4 @@
-/** The big room. From left to right: fireplace, sofa under the bookcases, arched window with the cat's books, stair. */
+/** The big room. From left to right: fireplace, sofa under the bookcases, coffee table under the arched window, stair. */
 
 import type { Lamp } from '../pixels/light';
 import { mix, type Colour, type Picture } from '../pixels/picture';
@@ -7,7 +7,7 @@ import {
   box,
   brass,
   caseHeight,
-  CAT_BOOKS,
+  COFFEE_TABLE,
   FIRE_X,
   floorBoards,
   lantern,
@@ -16,15 +16,15 @@ import {
   random,
   ROOMS,
   roomShell,
-  shadow,
   SOFA,
   wood,
   type Random,
 } from './base';
+import { drawCoffeeTable } from './coffee-table';
 import { drawFireplace } from './fireplace';
-import { drawSofa, drawTeaTable, TABLE } from './sofa';
+import { drawSofa } from './sofa';
 
-const { x0, x1, ceil, feet, back } = ROOMS.hall;
+const { x0, x1, ceil, feet } = ROOMS.hall;
 
 export const WINDOW = { x: 266, r: 17, top: 131, middle: 143, bottom: 168 };
 
@@ -43,9 +43,9 @@ export const places = {
   fire: { x: FIRE_X, y: feet },
   sofaLeft: { x: SOFA.x - 10, y: SOFA.seat },
   sofaRight: { x: SOFA.x + 10, y: SOFA.seat },
-  teaTable: { x: TABLE.x + TABLE.w / 2, y: TABLE.top },
+  coffeeTable: { x: COFFEE_TABLE.x + COFFEE_TABLE.w / 2, y: COFFEE_TABLE.top },
   archedWindow: { x: WINDOW.x, y: feet },
-  catBooks: { x: CAT_BOOKS.x + CAT_BOOKS.w / 2, y: CAT_BOOKS.top },
+  catCushion: { x: COFFEE_TABLE.cushion.x, y: COFFEE_TABLE.cushion.top },
   shelves: { x: 210, y: feet },
 };
 
@@ -129,23 +129,6 @@ function archedWindow(p: Picture): void {
   }
 }
 
-function catBooks(p: Picture): void {
-  const { x, w, top } = CAT_BOOKS;
-  shadow(p, x + w / 2, back + 1, w / 2 + 4, 2.5, 0.6);
-  const pile = [
-    [back - 4, 0, w, 0x3a4c88],
-    [back - 9, 2, w - 3, 0x2f6a58],
-    [back - 14, 0, w - 1, 0x8c2e38],
-  ] as const;
-  for (const [y, a, b, c] of pile) {
-    box(p, x + a, y, b, 4, c, 1);
-    p.rect(x + a + b - 5, y + 1, 5, 2, 0xe6d8b8);
-    p.rect(x + a + 3, y, 1, 4, brass[2]);
-    p.rect(x + a + 6, y, 1, 4, brass[2]);
-  }
-  box(p, x + 1, top, w - 3, 4, 0xc9974a, 2);
-}
-
 /** Small landscape on a nail, between the window and the door. */
 function picture(p: Picture): void {
   box(p, 321, 126, 14, 11, brass[2], 0);
@@ -176,8 +159,7 @@ export function drawBehind(p: Picture, { overFire = true }: { overFire?: boolean
     bookcase(p, random(42), x, BAND.y, w, rows, BAND.rh, 0.12);
   }
   drawSofa(p);
-  drawTeaTable(p);
-  catBooks(p);
+  drawCoffeeTable(p);
 }
 
 export const lamps: readonly Lamp[] = [
@@ -224,7 +206,7 @@ export const lamps: readonly Lamp[] = [
     color: 0x6a90ff,
     power: 0.42,
   },
-  { room: 'hall', name: 'cat', x: 288, y: 186, rx: 42, ry: 32, color: 0xffe0b8, power: 0.66 },
+  { room: 'hall', name: 'cat', x: 282, y: 187, rx: 42, ry: 32, color: 0xffe0b8, power: 0.66 },
   {
     room: 'hall',
     name: 'stair lantern',

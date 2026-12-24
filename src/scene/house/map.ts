@@ -4,7 +4,18 @@ import type { Lamp } from '../pixels/light';
 import type { Frame } from '../pixels/picture';
 import * as attic from './attic';
 import * as balcony from './balcony';
-import { caseHeight, CAT_BOOKS, ROOMS, SOFA } from './base';
+import {
+  bridgeTop,
+  BRIDGE,
+  CAT_LADDER,
+  caseHeight,
+  COFFEE_TABLE,
+  LADDERS,
+  RAIL_OVER,
+  ROOMS,
+  SOFA,
+  STAIR,
+} from './base';
 import * as cellar from './cellar';
 import * as computer from './computer';
 import * as frame from './frame';
@@ -14,7 +25,7 @@ import * as music from './music';
 import * as outside from './outside';
 import { wideLamps } from './wide/outside-wide';
 
-export { CAT_BOOKS, DOORS, FLOORS, LADDERS, ROOMS, SOFA, STAIR } from './base';
+export { COFFEE_TABLE, DOORS, FLOORS, LADDERS, ROOMS, SOFA, STAIR } from './base';
 
 export type RoomName = keyof typeof ROOMS;
 export type Facing = 'left' | 'right' | 'front' | 'back';
@@ -41,7 +52,11 @@ export const WALKS: Record<FloorId, Walk> = {
 };
 
 /** Only the cat goes out: through the kitchen's open side onto the bridge, this far to the left. */
-export const CAT_LEFT = 18;
+export const CAT_LEFT = CAT_LADDER.footX + 1;
+
+/** The line of the feet at x. Only the bridge is not level. */
+export const feetAt = (floor: FloorId, x: number): number =>
+  floor === 'kitchen' && x < BRIDGE.x1 ? bridgeTop(x) : WALKS[floor].feetY;
 
 /** A ladder, the stair with its hatch, or the cat's way from the bridge over the roof edge. */
 export type LinkId = 'kitchenLadder' | 'balconyLadder' | 'stair' | 'catRoof';
@@ -53,6 +68,8 @@ export interface Link {
   /** x at the foot and at the top. */
   footX: number;
   topX: number;
+  /** The line where its rails end: no hand or paw finds anything above it. */
+  railTop: number;
   /** A way with bends: the points between foot and top, and how one gets to each. */
   via?: readonly Bend[];
   /** How one gets from the last bend to the top. */
@@ -62,36 +79,49 @@ export interface Link {
 export interface Bend {
   x: number;
   y: number;
-  /** How the cat moves on the stretch that ends here. */
-  by: 'walk' | 'climb' | 'jump';
+  /** How the cat moves on the stretch that ends here. `slope`: walking along the edge of the roof. */
+  by: 'walk' | 'climb' | 'slope';
 }
 
 export const LINKS: Record<LinkId, Link> = {
-  kitchenLadder: { lower: 'ground', upper: 'kitchen', footX: 112, topX: 112 },
-  balconyLadder: { lower: 'ground', upper: 'balcony', footX: 430, topX: 430 },
+  kitchenLadder: {
+    lower: 'ground',
+    upper: 'kitchen',
+    footX: 112,
+    topX: 112,
+    railTop: LADDERS.kitchen.y1 - RAIL_OVER,
+  },
+  balconyLadder: {
+    lower: 'ground',
+    upper: 'balcony',
+    footX: 430,
+    topX: 430,
+    railTop: LADDERS.balcony.y1 - RAIL_OVER,
+  },
   // along the steps, bending early enough to come up straight through the opening in the attic floor
   stair: {
     lower: 'ground',
     upper: 'attic',
     footX: 333,
     topX: 289,
+    railTop: STAIR.y1 - 1,
     via: [
-      { x: 313, y: 163, by: 'climb' },
+      { x: 311, y: 163, by: 'climb' },
       { x: 296, y: 135, by: 'climb' },
       { x: 291, y: 112, by: 'climb' },
     ],
   },
-  // from the bridge up the lantern post, a jump to the eave, then along the roof
+  // from the bridge up its own ladder, over the eave onto the tiles, then along the roof
   catRoof: {
     lower: 'kitchen',
     upper: 'roof',
     footX: CAT_LEFT,
     topX: 63,
+    railTop: CAT_LADDER.topY,
     via: [
-      { x: 7, y: 150, by: 'walk' },
-      { x: 7, y: 108, by: 'climb' },
-      { x: 33, y: 87, by: 'jump' },
-      { x: 52, y: 72, by: 'walk' },
+      { x: 30, y: 92, by: 'climb' },
+      { x: 38, y: 88, by: 'slope' },
+      { x: 53, y: 78, by: 'slope' },
     ],
     last: 'walk',
   },
@@ -101,7 +131,7 @@ export const LINKS: Record<LinkId, Link> = {
 export function linkPoints(link: Link): readonly Bend[] {
   const { lower, upper, footX, topX, via = [], last = 'climb' } = link;
   return [
-    { x: footX, y: WALKS[lower].feetY, by: 'walk' },
+    { x: footX, y: feetAt(lower, footX), by: 'walk' },
     ...via,
     { x: topX, y: WALKS[upper].feetY, by: last },
   ];
@@ -135,12 +165,20 @@ export interface Place {
   facing: Facing;
   /** The line of the feet, or of the seat, when it is not the floor. */
   seat?: number;
+  /** The cat takes off this far beside the place, so that it jumps up onto it and not through it. */
+  from?: number;
 }
 
 const at = (floor: FloorId, x: number, facing: Facing, seat?: number): Place =>
   seat === undefined ? { floor, x, facing } : { floor, x, facing, seat };
+/** Up on something, where only the cat goes. */
+const up = (floor: FloorId, x: number, facing: Facing, seat: number, from: number): Place => ({
+  ...at(floor, x, facing, seat),
+  from,
+});
 
-const bookTop = CAT_BOOKS.top;
+/** Beside the right end of the coffee table. */
+const TABLE_END = COFFEE_TABLE.x + COFFEE_TABLE.w + 8;
 /** Top of the small record case in the music room. */
 const RECORD_CASE = ROOMS.music.back - caseHeight(3, 11);
 
@@ -148,39 +186,39 @@ export const PLACES = {
   // hall
   sofaHer: at('ground', SOFA.x - 10, 'front', SOFA.seat),
   sofaHim: at('ground', SOFA.x + 10, 'front', SOFA.seat),
-  fire: at('ground', 178, 'left'),
-  // kneeling at the pile of books beside the tea table
-  books: at('ground', 268, 'right'),
+  fire: at('ground', 176, 'left'),
+  // kneeling at the end of the coffee table, to take a book from under it
+  books: at('ground', TABLE_END, 'left'),
   besideSofa: at('ground', 182, 'right'),
   window: at('ground', 266, 'back'),
   byWindow: at('ground', 254, 'front'),
-  cushionLeft: at('ground', 242, 'right'),
-  cushionRight: at('ground', 281, 'left'),
+  // on the floor at both ends of the coffee table, their feet in front of its legs
+  cushionLeft: at('ground', COFFEE_TABLE.x - 7, 'right'),
+  cushionRight: at('ground', COFFEE_TABLE.x + COFFEE_TABLE.w + 7, 'left'),
   rugLeft: at('ground', 154, 'right'),
   // music corner
   recordShelf: at('ground', 60, 'back'),
-  gramophone: at('ground', 111, 'left'),
+  gramophone: at('ground', 108, 'left'),
   danceFloor: at('ground', 61, 'front'),
   // computer corner
+  // the one chair at the computer
   deskChair: at('ground', computer.places.deskChair.x, 'right'),
-  // the middle of the two who play together: she stands, he sits on the chair
-  desk: at('ground', 356, 'right'),
   deskShelf: at('ground', 398, 'back'),
   // kitchen
   // for stirring
   counter: at('kitchen', kitchen.places.counter.x, 'right'),
   mugs: at('kitchen', 64, 'back'),
   // where the tea is poured
-  teaPlace: at('kitchen', 98, 'left'),
+  teaPlace: at('kitchen', 95, 'left'),
   // beside the stove, so that stove and kettle stay in sight; right of it is the ladder
   stove: at('kitchen', 74, 'right'),
-  oven: at('kitchen', 98, 'left'),
-  feeding: at('kitchen', 62, 'left'),
+  oven: at('kitchen', 96, 'left'),
+  feeding: at('kitchen', 60, 'left'),
   // balcony
   rail: at('balcony', 384, 'front'),
   railRight: at('balcony', 414, 'back'),
   railMiddle: at('balcony', 430, 'back'),
-  flowers: at('balcony', 396, 'right'),
+  flowers: at('balcony', 398, 'right'),
   // attic
   atticShelf: at('attic', attic.places.shelf.x, 'back'),
   atticBooks: at('attic', 188, 'back'),
@@ -189,21 +227,26 @@ export const PLACES = {
   roundWindow: at('attic', attic.places.roundWindow.x, 'back'),
   atticCushion: at('attic', attic.places.readingCushion.x, 'front'),
   // for the cat alone
-  catOnBooks: at('ground', CAT_BOOKS.x + CAT_BOOKS.w / 2, 'front', bookTop),
+  catOnTable: up('ground', COFFEE_TABLE.cushion.x, 'front', COFFEE_TABLE.cushion.top, 24),
   catByFire: at('ground', 186, 'left'),
   catOnSofa: at('ground', SOFA.x, 'front', SOFA.seat),
+  // beside the one who reads alone
+  catBesideHer: at('ground', SOFA.x + 13, 'left', SOFA.seat),
+  catBesideHim: at('ground', SOFA.x - 13, 'right', SOFA.seat),
   catRug: at('ground', 240, 'right'),
+  // between the two on their cushions, in front of the table
+  catBetween: at('ground', 275, 'right'),
   catWindow: at('ground', 266, 'back'),
-  catKeyboard: at('ground', 386, 'right', computer.places.computer.y),
-  catRecords: at('ground', 58, 'front', RECORD_CASE),
+  catKeyboard: up('ground', 386, 'right', computer.places.computer.y, -14),
+  catRecords: up('ground', 58, 'front', RECORD_CASE, 16),
   catMusic: at('ground', 70, 'right'),
   catStudy: at('ground', 412, 'left'),
   catBowls: at('kitchen', 56, 'left'),
   catWater: at('kitchen', 67, 'left'),
   catKitchen: at('kitchen', 92, 'right'),
-  catBridge: at('kitchen', CAT_LEFT, 'right', 152),
+  catBridge: at('kitchen', CAT_LEFT, 'right'),
   catRoof: at('roof', 63, 'left'),
-  catRail: at('balcony', 431, 'left', 133),
+  catRail: up('balcony', 431, 'left', 133, -13),
   catAttic: at('attic', 228, 'back'),
   catCushion: at('attic', attic.places.readingCushion.x, 'front'),
 } satisfies Record<string, Place>;

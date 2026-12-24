@@ -62,7 +62,7 @@ const standing = ({ who, blink }: Look, shut = blink): Layer[] => [
 const thing = (piece: Part, dx = 0, dy = 0) => layer(piece, 'thing', dx, dy);
 
 export type SidePose =
-  'pour' | 'type' | 'telescope' | 'drink' | 'wind' | 'water' | 'wave' | 'crouch' | 'sitFloor';
+  'pour' | 'type' | 'telescope' | 'drink' | 'wind' | 'water' | 'crouch' | 'sitFloor';
 
 export const SIDE: Record<SidePose, (look: Look) => Layer[]> = {
   pour: (look) => {
@@ -72,11 +72,11 @@ export const SIDE: Record<SidePose, (look: Look) => Layer[]> = {
     if (hold !== 'teapot') {
       return [...standing(look), thing(either(BOWL, step)), layer(ARM[who].up, 'body', n - 1, 1)];
     }
-    const mug = thing(part([29, 17], MUG[who]));
+    const mug = thing(part([26, 17], MUG[who]));
     return [...standing(look), mug, thing(either(TEA, step)), thing(KETTLE), layer(POUR[who])];
   },
   type: ({ who, step, blink }) => [
-    layer(TYPE[who].far, 'body', 3 - (step % 2), step % 2),
+    layer(TYPE[who].far, 'body', 4 - (step % 2), step % 2),
     upper(who, 1, 3, 7),
     layer(SEATED[who], 'flat'),
     ...face(who, 1, 3, blink),
@@ -99,22 +99,13 @@ export const SIDE: Record<SidePose, (look: Look) => Layer[]> = {
   wind: (look) => [
     ...standing(look),
     thing(either(CRANK, look.step)),
-    look.step % 2 ? layer(GIVE[look.who], 'body', 1, -2) : layer(ARM[look.who].up, 'body', 0, 1),
+    look.step % 2 ? layer(GIVE[look.who], 'body', 0, -2) : layer(ARM[look.who].up),
   ],
   water: (look) => [
     ...standing(look),
     thing(CAN, 0, look.step % 2),
     thing(either(DROPS, look.step)),
     layer(ARM[look.who].up, 'body', 0, look.step % 2),
-  ],
-  wave: (look) => [
-    ...standing(look),
-    layer(
-      slide(POUR[look.who], (j) => (look.step % 2 && j < 4 ? 1 : 0)),
-      'body',
-      1,
-      2,
-    ),
   ],
   crouch: ({ who, step, hold, blink }) => {
     const given = GIVEN[hold];

@@ -41,7 +41,7 @@ describe('the cat that moves', () => {
     expect(drawn(16, 28, { pose: 'sit' }).glows).not.toContain(1);
   });
 
-  it('sleeps as the cat on the books does', () => {
+  it('sleeps as the cat in the picture of the house does', () => {
     const before = new Picture(FRAME);
     drawSleeper(before, 16, 28);
     expect(drawn(16, 28, { pose: 'sleep' }).colour).toEqual(before.colour);

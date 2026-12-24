@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Facing, Hold, PairPose, PersonPose, Who } from '../life/picture';
 import { readPng } from '../house/read-png';
-import { TABLE } from '../house/sofa';
-import { drawBiscuitTray, drawBoardGame } from '../house/table-things';
+import { COFFEE_TABLE as TABLE } from '../house/base';
+import { drawBiscuitTray, drawBoardGame } from '../house/coffee-table';
 import { Picture } from '../pixels/picture';
 import { drawPose } from './poses';
 import { drawOnSofa } from './sofa-one';
@@ -10,7 +10,7 @@ import { drawPair } from './together';
 import { drawPerson, type PersonLook } from './walk';
 
 const WHO: readonly Who[] = ['her', 'him'];
-const PAIRS: readonly PairPose[] = ['dance', 'handOver', 'hug', 'stargaze', 'playGame'];
+const PAIRS: readonly PairPose[] = ['dance', 'handOver', 'hug', 'stargaze'];
 const CELL = { w: 48, h: 48, columns: 10 };
 
 /** The main poses, one cell each. */

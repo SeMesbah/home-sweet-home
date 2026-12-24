@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readPng } from '../house/read-png';
+import type { Who } from '../life/picture';
 import { Picture } from '../pixels/picture';
 import { drawPerson, type PersonLook } from './walk';
 
@@ -44,5 +45,38 @@ describe('the two on their way', () => {
       return c >= 0 && (x < 0 || x >= 22 || y < 0 || y >= 43);
     });
     expect(outside).toEqual([]);
+  });
+
+  it('have arms that reach from the shoulder to the hip, never above the hair or far to a side', () => {
+    const FLOOR = 60;
+    const reach = (who: Who, look: PersonLook) => {
+      const p = new Picture({ left: 0, top: 0, width: 80, height: 70 });
+      drawPerson(p, who, 40, FLOOR, look);
+      const seen = [...p.colour.keys()].filter((i) => (p.colour[i] ?? -1) >= 0);
+      return {
+        height: FLOOR - Math.floor((seen[0] ?? 0) / 80),
+        side: Math.max(...seen.map((i) => Math.abs((i % 80) - 40))),
+      };
+    };
+    const poses = [
+      'climb',
+      'reach',
+      'stretch',
+      'wave',
+      'lean',
+      'type',
+      'crouch',
+      'sitFloor',
+    ] as const;
+    for (const who of ['her', 'him'] as const) {
+      const { height } = reach(who, { facing: 'front' });
+      for (const pose of poses)
+        for (const facing of ['left', 'right', 'front', 'back'] as const)
+          for (const step of [0, 1, 2, 3]) {
+            const arm = reach(who, { pose, facing, step });
+            expect(arm.height, `${who} ${pose} ${facing}`).toBeLessThanOrEqual(height);
+            expect(arm.side, `${who} ${pose} ${facing}`).toBeLessThanOrEqual(15);
+          }
+    }
   });
 });

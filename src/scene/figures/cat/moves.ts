@@ -1,6 +1,6 @@
-/** The cat in motion, eating and drinking. Same colours, head and size as asleep on the books. */
+/** The cat in motion, eating and drinking. Same colours, head and size as asleep. */
 
-import { build, done, leg, outlined, stamp, tail } from './build';
+import { build, done, leg, outlined, stamp, tail, type Shape } from './build';
 import { AWAKE, BEHIND, DOWN } from './heads';
 
 const TRUNK = [
@@ -67,6 +67,54 @@ export const walk = GAIT.map(([nf, ff, nb, fb], n) => {
   );
 });
 
+/** How much higher the roof is for every pixel uphill. */
+const SLOPE = 0.5;
+
+/**
+ * Walking along the edge of the roof, up (to the left) or down: legs and trunk follow the tiles, the
+ * head stays upright. The lower paws are in the last row.
+ */
+const slope = (uphill: boolean) => {
+  // the column of the paw that is lowest, and how far everything else is above it
+  const low = uphill ? 25 : 11;
+  const rise = (x: number) => Math.round((uphill ? x - low : low - x) * SLOPE);
+  const along =
+    (shape: Shape): Shape =>
+    (put) =>
+      shape((x, y, c) => put(x, y + rise(x), c));
+  const up = (x: number) => rise(x);
+  return GAIT.map(([nf, ff, nb, fb], n) => {
+    const sway = SWAY[n] ?? 0;
+    const legOn = (x: number, [step, high]: Paw, c: string, wide: number) =>
+      leg(x, 20 + up(x + step), 26 - high + up(x + step), step, c, wide);
+    return build(
+      outlined(
+        tail(
+          uphill
+            ? [
+                [26, 18],
+                [29, 16],
+                [30 + sway, 12],
+                [28 + sway, 9],
+              ]
+            : [
+                [25, 12],
+                [28, 10],
+                [29 + sway, 7],
+                [28 + sway, 4],
+              ],
+        ),
+      ),
+      outlined(legOn(15, ff, 'C', 2), legOn(22, fb, 'C', 2)),
+      outlined(along(stamp(TRUNK, 12, 17)), legOn(12, nf, 'c', 3), legOn(23, nb, 'c', 3)),
+      done(AWAKE, 3, 12 + up(uphill ? 13 : 12)),
+    );
+  });
+};
+
+export const walkUp = slope(true);
+export const walkDown = slope(false);
+
 /** Shoulders low, hind legs straight. */
 const BENT = [
   '.......ccGGGGc.',
@@ -118,18 +166,29 @@ const BACK = [
   'ccccccccCCC',
   '.ccccccCCC.',
 ];
-const ARM = ['.cc...', 'cccc..', 'cccc..', '.cccc.', '.ccccc', '..cccc', '...ccc'];
-const OTHER_ARM = ARM.map((row) => [...row].reverse().join(''));
+/** A front leg behind head and back: the paw in row `paw`, on the rail or the end of a rung. */
+const FRONT_LEGS = [10, 20] as const;
+const reach = (x: number, paw: number): Shape =>
+  stamp(['.c.', ...Array.from({ length: Math.max(2, 16 - paw) }, () => 'ccc')], x, paw);
 
-/** Up or down a ladder: the paws alternate, the tail hangs. */
-export const climb = [0, 1].map((s) =>
+/** From behind on a ladder: front paws in these rows, the hind legs in turn, the tail hangs. */
+const onLadder = (left: number, right: number, s: number) =>
   build(
-    outlined(stamp(ARM, 7, 9 + s * 3), stamp(OTHER_ARM, 20, 12 - s * 3)),
+    outlined(reach(FRONT_LEGS[0], left)),
+    outlined(reach(FRONT_LEGS[1], right)),
     outlined(stamp(BACK, 11, 14), leg(11, 22, 25 - s * 2, -1), leg(19, 22, 23 + s * 2, 1)),
     outlined(tail([[16, 22], [16, 25], s ? [18, 27] : [14, 27]])),
-    done(BEHIND, 10, 6),
-  ),
-);
+    done(BEHIND, 10, 7),
+  );
+
+/** Up or down a ladder: one paw is always further up than the other. */
+export const climb = [onLadder(2, 6, 0), onLadder(6, 2, 1)];
+
+/**
+ * The end of a ladder: no rung is left over its head. It holds on to the top, and that comes nearer:
+ * beside the ears, beside the cheeks, then in front of its chest, where one does not see the paws.
+ */
+export const climbOver = [onLadder(6, 6, 1), onLadder(10, 10, 0), onLadder(14, 14, 1)];
 
 const COILED = [
   '........cccc...',

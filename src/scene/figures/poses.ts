@@ -121,9 +121,9 @@ export const HIS_MUG_UP = [
   '.oppBBBbppo.',
   '.oppBBBbpPo.',
   '.oppooooPPo.',
-  '.oppo..oPPo.',
-  '.oppo..oPPo.',
-  '..oPo..oPo..',
+  '.oKko..okko.',
+  '.oKko..okko.',
+  '..oko..oko..',
   '..ooo..ooo..',
 ];
 

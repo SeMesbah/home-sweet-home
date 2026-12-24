@@ -50,30 +50,28 @@ export const MUG: Record<Who, readonly string[]> = {
 
 /** The running tea, two pictures. */
 export const TEA: readonly [Part, Part] = [
-  part([31, 13], ['TT', 'tT', 'TT', 'tT', 'TT']),
-  part([31, 13], ['tT', 'TT', 'tT', 'TT', 'tT']),
+  part([28, 15], ['TT', 'tT', 'TT', 'tT']),
+  part([28, 15], ['tT', 'TT', 'tT', 'TT']),
 ];
 
 export const KETTLE: Part = part(
-  [21, 4],
+  [17, 9],
   [
-    '..oooo.......',
-    '.oBBBBobo....',
-    'oBo..obBo....',
-    'oBooocCcco...',
-    '.oocChhccco..',
-    '.ocCChcccckoo',
-    '.occccccckkko',
-    '.occccckkoCko',
-    '..ookkoo.oko.',
-    '....oo....o..',
+    '..oooo........',
+    '.oBBBBoo......',
+    'oBo.ocCcoo....',
+    'oBoochhccco...',
+    'oBocChcccckoo.',
+    'oBo.occccckkko',
+    'oBo..oookkoCko',
+    '.o......oo.oo.',
   ],
 );
 
 /** Stirring, two pictures. */
 export const BOWL: readonly [Part, Part] = [
   part(
-    [17, 14],
+    [14, 14],
     [
       '....W....',
       '....W....',
@@ -86,7 +84,7 @@ export const BOWL: readonly [Part, Part] = [
     ],
   ),
   part(
-    [17, 14],
+    [14, 14],
     [
       '.....W...',
       '....W....',
@@ -101,7 +99,7 @@ export const BOWL: readonly [Part, Part] = [
 ];
 
 export const CAN: Part = part(
-  [18, 12],
+  [16, 14],
   [
     '..ooo.........',
     '.oB.Boo.......',
@@ -115,14 +113,14 @@ export const CAN: Part = part(
 );
 
 export const DROPS: readonly [Part, Part] = [
-  part([29, 19], ['u..u', '.u..', '...U', 'U.u.', '..U.']),
-  part([29, 19], ['.u..', 'u..u', '..U.', '.u.U', 'U...']),
+  part([27, 21], ['u..u', '.u..', '...U', 'U.u.', '..U.']),
+  part([27, 21], ['.u..', 'u..u', '..U.', '.u.U', 'U...']),
 ];
 
 /** The crank of the gramophone: handle up, handle down. */
 export const CRANK: readonly [Part, Part] = [
-  part([20, 14], ['bB..', '.oB.', '..oB']),
-  part([20, 17], ['..oB', '.oB.', 'bB..', 'b...']),
+  part([17, 14], ['bB..', '.oB.', '..oB']),
+  part([17, 18], ['..oB', '.oB.', 'bB..', 'b...']),
 ];
 
 export const CUSHION: Part = part(
@@ -150,8 +148,8 @@ export const REST_CUSHION: Part = part(
 
 /** The book that is being taken from the shelf. */
 export const FROM_SHELF: Record<Who, Part> = {
-  her: part([-8, 5], ['.oooo.', 'oDDDio', 'oDDDio', 'obbDio', 'oDDDio', 'oddDio', '.oooo.']),
-  him: part([-9, 4], ['.oooo.', 'oDDDio', 'oDDDio', 'obbDio', 'oDDDio', 'oddDio', '.oooo.']),
+  her: part([-6, 7], ['.oooo.', 'oDDDio', 'oDDDio', 'obbDio', 'oDDDio', 'oddDio', '.oooo.']),
+  him: part([-8, 8], ['.oooo.', 'oDDDio', 'oDDDio', 'obbDio', 'oDDDio', 'oddDio', '.oooo.']),
 };
 
 export const RING: Part = part(
@@ -347,7 +345,7 @@ export const CARRIED: Record<Carried, { front: Part; side: Part }> = {
 export const GIVEN: Partial<Record<Hold, readonly Part[]>> = {
   log: [
     part(
-      [17, 24],
+      [15, 24],
       [
         '.oooooooooooo.',
         'oWWWWwWWWWWoio',
@@ -360,7 +358,7 @@ export const GIVEN: Partial<Record<Hold, readonly Part[]>> = {
   ],
   catFood: [
     part(
-      [16, 21],
+      [14, 21],
       [
         '..ooooo...',
         '.oiiiiIo..',
@@ -376,7 +374,7 @@ export const GIVEN: Partial<Record<Hold, readonly Part[]>> = {
       ],
     ),
     part(
-      [16, 21],
+      [14, 21],
       [
         '..ooooo...',
         '.oiiiiIo..',
@@ -394,7 +392,7 @@ export const GIVEN: Partial<Record<Hold, readonly Part[]>> = {
   ],
   tray: [
     part(
-      [17, 24],
+      [15, 24],
       [
         '..oEEooEEo..',
         '.oEeeEoeeEo.',

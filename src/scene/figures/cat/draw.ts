@@ -4,13 +4,16 @@ import type { CatPose, Facing } from '../../life/picture';
 import type { Picture } from '../../pixels/picture';
 import { CAT_COLOURS, HIGH, WIDE } from './build';
 import { EDGE, gaze, moonlit } from './gaze';
-import { climb, drink, eat, jump, walk } from './moves';
+import { climb, climbOver, drink, eat, jump, walk, walkDown, walkUp } from './moves';
 import { play, sit, sleep, stretch, wash } from './rests';
 
 /** The pictures of each pose, in the order of the steps. */
 export const CAT_POSES: Readonly<Record<CatPose, readonly (readonly string[])[]>> = {
   walk,
+  walkUp,
+  walkDown,
   climb,
+  climbOver,
   jump,
   sit,
   sleep,

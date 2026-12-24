@@ -2,7 +2,20 @@
 
 import type { Lamp } from '../pixels/light';
 import type { Picture } from '../pixels/picture';
-import { box, brass, leaf, O, pick, random, ROOMS, rr, wood, type Random } from './base';
+import {
+  box,
+  brass,
+  BRIDGE,
+  bridgeTop,
+  leaf,
+  O,
+  pick,
+  random,
+  ROOMS,
+  rr,
+  wood,
+  type Random,
+} from './base';
 
 function sky(p: Picture, R: Random): void {
   p.gradient(0, 0, 480, 230, 0x0b0e2c, 0x35477e, 11);
@@ -99,14 +112,14 @@ function pine(p: Picture, cx: number, base: number, h: number, w: number): void 
 /** Rope bridge from the big tree. Its planks lie on the kitchen's feet line and end on a small landing. */
 function bridge(p: Picture): void {
   const deck = ROOMS.kitchen.feet + 1;
-  const end = 27;
+  const { x0, x1: end } = BRIDGE;
   // tree trunk that carries the far end, and its lamp
   p.rect(1, 143, 12, 74, O);
   p.rect(2, 143, 10, 74, wood[0]);
   p.rect(3, 143, 3, 74, wood[1]);
-  for (let x = 6; x < end; x++) {
-    const s = Math.sin(((x - 6) / (end - 6)) * Math.PI);
-    const y = deck + Math.round(s * 3);
+  for (let x = x0; x < end; x++) {
+    const s = Math.sin(((x - x0) / (end - x0)) * Math.PI);
+    const y = bridgeTop(x);
     if (x % 5) {
       p.rect(x, y, 1, 3, wood[3]);
       p.px(x, y, wood[4]);

@@ -20,21 +20,9 @@ export const CAT_EATS = {
 /** Outside: where it sits (middle, soles), where it looks, and the way there. */
 export const SKY_PLACES = {
   // out of the kitchen through the open left side, over the landing, onto the rope bridge
-  bridge: { x: 18, y: 152, facing: 'right' },
-  // from the bridge up the lantern post
-  roof: {
-    x: 63,
-    y: 71,
-    facing: 'left',
-    points: [
-      { x: 18, y: 152, pose: 'walk' },
-      { x: 7, y: 150, pose: 'climb' },
-      { x: 7, y: 108, pose: 'climb' },
-      { x: 33, y: 87, pose: 'jump' },
-      { x: 52, y: 72, pose: 'walk' },
-      { x: 63, y: 71, pose: 'gaze' },
-    ],
-  },
+  bridge: { x: 22, y: 151, facing: 'right' },
+  // from the bridge up its ladder and over the eave
+  roof: { x: 63, y: 71, facing: 'left' },
   // up the study ladder, out of the hatch, one jump up between flower box and post
   balconyRail: { x: 431, y: 133, facing: 'left' },
 } as const;

@@ -72,6 +72,11 @@ function faults({ her, him, cups, pair }: LifePicture): string[] {
   }
   if (her.pose === 'climb' && him.pose === 'climb' && linkAt(her) === linkAt(him))
     found.push(`two on the ${linkAt(her)}`);
+  // one chair, one player: nobody else stands at the desk, though someone may walk past
+  const player = [her, him].find((one) => one.pose === 'type');
+  const other = player === her ? him : her;
+  if (player && !['walk', 'climb'].includes(other.pose) && other.feetY === player.feetY)
+    if (Math.abs(other.x - player.x) < 30) found.push(`${other.pose} beside the one who plays`);
   if (new Set(cups.map((c) => c.who)).size !== cups.length) found.push('two cups in one hand');
   for (const cup of cups) {
     if (cup.where === 'hand' && !pair && (cup.who === 'her' ? her : him).hold !== 'mug')
@@ -125,7 +130,7 @@ function simulate(seed: number, startHour: number, hours = 8): Seen {
         if (walking[id] === 90) say(`${id} walks for ever`);
 
         const here = (feetY === 208 || feetY === 205 || feetY === 197) && x >= 131 && x < 349;
-        // The cat on the books or the keyboard is still where it was.
+        // The cat on the table or the keyboard is still where it was.
         const hall = id === 'cat' ? here || (x >= 131 && x < 349 && feetY > 150) : here;
         if (mood === 'focus' && inHall[id] && !hall && pose !== 'jump' && name !== 'kettle') {
           const kind = id === 'cat' ? 'cat' : 'people';
@@ -351,7 +356,7 @@ const shown = ({ her, him, pair }: LifePicture): string[] => {
       ? ['tea']
       : []),
     ...(pair?.pose === 'dance' ? ['dance'] : []),
-    ...(pair?.pose === 'playGame' || one((p) => p.pose === 'type') ? ['computer'] : []),
+    ...(one((p) => p.pose === 'type') ? ['computer'] : []),
     ...(one((p) => p.pose === 'telescope') ? ['telescope'] : []),
   ];
 };

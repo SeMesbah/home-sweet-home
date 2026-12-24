@@ -257,7 +257,22 @@ export const WALK_LEGS: Record<Who, readonly Part[]> = {
 export const CLIMB: Record<Who, Record<'high' | 'low' | 'legs', Part>> = {
   her: {
     // high: the hand on the rail above the hair; low: the elbow of the other arm. Mirrored for the second picture.
-    high: part([3, -2], ['.oo.', 'osSo', 'osSo', 'oyvo', 'oYyo', 'oYyo', 'oYyo', 'oYyo', 'oYyo']),
+    high: part(
+      [-1, 11],
+      [
+        '...ooo.',
+        '..osSo.',
+        '..osSo.',
+        '.oyvo..',
+        'oYyo...',
+        'oYyo...',
+        'oYyyo..',
+        '.oYyyo.',
+        '..oYyyo',
+        '...oYyy',
+        '....oyy',
+      ],
+    ),
     low: part([15, 16], ['oo..', 'yvo.', 'yyvo', 'yyvo', 'yyvo', 'yvo.', 'oo..']),
     legs: part(
       [4, 27],
@@ -277,7 +292,22 @@ export const CLIMB: Record<Who, Record<'high' | 'low' | 'legs', Part>> = {
     ),
   },
   him: {
-    high: part([3, -5], ['.oo.', 'osSo', 'osSo', 'osSo', 'osSo', 'osSo', 'osSo', 'osSo', 'osSo']),
+    high: part(
+      [-1, 11],
+      [
+        '...ooo..',
+        '..osSo..',
+        '..osSo..',
+        '.ossSo..',
+        'ossSo...',
+        'ossSo...',
+        'okxko...',
+        'orkkko..',
+        '.orkkko.',
+        '..orkkkk',
+        '...okkkk',
+      ],
+    ),
     low: part([15, 17], ['oo...', 'kko..', 'kkko.', 'kkkxo', 'okSSo', '.oSSo', '..oo.']),
     legs: part(
       [4, 27],

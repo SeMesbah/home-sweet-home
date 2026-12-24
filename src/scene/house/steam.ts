@@ -114,8 +114,8 @@ export function drawHotSteam(
  * while they are not lifted for a sip.
  */
 export const STEAM_AT = {
-  tableHis: { x: 257, y: 191, lean: 0 },
-  tableHers: { x: 266, y: 191, lean: 0 },
+  tableHis: { x: 257, y: 187, lean: 0 },
+  tableHers: { x: 266, y: 187, lean: 0 },
   restHer: { x: 210, y: 197, lean: -5 },
   restHis: { x: 225, y: 196, lean: 6 },
   idleHer: { x: 206, y: 198, lean: -6 },

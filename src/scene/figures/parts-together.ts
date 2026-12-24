@@ -21,7 +21,7 @@ export const DANCE: Record<Who, { near: Part; far: Part }> = {
         '.vv.......',
       ],
     ),
-    far: part([27, 17], ['oo.', 'sso', 'sSo']),
+    far: part([20, 19], ['oo.', 'sso', 'sSo']),
   },
   him: {
     near: part(
@@ -36,7 +36,7 @@ export const DANCE: Record<Who, { near: Part; far: Part }> = {
         '.oo........',
       ],
     ),
-    far: part([28, 23], ['oo.', 'Sso', 'Sso', 'oo.']),
+    far: part([20, 23], ['oo.', 'Sso', 'Sso', 'oo.']),
   },
 };
 
@@ -44,71 +44,25 @@ export const DANCE: Record<Who, { near: Part; far: Part }> = {
 export const GIVE: Record<Who, Part> = {
   her: part(
     [9, 19],
-    [
-      'vYyv........',
-      'vYyyvoo.....',
-      'vYyyyyyooo..',
-      '.vvyyyyyvsso',
-      '...oovvvvsSo',
-      '........ooo.',
-    ],
+    ['vYyv......', 'vYyyvo....', 'vYyyyyooo.', '.vyyyyysso', '..vvvvvsSo', '.......oo.'],
   ),
   him: part(
     [8, 19],
-    [
-      'orkko........',
-      'orkkkoo......',
-      'okkkkxsooo...',
-      '.okkxsssssso.',
-      '..oooSSSSsSo.',
-      '.....oooooo..',
-    ],
+    ['orkko......', 'orkkkoo....', 'okkkkxoooo.', '.okkxssssso', '..ooosSSsSo', '.....ooooo.'],
   ),
 };
 
-/** His arms on her back, seen from behind her. At the canvas of him. */
+/** His arm on her back, seen from behind her, and the other one in front of him. At the canvas of him. */
 export const HUG: Record<'over' | 'under', Part> = {
   over: part(
-    [-6, 19],
-    [
-      '...........oookkk..',
-      '......oooosskkkkkko',
-      '..oosssssssskkkkkko',
-      '.ossssssSSSSxkkkxo.',
-      '.oSSSSooooooooooo..',
-      '..oooo.............',
-    ],
+    [-5, 19],
+    ['.....oookk..', '..ooossxkkko', '.osssssxkkko', '.oSSSSSoxxo.', '..ooooo.oo..'],
   ),
-  under: part([-8, 24], ['.ooo.....', 'osssooo..', 'oSssssSo.', '.ooSSSSo.', '...oooo..']),
+  under: part([13, 19], ['..kkko', '..kkko', '.okkxo', 'osSSo.', 'osSo..', '.oo...']),
 };
 
 /** His arm around her, seen from behind. At the canvas of him. */
 export const AROUND: Part = part(
-  [-14, 18],
-  [
-    '................ook',
-    '............oookkkk',
-    '.........ooskkkkkkk',
-    '.....ooosssskkkkkx.',
-    '..oossssssSSoxxxo..',
-    '.ossssSSSoooooo....',
-    '.oSSSooo...........',
-    '..ooo..............',
-  ],
+  [-6, 18],
+  ['......ook', '...oookkk', '.oosskkkk', 'osssskkkx', 'oSSSooxx.', '.ooo..oo.'],
 );
-
-/** Her hand on the shoulder of the one who sits. */
-export const LEAN_ON: Record<'her', Part> = {
-  her: part(
-    [11, 17],
-    [
-      '.........ooo.',
-      '......ooossso',
-      '..vvvooyvvsSo',
-      '.vYYYYyyvvoo.',
-      'vYyyyyyvvo...',
-      'vyyyvvoo.....',
-      '.vvv.........',
-    ],
-  ),
-};

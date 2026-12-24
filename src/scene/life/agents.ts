@@ -8,7 +8,9 @@ import { advance, arrived, release, type Locks, type Walker } from './ways';
 
 /** Nobody waits longer than this for the other. */
 export const PATIENCE = 45;
-const JUMP_SPEED = 60;
+const JUMP_SPEED = 70;
+/** It crouches this long before it takes off. */
+const CROUCH = 0.25;
 
 /** One go of an activity. Both of a shared one have the same. */
 export interface Occasion {
@@ -43,6 +45,10 @@ export interface Person extends Agent<PersonPose> {
 export interface Cat extends Agent<CatPose> {
   /** Height above the floor, on furniture. */
   lift: number;
+  /** What it is on, or jumps onto or down from. */
+  perch?: Place | undefined;
+  /** It takes off when this moment has come. */
+  leaps?: number | undefined;
 }
 
 export const plan = <Pose>(occasion: Occasion, steps: readonly Step<Pose>[]): Plan<Pose> => ({
@@ -130,6 +136,23 @@ export function live(
   next(person);
 }
 
+const takeOff = ({ x, from = 0 }: Place) => x + from;
+
+/** One moment of a jump, up onto the perch or down to where it takes off. */
+function leap(cat: Cat, perch: Place, up: boolean, now: number, dt: number): void {
+  const { from = 0 } = perch;
+  cat.motion = 'still';
+  if (from) cat.facing = from > 0 === up ? 'left' : 'right';
+  cat.leaps ??= now + CROUCH;
+  if (now < cat.leaps) return;
+  const height = heightOf(perch);
+  const move = JUMP_SPEED * dt;
+  cat.lift = up ? Math.min(height, cat.lift + move) : Math.max(0, cat.lift - move);
+  cat.pos = { floor: perch.floor, x: perch.x + from * (1 - cat.lift / height) };
+  if (cat.lift === (up ? height : 0)) cat.leaps = undefined;
+  if (cat.lift === 0) cat.perch = undefined;
+}
+
 /** The cat also jumps up and down, and needs no lock. */
 export function liveCat(
   cat: Cat,
@@ -140,18 +163,25 @@ export function liveCat(
   const { plan } = cat;
   const step = stepNow(cat);
   const to = placeOf(step, cat.id);
-  const there = arrived(cat, to);
-  const aim = there ? heightOf(to) : 0;
-  if (cat.lift !== aim) {
-    cat.motion = 'still';
-    const move = JUMP_SPEED * dt;
-    cat.lift = Math.abs(aim - cat.lift) <= move ? aim : cat.lift + Math.sign(aim - cat.lift) * move;
+  if (cat.perch && cat.perch !== to) {
+    leap(cat, cat.perch, false, now, dt);
+    return;
+  }
+  if (cat.lift !== (cat.perch ? heightOf(cat.perch) : 0)) {
+    leap(cat, to, true, now, dt);
     return;
   }
   if (plan.at === undefined) {
-    if (!there) {
-      advance(cat, to, dt, {});
-      return;
+    if (!cat.perch) {
+      const start = { floor: to.floor, x: takeOff(to) };
+      if (!arrived(cat, start)) {
+        advance(cat, start, dt, {});
+        return;
+      }
+      if (heightOf(to)) {
+        cat.perch = to;
+        return;
+      }
     }
     cat.motion = 'still';
     cat.facing = step.facing ?? to.facing;
@@ -165,6 +195,15 @@ export function liveCat(
 
 export const heightOf = ({ floor, seat }: Place): number =>
   seat === undefined ? 0 : WALKS[floor].feetY - seat;
+
+/** The cat straight at its last step, on the furniture if that is where it is. */
+export function putCat(cat: Cat, now: number): void {
+  putAt(cat, {}, now);
+  const place = placeOf(stepNow(cat), cat.id);
+  cat.lift = heightOf(place);
+  cat.perch = cat.lift ? place : undefined;
+  cat.leaps = undefined;
+}
 
 /** Puts someone straight at the last step, as if long there. */
 export function putAt<Pose>(agent: Agent<Pose>, locks: Locks, now: number): void {

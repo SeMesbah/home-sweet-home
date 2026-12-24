@@ -1,25 +1,10 @@
-/** Red sofa, rug and the small tea table. The seat is 11 above the feet line. */
+/** Red sofa and rug. The seat is 11 above the feet line. */
 
 import type { Picture } from '../pixels/picture';
-import {
-  box,
-  brass,
-  mix,
-  O,
-  pick,
-  ROOMS,
-  rr,
-  shadow,
-  SOFA,
-  wine,
-  wood,
-  type Colours5,
-} from './base';
+import { box, brass, O, pick, ROOMS, rr, shadow, SOFA, wine, type Colours5 } from './base';
 
 const { back } = ROOMS.hall;
 const vel: Colours5 = [0x2c0b20, 0x4c122c, 0x6e1c34, 0x94283a, 0xbc4248];
-
-export const TABLE = { x: 253, w: 17, top: 196 };
 
 export function drawSofa(p: Picture): void {
   const { x: cx, w, seat } = SOFA;
@@ -69,52 +54,4 @@ export function drawSofa(p: Picture): void {
       if (y < 182 || i % 2) p.px(i, y, pick(knit, Math.floor((y + (i % 2)) / 3) % 4));
     }
   }
-}
-
-/** Beside the right arm, so that the legs of the readers stay free. */
-export function drawTeaTable(p: Picture): void {
-  shadow(p, TABLE.x + TABLE.w / 2, back + 1, 11, 2, 0.5);
-  const { x, w, top } = TABLE;
-  for (const a of [x + 2, x + w - 4]) {
-    p.rect(a - 1, top + 2, 4, back - top - 1, O);
-    p.rect(a, top + 2, 2, back - top - 2, wood[2]);
-    p.rect(a, top + 2, 1, back - top - 2, wood[4]);
-  }
-  box(p, x, top, w, 2, wood[4], 0);
-  p.rect(x + 3, top + 5, w - 6, 1, wood[2]);
-  drawPlate(p);
-}
-
-/** The plate between the mugs. */
-function drawPlate(p: Picture): void {
-  const { x, top } = TABLE;
-  p.rect(x + 6, top - 1, 5, 1, 0xe8dcc4);
-  p.rect(x + 7, top - 2, 3, 1, 0xd89a50);
-}
-
-/** s: the side of the handle. */
-function mug(p: Picture, a: number, c: number, s: number): void {
-  const { top } = TABLE;
-  box(p, a, top - 5, 4, 4, c, 0);
-  p.rect(a + 2, top - 4, 2, 3, mix(c, 0x140a30, 0.25));
-  const handle = s > 0 ? a + 5 : a - 2;
-  p.px(handle, top - 4, c);
-  p.px(handle, top - 2, c);
-  p.px(handle + s, top - 3, c);
-  p.rect(a, top - 5, 4, 1, 0x4a1e18);
-}
-
-/** The middle of each mug and the row of its rim: where its steam rises. */
-export const TABLE_MUGS = {
-  his: { x: TABLE.x + 4, y: TABLE.top - 5 },
-  hers: { x: TABLE.x + TABLE.w - 4, y: TABLE.top - 5 },
-};
-
-/** The mugs that stand on the table: his is the cream one, hers the teal one. */
-export function drawTableMugs(p: Picture, { hers, his }: { hers: boolean; his: boolean }): void {
-  const { x, w } = TABLE;
-  if (his) mug(p, x + 2, 0xe8dcc4, -1);
-  if (hers) mug(p, x + w - 6, 0x3f8a80, 1);
-  // the plate lies in front of their edges
-  drawPlate(p);
 }

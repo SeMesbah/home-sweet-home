@@ -6,8 +6,8 @@
 import type { drawCat } from '../figures/cat/draw';
 import { Picture, type Frame } from '../pixels/picture';
 import type { drawCatCorner, drawFishSign } from './cat-corner';
+import { drawCatCushion, drawTableMugs } from './coffee-table';
 import { readPng } from './read-png';
-import { drawTableMugs } from './sofa';
 import type { drawHotSteam } from './steam';
 import {
   drawKettle,
@@ -60,8 +60,9 @@ export function stored(path: URL): Int32Array {
   );
 }
 
-/** The movable things when nothing happens: both mugs on the table, no steam, no music. */
+/** The movable things when nothing happens: cushion and both mugs on the table, no steam, no music. */
 export function drawAtRest(p: Picture): void {
+  drawCatCushion(p);
   drawTableMugs(p, { hers: true, his: true });
   drawKettle(p);
   drawRecord(p);
@@ -80,6 +81,9 @@ export const CAT_FRAMES = [
   ['stretch', 1],
   ['play', 2],
   ['gaze', 2],
+  ['climbOver', 3],
+  ['walkUp', 4],
+  ['walkDown', 4],
 ] as const;
 
 export const catCells = (draw: typeof drawCat): Cell[] =>
