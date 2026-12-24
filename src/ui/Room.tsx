@@ -45,6 +45,11 @@ function devicePixels(entry: ResizeObserverEntry, ratio: number): [number, numbe
   return [Math.round(width), Math.round(height)];
 }
 
+/** What phone.css keeps free for the timer under the couple, in screen pixels. */
+function footOf(box: Element, ratio: number): number {
+  return (parseFloat(getComputedStyle(box).getPropertyValue('--foot')) || 0) * ratio;
+}
+
 /** Draws with the clock of the window it is shown in, so the floating copy keeps moving when this tab is hidden. */
 export function Room(props: RoomProps) {
   const { mood, host, framing, onView, motion, breath } = props;
@@ -61,10 +66,10 @@ export function Room(props: RoomProps) {
     if (!box || !picture) return;
     // The observer of the tab would sleep while the tab is hidden, so each window uses its own.
     const { ResizeObserver: Observer } = host as Window & typeof globalThis;
-    const observer = new Observer(([entry]) => {
-      if (!entry) return;
+    let size: [number, number] = [0, 0];
+    const refit = () => {
       const ratio = host.devicePixelRatio;
-      const [width, height] = devicePixels(entry, ratio);
+      const [width, height] = size;
       if (!width || !height) return;
       const fit: Stage['fit'] = (size) => {
         // Setting a size empties the canvas, so it is only done for a new one and drawn at once.
@@ -78,18 +83,28 @@ export function Room(props: RoomProps) {
         repaint.current?.();
         return;
       }
-      const next = viewFor(width, height, framing);
+      const next = viewFor(width, height, framing, undefined, footOf(box, ratio));
       target.current = next;
       fit(next);
       repaint.current?.();
       onView?.(next);
+    };
+    const observer = new Observer(([entry]) => {
+      if (!entry) return;
+      size = devicePixels(entry, host.devicePixelRatio);
+      refit();
     });
     try {
       observer.observe(box, { box: 'device-pixel-content-box' });
     } catch {
       observer.observe(box);
     }
-    return () => observer.disconnect();
+    // A phone turned round can keep the size of the page and still get its notch on another side.
+    host.addEventListener('resize', refit);
+    return () => {
+      observer.disconnect();
+      host.removeEventListener('resize', refit);
+    };
   }, [host, framing, onView]);
 
   useEffect(() => {

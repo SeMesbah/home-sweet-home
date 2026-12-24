@@ -1,0 +1,357 @@
+/*
+ * Phones. Held upright, the whole page is turned by a quarter, so that the wide house fills the
+ * screen. #root (style.css) is the page: everything in it asks for the size of #root and not for
+ * that of the window. The long line after @media is the one in src/app/phone.ts.
+ */
+
+/* Read by Room: what has to stay free for the timer under the couple. */
+@property --foot {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+#root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+@media (pointer: coarse) and (max-width: 600px) and (orientation: portrait) {
+  /* The top of the phone is the left side of the page: turn the phone to the left to look at it. */
+  :root:not([data-typing]) #root {
+    position: fixed;
+    top: 0;
+    left: 100%;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    transform-origin: 0 0;
+    transform: rotate(90deg);
+    --safe-top: env(safe-area-inset-right, 0px);
+    --safe-right: env(safe-area-inset-bottom, 0px);
+    --safe-bottom: env(safe-area-inset-left, 0px);
+    --safe-left: env(safe-area-inset-top, 0px);
+  }
+  /*
+   * Chrome's own slider takes a finger that goes across the screen, which is where the turned page
+   * scrolls. Without touches on its inner parts it leaves that to the page. Along it: phone.ts.
+   */
+  :root:not([data-typing]) input[type='range'] {
+    touch-action: pan-x;
+  }
+  :root:not([data-typing]) input[type='range']::-webkit-slider-container {
+    pointer-events: none;
+  }
+  /* While someone types the page stands upright in what the keyboard leaves free (phone.ts). */
+  :root[data-typing] #root {
+    position: fixed;
+    top: var(--seen-top, 0);
+    left: 0;
+    width: 100%;
+    height: var(--seen-height, 100dvh);
+  }
+  :root[data-typing] :is(.corner, .side) {
+    display: none;
+  }
+  :root[data-typing] .home {
+    padding-top: calc(10px + var(--safe-top));
+  }
+}
+
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+  /* A finger that pulls a slider down the turned page must not reload it. */
+  html,
+  body {
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .page {
+    padding: calc(24px + var(--safe-top)) calc(16px + var(--safe-right))
+      calc(64px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  }
+
+  /* Everything a finger has to hit. */
+  #root :is(button, select, summary, .check, .choices label > span, .custom input) {
+    min-height: 44px;
+  }
+  #root :is(button, .choices label > span) {
+    min-width: 44px;
+  }
+  #root :is(.choices label > span, summary) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #root summary {
+    justify-content: flex-start;
+  }
+  #root summary::before {
+    content: '▸';
+    width: 1em;
+  }
+  #root [open] > summary::before {
+    content: '▾';
+  }
+  #root input[type='range'] {
+    height: 44px;
+  }
+  #root :is(.volume, .slider) {
+    min-height: 44px;
+  }
+  .lookback a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* Safari zooms into fields with smaller letters. */
+  #root textarea {
+    font-size: 16px;
+  }
+  #root .numbers.long {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  /* Lying: turned, or held sideways. About 844 x 390 and often less. */
+  @container page (orientation: landscape) {
+    .home {
+      --foot: calc(48px + var(--safe-bottom));
+      gap: 4px;
+      padding: calc(58px + var(--safe-top)) var(--safe-right) calc(2px + var(--safe-bottom))
+        var(--safe-left);
+    }
+    /* While you breathe there are no buttons above. */
+    .home:not(:has(> .corner)) {
+      padding-top: calc(6px + var(--safe-top));
+    }
+    .corner {
+      top: calc(8px + var(--safe-top));
+      right: calc(10px + var(--safe-right));
+      gap: 12px;
+    }
+
+    /* One line under the couple. How you feel moves up into the free corner of the sky. */
+    .timerbar {
+      position: static;
+      display: grid;
+      /* The clock is in the middle, and moves aside only when three buttons need the room. */
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px;
+    }
+    .timerbar button {
+      white-space: nowrap;
+    }
+    .side.right {
+      grid-column: 3;
+      display: flex;
+      flex-wrap: nowrap;
+    }
+    .side.left {
+      position: absolute;
+      top: calc(8px + var(--safe-top));
+      left: calc(10px + var(--safe-left));
+      display: flex;
+      flex-wrap: nowrap;
+    }
+    .timerbar .bar {
+      width: auto;
+      height: 44px;
+      margin: 0;
+      padding: 0 14px;
+    }
+    .timerbar .bar.running {
+      column-gap: 14px;
+    }
+    .timerbar .bar .clock {
+      font-size: 34px;
+      line-height: 32px;
+    }
+    .timerbar .bar :is(h2, .round) {
+      font-size: 18px;
+    }
+    .timerbar .progress {
+      min-width: max(100%, 72px);
+      margin-top: 3px;
+    }
+    .timerbar .bar.idle {
+      gap: 14px;
+      padding-left: 0;
+      border: 0;
+      box-shadow:
+        0 0 0 2px var(--brass),
+        0 0 0 4px var(--edge-night);
+    }
+    .timerbar .bar.idle .primary {
+      border: 0;
+      box-shadow: none;
+    }
+
+    /* A panel takes the place of the buttons above it. It has its own way to close. */
+    [data-panel] :is(.corner, .side, .above) {
+      display: none;
+    }
+    .home[data-panel] {
+      padding-top: calc(6px + var(--safe-top));
+    }
+    .frame {
+      margin-right: 18px;
+    }
+    .game-menu {
+      width: min(560px, 100% - 36px);
+      padding: 8px 12px;
+    }
+    .entries ul {
+      columns: 2;
+      column-gap: 8px;
+    }
+    .entries li {
+      break-inside: avoid;
+    }
+    .entry {
+      font-size: 22px;
+    }
+    .menu-foot {
+      grid-template-columns: 1fr;
+      gap: 2px;
+      margin-top: 6px;
+      padding-top: 6px;
+      font-size: 14px;
+    }
+    .settings-menu {
+      width: min(780px, 100% - 36px);
+      grid-template:
+        'tabs content' auto
+        'close content' 1fr / 150px minmax(0, 1fr);
+    }
+    .settings-menu::before {
+      grid-area: 1 / 1 / 3 / 2;
+    }
+    .tabs {
+      grid-auto-flow: row;
+      padding: 0;
+    }
+    .tabs button,
+    .settings-menu > .close {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 0 8px 0 12px;
+      font-size: 22px;
+    }
+    .tabs button[aria-selected='true'] {
+      box-shadow: inset 4px 0 var(--gold);
+    }
+    .settings-menu > .close {
+      align-self: end;
+    }
+    .settings-menu > .close span {
+      display: inline;
+    }
+    .settings-menu > [role='tabpanel'] {
+      gap: 12px;
+      padding: 12px 16px;
+    }
+
+    /* What is asked stands beside the couple and reaches from the upper buttons to the timer. */
+    .above:not(.aside) {
+      margin-bottom: auto;
+    }
+    .above .dialogue {
+      margin: 8px;
+      padding: 8px 10px;
+    }
+    .above .portrait {
+      display: none;
+    }
+    .above .talk .card {
+      gap: 6px;
+    }
+    .above .talk h3,
+    .above .breather .guide {
+      min-height: 0;
+      padding-right: 0;
+    }
+    .above .talk h3 {
+      display: block;
+      font-size: 24px;
+    }
+
+    /* Four buttons in one line of the narrowest box. */
+    .above .breather .card-actions {
+      gap: 6px;
+    }
+    #root .above .breather .card-actions button {
+      padding-inline: 7px;
+      font-size: 18px;
+    }
+
+    /* Name, pages and "Close" share one line, so that more is left to read. */
+    .frame.sheet {
+      display: grid;
+      grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+      gap: 8px 12px;
+      width: min(860px, 100% - 36px);
+      margin: 8px auto;
+      padding: 8px 6px 8px 12px;
+    }
+    .sheet > header {
+      display: contents;
+    }
+    .sheet h2 {
+      align-self: center;
+      font-size: 24px;
+    }
+    .sheet > header > button {
+      grid-area: 1 / 3;
+      margin-right: 6px;
+    }
+    .sheet > nav {
+      grid-area: 1 / 2;
+      flex-wrap: nowrap;
+      gap: 8px;
+      padding: 0;
+      border: 0;
+    }
+    .sheet > .sheet-body {
+      grid-area: 2 / 1 / 3 / 4;
+    }
+  }
+
+  /* The shortest phones, and others while the bars of the browser show. */
+  @container page (orientation: landscape) and (max-width: 700px) {
+    .timerbar {
+      gap: 8px;
+      padding: 0 6px;
+    }
+    .side.right {
+      gap: 8px;
+    }
+    #root .timerbar .side.right button {
+      padding-inline: 9px;
+    }
+    .timerbar .bar.running {
+      grid-template-areas: 'phase clock';
+      column-gap: 10px;
+      padding: 0 9px;
+    }
+    .timerbar :is(.round, .progress) {
+      display: none;
+    }
+    .sheet:has(> nav) h2 {
+      display: none;
+    }
+    .sheet > nav {
+      grid-column: 1 / 3;
+      gap: 6px;
+    }
+    #root .sheet > :is(nav, header) > button {
+      padding-inline: 6px;
+      font-size: 18px;
+      white-space: nowrap;
+    }
+  }
+}

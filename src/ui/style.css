@@ -28,6 +28,13 @@
 body {
   margin: 0;
 }
+/* The page. Phones held upright show it turned, so what lies in it asks for its size (`page`). */
+#root {
+  height: 100vh;
+  height: 100dvh;
+  overflow: auto;
+  container: page / size;
+}
 h1,
 h2,
 p,

@@ -52,14 +52,14 @@ export function YourData(props: {
       const current = { ...nook.getState().settings, lastExportAt: now };
       const settings = [{ ...current, id: 'app', createdAt: now, schemaVersion: 3 }];
       const file = JSON.stringify({ ...backup, settings });
-      download(`nook-backup-${today()}.json`, 'application/json', file);
+      download(`home-sweet-home-backup-${today()}.json`, 'application/json', file);
       nook.change({ lastExportAt: now });
       return '';
     });
   const exportCsv = () =>
     run(async () => {
       const csv = checkInsCsv(await nook.db.checkInsSince(0));
-      download(`nook-check-ins-${today()}.csv`, 'text/csv', csv);
+      download(`home-sweet-home-check-ins-${today()}.csv`, 'text/csv', csv);
       return '';
     });
   const importJson = (file: File) =>

@@ -153,6 +153,7 @@ const SCREENS = [
   { width: 1280, height: 593, ratio: 1.5 },
   { width: 813, height: 914, ratio: 1 },
   { width: 640, height: 629, ratio: 1.5 },
+  // as narrow as a phone, but with a mouse: nothing is turned
   { width: 390, height: 844, ratio: 3 },
 ];
 

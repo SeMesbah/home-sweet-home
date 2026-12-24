@@ -99,3 +99,22 @@ describe('the view of the house', () => {
     }
   });
 });
+
+/** What phones keep free under the feet, in device pixels at a ratio of 3. */
+const PHONE_FOOT = 48 * 3;
+
+describe('the view on a phone that lies on its side', () => {
+  it.each([
+    [2532, 1170, 5],
+    [2400, 1080, 5],
+    [1992, 1170, 4],
+    [1920, 1080, 4],
+    // keeping five here would cost the round window under the roof
+    [2532, 1071, 4],
+  ])('draws %i x %i at %i and leaves room for the timer', (width, height, scale) => {
+    const view = viewFor(width, height, 'page', undefined, PHONE_FOOT);
+    expect(view.scale).toBe(scale);
+    expect((FLOOR - view.top) * view.scale + PHONE_FOOT).toBeLessThanOrEqual(height);
+    expect(view.top).toBeLessThanOrEqual(26);
+  });
+});

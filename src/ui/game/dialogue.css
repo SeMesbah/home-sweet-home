@@ -397,7 +397,7 @@
   color: var(--gold);
 }
 /* On a narrow screen the answers need the whole width: the cat sits in the corner. */
-@media (max-width: 480px) {
+@container page (max-width: 480px) {
   .above .dialogue {
     position: relative;
   }

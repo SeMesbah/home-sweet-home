@@ -34,6 +34,14 @@ const NARROW = { width: 400, centre: 242, rows: 340 };
 /** The lowest row a very low window shows: the floor and the boards under it. */
 const BELOW_FLOOR = 220;
 
+/** The row under the feet of the couple. Nothing of the page may lie above it there. */
+const FEET = 212;
+/**
+ * A low phone may lose this much of the picture at the top, the tip of the roof and the chimney,
+ * so that the house can stay large. If more would be cut, the house gets smaller instead.
+ */
+const ROOF_CUT = 26;
+
 /** Share of the spare height that goes above the core. The rest is earth, under the timer. */
 const ABOVE = 0.35;
 
@@ -48,12 +56,16 @@ export interface View {
   top: number;
 }
 
-/** `room`: another room than the hall, for the close view. */
+/**
+ * `room`: another room than the hall, for the close view. `foot`: the height that phones need for
+ * the timer under the feet of the couple, in the same pixels as the size.
+ */
 export function viewFor(
   deviceWidth: number,
   deviceHeight: number,
   framing: Framing,
   room?: Area,
+  foot = 0,
 ): View {
   const core = room ?? CORE[framing];
   const lowest = room ? room.y + room.height : BELOW_FLOOR;
@@ -63,18 +75,21 @@ export function viewFor(
     framing === 'page' &&
     deviceWidth / (whole + 1) >= NARROW.width &&
     deviceHeight / (whole + 1) >= NARROW.rows;
-  const scale = narrow ? whole + 1 : whole;
+  /** The first row of the picture that leaves the foot free. */
+  const above = (scale: number) => Math.ceil(FEET + foot / scale - deviceHeight / scale);
+  const smaller = foot > 0 && whole > 1 && above(whole) > ROOF_CUT;
+  const scale = narrow ? whole + 1 : smaller ? whole - 1 : whole;
   const centre = narrow ? NARROW.centre : core.x + core.width / 2;
   const width = Math.max(1, Math.ceil(deviceWidth / scale));
   const height = Math.max(1, Math.ceil(deviceHeight / scale));
   // A window too low for the core loses the roof, never the floor the couple sit on.
-  const top =
+  const usual =
     height < core.height ? lowest - height : Math.round(core.y + (core.height - height) * ABOVE);
   return {
     scale,
     width,
     height,
     left: Math.round(centre - width / 2),
-    top,
+    top: foot > 0 ? Math.max(usual, above(scale)) : usual,
   };
 }

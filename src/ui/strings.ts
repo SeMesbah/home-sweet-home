@@ -4,7 +4,7 @@ const SKY_WEATHERS = { clear: '', rain: ' in the rain', snow: ' in falling snow'
 
 /** Every text the user sees, in one place, so that other languages can be added. */
 export const text = {
-  appName: 'Nook',
+  appName: 'Home Sweet Home',
   phase: { focus: 'Focus', break: 'Break', longBreak: 'Long break' },
   hint: {
     focus: 'One thing at a time.',
@@ -115,11 +115,11 @@ export const text = {
       body: 'Your long break has started. Step away for a while.',
     },
   },
-  slept: 'Your computer was asleep when the round ended, so the session stopped.',
-  otherTab: 'Nook is already open in another tab.',
+  slept: 'Your device was asleep when the round ended, so the session stopped.',
+  otherTab: 'Home Sweet Home is already open in another tab.',
   useThisTab: 'Use this tab',
   newSounds:
-    'Nook has new sounds, so your running sound test has ended. Its ratings are kept, and you can start a new one any time.',
+    'Home Sweet Home has new sounds, so your running sound test has ended. Its ratings are kept, and you can start a new one any time.',
   notSaved: 'Your last change could not be saved. Check that this browser allows site data.',
   today: 'Today',
   todayFocus: (rounds: number, minutes: number) =>
@@ -133,7 +133,7 @@ export const text = {
   weather: 'Weather',
   weathers: { changing: 'Changes by itself', clear: 'Sunny', rain: 'Rain', snow: 'Snow' },
   weatherNote:
-    'Made up on this computer, not fetched from the internet. With “Changes by itself” it rains while the rain sound plays.',
+    'Made up on this device, not fetched from the internet. With “Changes by itself” it rains while the rain sound plays.',
   anxiousNow: 'I’m anxious now',
   things: {
     gramophone: 'Gramophone: sound',
@@ -142,8 +142,8 @@ export const text = {
   },
   opening: 'Opening…',
   motion: 'Movement in the room',
-  motions: { system: 'Same as my computer', on: 'On', still: 'Still' },
-  lessMotion: 'Your computer asks for less movement, so the room stands still.',
+  motions: { system: 'Same as my device', on: 'On', still: 'Still' },
+  lessMotion: 'Your device asks for less movement, so the room stands still.',
   letItMove: 'Let it move',
   checkIns: 'Check-ins',
   checkInsNote: 'A few taps in some breaks, four a day at most. Never while you focus.',
@@ -180,7 +180,7 @@ export const text = {
     title: 'If things feel too heavy',
     intro:
       'You do not have to sit with it alone. Talking to someone can help, and you do not need a special reason to call.',
-    notHelp: 'Nook is a cozy focus timer. It is no replacement for help from a person.',
+    notHelp: 'Home Sweet Home is a cozy focus timer. It is no replacement for help from a person.',
     danger: 'If your life or someone else’s is in danger, call the emergency number now.',
     emergency: 'In the European Union the emergency number is',
     other: 'Another country? Find a helpline at',
@@ -192,7 +192,7 @@ export const text = {
     languages: 'Languages',
   },
   broken: {
-    page: 'Something went wrong in Nook.',
+    page: 'Something went wrong in Home Sweet Home.',
     lookBack: 'Looking back could not be opened.',
     lines: 'The crisis lines are still here.',
     reload: 'Reload',
@@ -217,7 +217,7 @@ export const text = {
     note: 'A few words, if you like.',
     save: 'Save',
     skip: 'Skip',
-    saved: 'Saved on this computer.',
+    saved: 'Saved on this device.',
     noted: 'Whenever you are ready.',
     again: 'Breathe again',
     rerate: 'Rate it again',

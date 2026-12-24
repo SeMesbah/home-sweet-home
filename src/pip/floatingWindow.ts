@@ -1,5 +1,7 @@
 /** Small always-on-top window (Document Picture-in-Picture). Opening it needs a recent click. */
 
+import { onPhone } from '../app/phone';
+
 interface DocumentPictureInPicture {
   readonly window: Window | null;
   requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
@@ -11,7 +13,8 @@ declare global {
   }
 }
 
-export const canFloat = (): boolean => window.documentPictureInPicture !== undefined;
+/** Never on phones: there is no room beside the work, so nothing opens there either. */
+export const canFloat = (): boolean => window.documentPictureInPicture !== undefined && !onPhone();
 
 /** Returns null when the browser has no floating windows or refuses to open one. */
 export async function openFloatingWindow(size: {
@@ -19,7 +22,7 @@ export async function openFloatingWindow(size: {
   height: number;
 }): Promise<Window | null> {
   const api = window.documentPictureInPicture;
-  if (!api) return null;
+  if (!api || !canFloat()) return null;
   if (api.window) return api.window;
   try {
     const floating = await api.requestWindow(size);

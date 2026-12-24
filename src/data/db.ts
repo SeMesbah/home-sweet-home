@@ -253,6 +253,7 @@ export class NookDatabase extends Dexie {
   settings!: EntityTable<SettingsRecord, 'id'>;
   checkins!: EntityTable<CheckInRecord, 'id'>;
 
+  // The names inside the browser and in backups stay `nook`, the app's first name: new ones would lose entries.
   constructor(name = 'nook') {
     super(name);
     this.version(1).stores({ sessions: 'id, createdAt, type', settings: 'id' });

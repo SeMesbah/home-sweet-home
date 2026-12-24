@@ -9,7 +9,12 @@ export default defineConfig({
   timeout: 30_000,
   fullyParallel: true,
   workers: 4,
-  use: { baseURL: `http://localhost:${port}`, channel: process.env.BROWSER_CHANNEL ?? 'chrome' },
+  // Without the service worker every test loads the build it was made for. offline.spec.ts allows it.
+  use: {
+    baseURL: `http://localhost:${port}`,
+    channel: process.env.BROWSER_CHANNEL ?? 'chrome',
+    serviceWorkers: 'block',
+  },
   // Tests run against the built app, because only the build is served with the security headers.
   webServer: {
     command: `node node_modules/vite/bin/vite.js preview --port ${port} --strictPort --outDir ${dist}`,

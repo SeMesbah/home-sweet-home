@@ -27,7 +27,8 @@ export function Things({ view, house, hidden, onPick }: ThingsProps) {
 
   // Looked at after every change: the bar can grow by a row, and a message can appear.
   useLayoutEffect(() => {
-    if (hidden || !box.current) return;
+    const page = box.current?.closest<HTMLElement>('.home');
+    if (hidden || !box.current || !page) return;
     const others = [...document.querySelectorAll(IN_THE_WAY)].map((e) => e.getBoundingClientRect());
     for (const button of box.current.querySelectorAll('button')) {
       const area = onPage(view, house.THINGS[button.dataset['thing'] as Thing]);
@@ -41,9 +42,10 @@ export function Things({ view, house, hidden, onPick }: ThingsProps) {
       // Near an edge the name moves inwards, so that all of it can be read.
       const name = button.querySelector('span');
       if (name) {
-        name.style.marginLeft = '';
-        const { left, right } = name.getBoundingClientRect();
-        const shift = Math.max(8 - left, Math.min(0, innerWidth - 8 - right));
+        // Counted on the page and not on the screen, because phones show the page turned.
+        const left = area.left + (area.width - name.offsetWidth) / 2;
+        const right = left + name.offsetWidth;
+        const shift = Math.max(8 - left, Math.min(0, page.clientWidth - 8 - right));
         name.style.marginLeft = `${shift}px`;
       }
       const own = button.getBoundingClientRect();

@@ -204,7 +204,7 @@ export const patternsText = {
     problems: {
       tooLarge: 'This file is larger than 10 MB, so it was not read. Nothing was changed.',
       notJson: 'This file is damaged or is not a backup. Nothing was changed.',
-      foreign: 'This file is not a Nook backup. Nothing was changed.',
+      foreign: 'This file is not a Home Sweet Home backup. Nothing was changed.',
       damaged: 'This backup is damaged. Nothing was changed.',
     } satisfies Record<ImportProblem, string>,
     importFailed: 'The import did not work. Nothing was changed.',

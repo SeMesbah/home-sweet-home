@@ -170,7 +170,8 @@ byId('run').onclick = () =>
 byId('notify').onclick = async () => {
   out.textContent = `Notification permission: ${await Notification.requestPermission()}. Wait 5 seconds.`;
   setTimeout(
-    () => new Notification('Nook', { body: 'Time for a rest.', requireInteraction: true }),
+    () =>
+      new Notification('Home Sweet Home', { body: 'Time for a rest.', requireInteraction: true }),
     5000,
   );
 };

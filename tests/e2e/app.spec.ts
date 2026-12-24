@@ -14,6 +14,7 @@ import {
   type Mood,
 } from '../../src/audio/mix.ts';
 import { MUSIC_SEEDS } from '../../src/audio/music/focus.ts';
+import { level, listenIn } from './listen.ts';
 import { choose, closePanel, openMenu, openSettings, withoutFloatingWindow } from './panels.ts';
 
 const heading = (page: Page) => page.getByRole('heading', { level: 2 });
@@ -66,7 +67,7 @@ test('allows five more minutes twice, then rests', async ({ page }) => {
 test('stops without a late alert after the computer slept', async ({ page }) => {
   await begin(page);
   await page.clock.fastForward('02:00:00');
-  await expect(page.getByText('Your computer was asleep')).toBeVisible();
+  await expect(page.getByText('Your device was asleep')).toBeVisible();
   await expect(button(page, 'Start focus')).toBeVisible();
 });
 
@@ -350,30 +351,6 @@ test('the bell is gentle: no louder than the safe peak', async ({ page }) => {
   expect(peakDb).toBeLessThan(-12);
   expect(peakDb).toBeGreaterThan(-30);
 });
-
-/** Listens in on whatever the app sends to the speakers. */
-async function listenIn(page: Page) {
-  await page.addInitScript(() => {
-    const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => unknown;
-    AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
-      if (args[0] instanceof AudioDestinationNode) {
-        const tap = new AnalyserNode(this.context, { fftSize: 8192 });
-        connect.call(this, tap);
-        Object.assign(window, { tap });
-      }
-      return connect.apply(this, args);
-    } as typeof AudioNode.prototype.connect;
-  });
-}
-
-const level = (page: Page) =>
-  page.evaluate(() => {
-    const { tap } = window as unknown as { tap?: AnalyserNode };
-    if (!tap) return -Infinity;
-    const wave = new Float32Array(tap.fftSize);
-    tap.getFloatTimeDomainData(wave);
-    return 10 * Math.log10(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
-  });
 
 test('plays while focusing, goes quiet on pause and stops at the end', async ({ page }) => {
   await listenIn(page);

@@ -246,6 +246,24 @@ Drawing is close to the plan's limit of 5 to 8. A run with a visible window fail
 
 **Known limits:** with every slider up, one simulated mix reached 249 of 250 audio nodes. Activities like cocoa follow the real clock when another time of day is chosen.
 
+## 24 December 2026: Phase 7b, Home Sweet Home as a web app
+
+**What works**
+
+- New name in every text, file name and window title. Inner names stay `nook`, so nothing stored is lost.
+- The app can be installed (`public/manifest.webmanifest`, icons from `scripts/icons.mjs`). After one visit a round with sound runs without internet.
+- A new version is loaded in the background and takes over only when nothing runs. With two tabs, the one that only waits reloads last, or it would take the place of the other.
+- `npm run build:public` makes the version that may go online, in `dist-public`.
+- On a phone held upright the whole page is turned by a quarter and the house fills the screen. While you type, the page stands upright, because the keyboard opens in the direction of the phone. Sliders are moved by our own code when turned, because Chrome's own ones go wrong there.
+
+**Known limits**
+
+- On phones a question beside the couch can cover one of the two for as long as it is open. The timer never does.
+- On very low phones the tip of the roof is cut a little.
+- Needs Safari 16.4 or newer on an iPhone.
+
+**Not checked yet:** a real phone (above all iPhone: keyboard, sliders, notch), a really installed window, trademarks and web addresses for the name. Nothing is online.
+
 The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.
 
 Still open from earlier phases: the listening check (now Phase 7), a full workday, Windows Do Not Disturb and the two-week trial (now Phase 8).

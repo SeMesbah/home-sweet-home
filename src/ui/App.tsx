@@ -15,6 +15,8 @@ import { Dialogue } from './game/Dialogue';
 import { usePanels } from './game/Frame';
 import { GameMenu } from './game/GameMenu';
 import { useHouseData } from './game/house';
+import { usePhone, useTyping } from './game/phone';
+import './game/phone.css';
 import { useFullScreenKey, useStillness } from './game/screen';
 import { SettingsMenu, type SettingsTab } from './game/SettingsMenu';
 import { Sheet } from './game/Sheet';
@@ -199,6 +201,8 @@ export function App({ nook }: { nook: Nook }) {
   const told = state.notice !== null || state.soundWaiting || state.offerSupport;
   const still = useStillness(running && !paused && !asking && !told && !panel);
   useFullScreenKey();
+  const phone = usePhone();
+  useTyping();
 
   if (state.status === 'loading') return null;
   if (state.status === 'otherTab') {
@@ -330,7 +334,7 @@ export function App({ nook }: { nook: Nook }) {
         nook={nook}
         state={state}
         // Beside a question the slim bar leaves enough earth free, so that nobody is covered.
-        tall={view !== null && view.height >= TALL_BAR_ROWS && !(asking && !panel)}
+        tall={!phone && view !== null && view.height >= TALL_BAR_ROWS && !(asking && !panel)}
         behindPanel={panel !== null}
         calmButtons={<CalmButtons nook={nook} state={state} />}
       />

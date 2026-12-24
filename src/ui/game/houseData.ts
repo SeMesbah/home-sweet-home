@@ -32,5 +32,7 @@ export const THINGS: Record<Thing, Area> = {
 /** The floor of the hall, and the right end of sofa and coffee table, where the couple and the cat are. */
 export const HALL = {
   floor: ROOMS.hall.feet + 4,
+  /** The right end of the couple, where the arm of the sofa begins. */
+  sofa: SOFA.x + 20,
   right: Math.max(SOFA.x + SOFA.w / 2, COFFEE_TABLE.x + COFFEE_TABLE.w) + 5,
 };

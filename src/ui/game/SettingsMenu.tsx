@@ -8,6 +8,7 @@ import { text } from '../strings';
 import { Check, Choices } from './controls';
 import { Frame } from './Frame';
 import { Icon, type IconName } from './icons';
+import { usePhone } from './phone';
 import { SoundSettings } from './SoundSettings';
 
 type Props = { nook: Nook; state: NookState };
@@ -99,6 +100,7 @@ function CheckInSettings({ nook, state }: Props) {
 }
 
 function AlertSettings({ nook, state: { settings, alerts } }: Props) {
+  const phone = usePhone();
   return (
     <>
       {alerts === 'default' && (
@@ -113,7 +115,8 @@ function AlertSettings({ nook, state: { settings, alerts } }: Props) {
           onChange={(floatOnStart) => nook.change({ floatOnStart })}
         />
       ) : (
-        <p>{text.noFloat}</p>
+        // On phones nobody misses it, so there is nothing to explain.
+        !phone && <p>{text.noFloat}</p>
       )}
     </>
   );

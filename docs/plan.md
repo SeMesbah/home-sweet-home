@@ -436,21 +436,21 @@ Your wish of 24 December 2026: "make the name home sweet home and make it an off
 
 **Tasks:**
 
-- [ ] (S) **New name.** Every text people see says Home Sweet Home, also file names of downloads and the window title. No visible title on the page, as before. Names inside the browser's storage and in backups (`nook`) stay, because changing them would lose entries.
-- [ ] (M) **Phones: the house lies sideways.** When a phone is held upright, the whole page is turned by a quarter, so that the house fills the screen and no extra sky and earth is added above and below. Held sideways it is upright. Buttons are at least 44 pixels high. No floating window on phones. Narrow windows on a computer stay as they are.
-- [ ] (S) **App icon.** The storybook house as an original pixel drawing, in all sizes that phones and computers ask for, also with room at the edges for round icons.
-- [ ] (M) **Installable and offline.** Web app manifest and a service worker written by hand, registered from the bundled code. The page comes from the network first, files with a hash in their name from the cache first. `sw.js` is never cached. Only files from our own address are stored. Updates wait until no session runs.
-- [ ] (S) **[WARGAME] Emergency brake.** A second, tested service worker that deletes all caches and removes itself.
-- [ ] (S) **Public build.** `spike.html` is not part of it.
+- [x] (S) **New name.** Every text people see says Home Sweet Home, also file names of downloads and the window title. No visible title on the page, as before. Names inside the browser's storage and in backups (`nook`) stay, because changing them would lose entries.
+- [x] (M) **Phones: the house lies sideways.** When a phone is held upright, the whole page is turned by a quarter, so that the house fills the screen and no extra sky and earth is added above and below. Held sideways it is upright. Buttons are at least 44 pixels high. No floating window on phones. Narrow windows on a computer stay as they are.
+- [x] (S) **App icon.** The storybook house as an original pixel drawing, in all sizes that phones and computers ask for, also with room at the edges for round icons.
+- [x] (M) **Installable and offline.** Web app manifest and a service worker written by hand, registered from the bundled code. The page comes from the network first, files with a hash in their name from the cache first. `sw.js` is never cached. Only files from our own address are stored. Updates wait until no session runs.
+- [x] (S) **[WARGAME] Emergency brake.** A second, tested service worker that deletes all caches and removes itself.
+- [x] (S) **Public build.** `spike.html` is not part of it.
 - [ ] (S) **Going online.** Only after your answers: where, and under which account. You create the account yourself.
 
 **Known about the name:** "Home Sweet Home" is an everyday phrase, so it is hard to protect and hard to find in a search. Check trademarks and domains before the public release.
 
 **Security checklist:**
 
-- [ ] The security policy does not get weaker (A05)
-- [ ] The service worker stores only our own files and never what you typed (A08)
-- [ ] No new package (A06)
+- [x] The security policy does not get weaker (A05)
+- [x] The service worker stores only our own files and never what you typed (A08)
+- [x] No new package (A06)
 
 **Definition of Done:**
 

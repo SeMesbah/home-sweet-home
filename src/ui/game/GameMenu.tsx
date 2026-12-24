@@ -6,6 +6,7 @@ import { MovementLine } from '../Movement';
 import { text } from '../strings';
 import { Frame } from './Frame';
 import { Icon, type IconName } from './icons';
+import { usePhone } from './phone';
 import { canFillScreen, toggleFullScreen, useFullScreen } from './screen';
 
 interface EntryProps {
@@ -41,6 +42,9 @@ const STEPS: Record<string, (at: number, count: number) => number> = {
   End: (_, count) => count - 1,
 };
 
+/** From the edge of an entry to the paw. */
+const PAW_LEFT = 10;
+
 /** The entries, with a paw that runs to the chosen one. */
 function Entries({ children }: { children: ReactNode }) {
   const list = useRef<HTMLUListElement>(null);
@@ -50,6 +54,8 @@ function Entries({ children }: { children: ReactNode }) {
     const entry = document.activeElement;
     if (!paw.current || !(entry instanceof HTMLElement)) return;
     if (list.current?.contains(entry)) {
+      // On phones the entries stand in two columns.
+      paw.current.style.left = `${entry.offsetLeft + PAW_LEFT}px`;
       paw.current.style.top = `${entry.offsetTop}px`;
       paw.current.style.height = `${entry.offsetHeight}px`;
     }
@@ -117,6 +123,7 @@ export function GameMenu({
   onSupport,
 }: GameMenuProps) {
   const fullScreen = useFullScreen();
+  const phone = usePhone();
   const { phase } = state.view.timer;
   const running = phase !== 'idle';
   /** Every entry closes the menu first. */
@@ -141,7 +148,7 @@ export function GameMenu({
         <Entry icon="book" onChoose={then(onLookBack)}>
           {text.lookingBack}
         </Entry>
-        {running && canFloat() && !state.floating && (
+        {running && !phone && canFloat() && !state.floating && (
           <Entry icon="window" onChoose={then(() => void nook.float())}>
             {text.openFloat}
           </Entry>

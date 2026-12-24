@@ -14,10 +14,11 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error('The Tab key never got there.');
 }
 
-async function begin(page: Page) {
+async function begin(page: Page, isPhone = false) {
   await page.clock.install({ time: new Date(2026, 0, 15, 9) });
   await page.goto('/');
-  await withoutFloatingWindow(page);
+  // Phones have none.
+  if (!isPhone) await withoutFloatingWindow(page);
   await button(page, 'Start focus').click();
   await expect(heading(page)).toHaveText('Focus');
 }
@@ -209,7 +210,7 @@ test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
   test('the tap that brings the buttons back does not press one', async ({ page }) => {
-    await begin(page);
+    await begin(page, true);
     await page.touchscreen.tap(200, 300);
     await page.clock.runFor(5000);
     await expect.poll(() => seen(button(page, 'Rest now'))).toBe(0);
@@ -252,7 +253,7 @@ test('a check-in waits until the panel is closed, a message does not', async ({ 
   await page.keyboard.press('End');
   await expect(menu.getByRole('button', { name: 'End session' })).toBeFocused();
   await page.clock.fastForward('02:00:00');
-  await expect(page.getByText('Your computer was asleep')).toBeVisible();
+  await expect(page.getByText('Your device was asleep')).toBeVisible();
   await expect(menu).toBeVisible();
   // The chosen entry is gone with the session, but the keys still work in the menu.
   await expect(menu.getByRole('button', { name: 'End session' })).toHaveCount(0);
@@ -260,7 +261,7 @@ test('a check-in waits until the panel is closed, a message does not', async ({ 
   expect(await menu.evaluate((e) => e.contains(document.activeElement))).toBe(true);
   await page.getByRole('button', { name: 'OK', exact: true }).click();
   await expect(menu).toBeVisible();
-  await expect(page.getByText('Your computer was asleep')).toHaveCount(0);
+  await expect(page.getByText('Your device was asleep')).toHaveCount(0);
 });
 
 test('in a long break the menu offers calm in two ways', async ({ page }) => {

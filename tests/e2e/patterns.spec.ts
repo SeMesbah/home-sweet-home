@@ -119,7 +119,7 @@ test('exports, deletes after asking twice, and imports everything again', async 
     mimeType: 'application/json',
     buffer: Buffer.from('{"hello":"world"}'),
   });
-  await expect(page.getByText('This file is not a Nook backup.')).toBeVisible();
+  await expect(page.getByText('This file is not a Home Sweet Home backup.')).toBeVisible();
   await picker.setInputFiles(backup);
   // 30 rounds and 60 check-ins.
   await expect(page.getByText('90 records added or updated.')).toBeVisible();

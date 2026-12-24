@@ -355,7 +355,7 @@ test('the check-in works in the floating window without scrolling or taking focu
   await expect(floating(page)).toContainText('Support is here');
   expect(await fits(page)).toBe(true);
   await tap(page, 'Save');
-  await expect(floating(page)).toContainText('Saved on this computer.');
+  await expect(floating(page)).toContainText('Saved on this device.');
   expect(await fits(page)).toBe(true);
 });
 
@@ -377,7 +377,7 @@ test('the room stands still until it is told to move', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 0, 15, 9) });
   await page.goto('/');
   const menu = await openMenu(page);
-  const line = menu.getByText('Your computer asks for less movement');
+  const line = menu.getByText('Your device asks for less movement');
   await expect(line).toBeVisible();
   await page.waitForTimeout(2500);
   expect(await pictures(page)).toBe(1);
@@ -403,5 +403,5 @@ test('the floating window offers the same, without scrolling', async ({ page }) 
   await tap(page, 'Let it move');
   await expect(floating(page)).not.toContainText('asks for less movement');
   const menu = await openMenu(page);
-  await expect(menu.getByText('Your computer asks for less movement')).toHaveCount(0);
+  await expect(menu.getByText('Your device asks for less movement')).toHaveCount(0);
 });

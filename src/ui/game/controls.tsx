@@ -1,7 +1,8 @@
 /** The controls of the game menus. They look like a game and stay real form fields. */
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import type { Nook, NookState } from '../../app/nook';
 import { text } from '../strings';
+import { useTurnedSlider } from './phone';
 
 export function Slider(props: {
   label: string;
@@ -12,10 +13,15 @@ export function Slider(props: {
   onChange: (value: number) => void;
 }) {
   const percent = Math.round(props.value * 100);
+  const slider = useRef<HTMLInputElement>(null);
+  useTurnedSlider(slider, (share) =>
+    props.onChange((Math.round((share * 100) / props.step) * props.step) / 100),
+  );
   return (
     <label className={props.className}>
       <span>{props.label}</span>
       <input
+        ref={slider}
         type="range"
         min="0"
         max="100"
