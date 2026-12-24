@@ -22,9 +22,9 @@ sealed class MainWindow : Form
     readonly string placeFile;
     (FormWindowState State, Rectangle Bounds)? beforeFullScreen;
     FloatingWindow? floating;
-    FormWindowState shownState = FormWindowState.Normal;
 
-    record Place(int X, int Y, int Width, int Height, bool Maximized);
+    /// <summary>Of the window when it is not maximised.</summary>
+    record Place(int X, int Y, int Width, int Height);
 
     public MainWindow(string data, bool test)
     {
@@ -64,30 +64,26 @@ sealed class MainWindow : Form
                 StartPosition = FormStartPosition.Manual;
                 Location = bounds.Location;
             }
-            if (place.Maximized && !test) WindowState = FormWindowState.Maximized;
         }
         catch (Exception e) when (e is IOException or JsonException) { }
 
-        if (!test) return;
-        StartPosition = FormStartPosition.Manual;
-        Location = new Point(-20000, -20000);
+        if (test)
+        {
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(-20000, -20000);
+        }
+        // The house always opens as big as the screen allows, and the taskbar stays within reach.
+        else WindowState = FormWindowState.Maximized;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        var (state, bounds) = beforeFullScreen
-            ?? (shownState, WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
-        File.WriteAllText(placeFile, JsonSerializer.Serialize(new Place(
-            bounds.X, bounds.Y, bounds.Width, bounds.Height, state == FormWindowState.Maximized)));
+        var bounds = beforeFullScreen?.Bounds ?? (WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+        File.WriteAllText(placeFile, JsonSerializer.Serialize(
+            new Place(bounds.X, bounds.Y, bounds.Width, bounds.Height)));
         Native.CloseNotice(Handle);
         floating?.Close();
         base.OnFormClosing(e);
-    }
-
-    protected override void OnResize(EventArgs e)
-    {
-        base.OnResize(e);
-        if (WindowState != FormWindowState.Minimized) shownState = WindowState;
     }
 
     public void ComeToFront()

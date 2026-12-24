@@ -148,7 +148,7 @@ export const text = {
   },
   opening: 'Opening…',
   motion: 'Movement in the room',
-  motions: { system: 'Same as my device', on: 'On', still: 'Still' },
+  motions: { on: 'On', still: 'Still' },
   lessMotion: 'Your device asks for less movement, so the room stands still.',
   letItMove: 'Let it move',
   checkIns: 'Check-ins',

@@ -1,16 +1,17 @@
 /**
- * Starts the built program and checks it from inside. Run: node apps/windows/test.mjs
+ * Starts the built program and checks it from inside. Run: node apps/windows/test.mjs [folder]
  * Takes about two minutes. Its windows lie off screen, it is muted, and its data is thrown away.
  */
 import { chromium, expect } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
-const program = path('build/Home Sweet Home/Home Sweet Home.exe');
+const folder = process.argv[2] ? resolve(process.argv[2]) : path('build/Home Sweet Home');
+const program = join(folder, 'Home Sweet Home.exe');
 const data = mkdtempSync(join(tmpdir(), 'home-sweet-home-test-'));
 const PORT = 9347;
 const ORIGIN = 'https://homesweethome.example';

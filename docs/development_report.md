@@ -280,6 +280,8 @@ Drawing is close to the plan's limit of 5 to 8. A run with a visible window fail
 
 **New sounds, by wish:** "Quiet snow" and "Light jazz", each with a slider and a ready-made sound for focus and for breaks. With changing weather it snows while the snow is heard. Settings from before have both switched off. How they are made: `docs/sound-research.md`. The user got a sample of each on 24 December.
 
+**After the user's first look:** the Windows app opens maximised every time, and the choice "Same as my device" for movement is gone. Until "On" or "Still" is chosen, the room still follows the device. "The rest is great."
+
 **Not checked yet:** a real phone, a real Mac with a person in front of it, the save window on Windows, 30 minutes of Late night, Edge and Firefox.
 
 The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.

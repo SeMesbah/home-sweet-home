@@ -4,7 +4,7 @@ import { inApp } from '../../app/host';
 import type { Nook, NookState } from '../../app/nook';
 import { TIME_SETTINGS, WEATHER_SETTINGS } from '../../data/db';
 import { canFloat } from '../../pip/floatingWindow';
-import { MovementLine } from '../Movement';
+import { MovementLine, useLessMotion } from '../Movement';
 import { text } from '../strings';
 import { Check, Choices } from './controls';
 import { Frame } from './Frame';
@@ -16,7 +16,7 @@ type Props = { nook: Nook; state: NookState };
 
 const RHYTHMS = ['classic', 'deep', 'custom'] as const;
 const CUSTOM_LIMITS = { focus: 180, rest: 60, longRest: 60 } as const;
-const MOTIONS = ['system', 'on', 'still'] as const;
+const MOTIONS = ['on', 'still'] as const;
 
 function RhythmSettings({ nook, state: { settings } }: Props) {
   return (
@@ -55,6 +55,8 @@ function RhythmSettings({ nook, state: { settings } }: Props) {
 }
 
 function RoomSettings({ nook, state: { settings } }: Props) {
+  // Until one is chosen, the room does what the device asks for.
+  const unchosen = useLessMotion(window) ? 'still' : 'on';
   return (
     <>
       <Choices
@@ -79,7 +81,7 @@ function RoomSettings({ nook, state: { settings } }: Props) {
         name="motion"
         options={MOTIONS}
         labels={text.motions}
-        value={settings.motion}
+        value={settings.motion === 'system' ? unchosen : settings.motion}
         onPick={(motion) => nook.change({ motion })}
       />
       <MovementLine nook={nook} motion={settings.motion} host={window} />

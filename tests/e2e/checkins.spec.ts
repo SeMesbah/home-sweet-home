@@ -381,6 +381,14 @@ test('the room stands still until it is told to move', async ({ page }) => {
   await expect(line).toBeVisible();
   await page.waitForTimeout(2500);
   expect(await pictures(page)).toBe(1);
+  await closePanel(page);
+  await openSettings(page, 'Room');
+  await expect(page.getByLabel('Still', { exact: true })).toBeChecked();
+  await expect(
+    page.getByRole('group', { name: 'Movement in the room' }).getByRole('radio'),
+  ).toHaveCount(2);
+  await closePanel(page);
+  await openMenu(page);
   await button(page, 'Let it move').click();
   await expect(line).toHaveCount(0);
   await closePanel(page);

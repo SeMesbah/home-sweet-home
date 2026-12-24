@@ -1,12 +1,16 @@
-/** Makes the Windows app in `build/Home Sweet Home/`. Run: node apps/windows/build.mjs */
+/**
+ * Makes the Windows app in `build/Home Sweet Home/`. Run: node apps/windows/build.mjs [folder]
+ * Name another folder while the app is running, because a running program cannot be replaced.
+ */
 import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeIcon } from './icon.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const root = path('../../');
-const out = path('build/Home Sweet Home');
+const out = process.argv[2] ? resolve(process.argv[2]) : path('build/Home Sweet Home');
 
 const run = (program, args) =>
   execFileSync(program, args, {
@@ -21,8 +25,8 @@ const run = (program, args) =>
     },
   });
 
-for (const old of ['obj/site', 'obj/Release', 'bin', 'build']) {
-  rmSync(path(old), { recursive: true, force: true });
+for (const old of ['obj/site', 'obj/Release', 'bin'].map(path).concat(out)) {
+  rmSync(old, { recursive: true, force: true });
 }
 const vite = path('../../node_modules/vite/bin/vite.js');
 run(process.execPath, [
