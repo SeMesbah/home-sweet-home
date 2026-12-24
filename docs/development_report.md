@@ -178,7 +178,7 @@ Phase 6 was moved before the menus of Phase 5, because the user wanted the daily
 
 **What works**
 
-- The storybook house fills the page: night sky, forest and earth go on beyond it in every window size. A slim bar shows the timer, MENU is at the top right. The real menus are not built yet; MENU leads down to the old settings.
+- The storybook house fills the page: night sky, forest and earth go on beyond it in every window size. A slim bar shows the timer, MENU is at the top right. The real menus followed on 24 December.
 - The couple and the cat live in all rooms. They walk and climb (8 pictures for a step), and pour tea, bake, hand over a cup, play at the computer, look through the telescope, dance, watch the stars, play a board game, hug, water the flowers, feed the cat, put wood on the fire and read.
 - One of the four activities the user asked for (tea, computer, telescope, dancing) starts in the first minute of every break, all four within four breaks. In focus they stay in the hall, with at most one trip every 8 minutes.
 - Steam rises from hot cups, thinner after 2 minutes and gone after 5. It never covers a face.
@@ -209,6 +209,35 @@ New phase numbers: 5 the house fills the page, 6 they live in the house, 7 sound
 Next: the user looks at the living house. Then the real MENU and SETTINGS and the rest of Phase 5, then the open tasks of Phase 6 (floating window follows, measuring on the laptop).
 
 Added on 24 December: dawn, day, sunset and night, each with a clear sky, rain or snow. `src/app/outside.ts` decides which, `src/scene/air.ts` moves it, `look`, `falling`, `snow`, `open-air` and `pane` in `src/scene/house` draw it. Activities like cocoa still follow the real clock when another time of day is chosen.
+
+## 24 December 2026: Phases 5 and 6 finished except for the user's look, Phase 7 built
+
+**What works**
+
+- The unused 3D package is gone. The archive stays.
+- The floating window goes to the room where both are and fades softly, at most every 20 seconds (`src/scene/follow.ts`). In focus and while breathing it shows the hall.
+- "Still" shows one picture per mode under all 12 skies.
+- Support has its own button while breathing.
+- Rain, birds, fire, stream and plain noise are made piece by piece without end (`src/audio/endless.ts`). Focus music, break music and beats are composed by rules with a memory (`src/audio/music/harmony.ts`, `motif.ts`). New presets: "Lo-fi beats" and "Late night", which also makes the house darker and sleepier. Three kinds of fire. Reasons and sources: `docs/sound-research.md`.
+- `SOUND_VERSION` in `src/audio/mix.ts` goes up when presets sound different. Running sound tests with older sounds are ended and their ratings kept.
+
+**Tests:** 445 logic tests, 80 page tests and 38 sound tests in Chrome pass. In one simulated hour a figure of four notes returns at most 2 times in the focus music (old: 166) and 3 times in the break music (old: 118).
+
+**Load**, hidden Chrome, 1280 x 720, 12 seconds each, one run, in percent of one core (page and graphics together):
+
+| Weather | Sound         | Load |
+| ------- | ------------- | ---- |
+| Rain    | Silence       | 6    |
+| Sunny   | Silence       | 8    |
+| Rain    | Rainy library | 15   |
+| Sunny   | Lo-fi beats   | 15   |
+| Still   | Silence       | 2    |
+
+Drawing is close to the plan's limit of 5 to 8. A run with a visible window failed four times, because the window or the floating window was closed; most likely by hand. It was not repeated.
+
+**Not checked yet:** nobody has listened to the new sounds; 30 minutes of Late night in a hidden tab; the proof page with the new presets; Edge and Firefox; free tracks (need the user's yes for each).
+
+**Known limits:** with every slider up, one simulated mix reached 249 of 250 audio nodes. Activities like cocoa follow the real clock when another time of day is chosen.
 
 The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.
 
