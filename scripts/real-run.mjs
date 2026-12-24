@@ -44,6 +44,12 @@ const child = spawn(
   ],
   { stdio: 'ignore' },
 );
+let done = false;
+child.on('exit', (code, signal) => {
+  if (done) return;
+  console.error(`Chrome closed before the end (code ${code}, signal ${signal}).`);
+  process.exit(1);
+});
 
 async function connect(url) {
   const socket = new WebSocket(url);
@@ -180,6 +186,8 @@ try {
   };
 
   const report = {};
+  const step = (what) => console.error(new Date().toLocaleTimeString(), what);
+  step('the settings are made');
 
   await click('button.primary');
   await run(`(async () => {
@@ -189,6 +197,7 @@ try {
   // A new tab in front hides the app's tab.
   const other = await (await debug('/new?about:blank', { method: 'PUT' })).json();
   await sleep(4000);
+  step('floating window, focus');
   report.floatingFocusTabHidden = await measure('documentPictureInPicture.window');
   Object.assign(
     report.floatingFocusTabHidden,
@@ -221,8 +230,10 @@ try {
 
   await click('button.primary');
   await sleep(4000);
+  step('page, focus');
   report.pageFocus = await measure('window');
   await click('.timerbar button', 'Rest now');
+  step('page, break');
   report.pageFromBreakStart = await measure('window');
 
   report.page = await run(`({ size: [innerWidth, innerHeight], pixelRatio: devicePixelRatio })`);
@@ -230,8 +241,14 @@ try {
     `(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g?.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : null; })()`,
   );
   console.log(JSON.stringify(report, null, 2));
+  done = true;
   await send('Browser.close');
+} catch (error) {
+  // The clean-up below ends the script, so an error has to be shown here.
+  console.error(error);
+  process.exitCode = 1;
 } finally {
+  done = true;
   child.kill();
   await sleep(1500);
   await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }).catch(
