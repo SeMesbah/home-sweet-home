@@ -200,6 +200,7 @@ export interface PoseLayer {
 /** The layers of a pose, back to front. */
 export function layersOf(pose: Pose, frame: Partial<PoseFrame>): PoseLayer[] {
   const { blinkHer, blinkHim, turnHer = 0, turnHim = 0, sipHer, sipHim, breath } = frame;
+  const { asleepHer, asleepHim } = frame;
   const out: PoseLayer[] = [];
   const add = (rows: readonly string[], colours: FigureColours, at: At) =>
     out.push({ rows, colours, at });
@@ -229,8 +230,9 @@ export function layersOf(pose: Pose, frame: Partial<PoseFrame>): PoseLayer[] {
   if (pose === 'rest') {
     add(REST_COSY, COSY, [0, COSY_TOP]);
     if (breath) add(REST_COSY.slice(0, COSY_FOLDS), COSY, [0, COSY_TOP - 1]);
-    add(sipHer ? HER_MUG_UP : HER_MUG, COSY, sipHer ? [8, 17] : [8, 20]);
-    add(sipHim ? HIS_MUG_UP : HIS_MUG, COSY, sipHim ? [23, 14] : [23, 19]);
+    // asleep, the hands are under the blanket
+    if (!asleepHer) add(sipHer ? HER_MUG_UP : HER_MUG, COSY, sipHer ? [8, 17] : [8, 20]);
+    if (!asleepHim) add(sipHim ? HIS_MUG_UP : HIS_MUG, COSY, sipHim ? [23, 14] : [23, 19]);
   }
   if (pose === 'read') page(turnHer, SPINE.her);
   if (pose !== 'rest') page(turnHim, SPINE.him);

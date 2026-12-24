@@ -31,6 +31,7 @@ function picture(outside: Outside, frame = WORLD, fallen?: number, drift = 0) {
 
 const state = (outside: Outside, more: Partial<SceneState> = {}): SceneState => ({
   ...{ mood: 'rest', calm: false, endingSoon: false, music: false, outside },
+  lateNight: false,
   ...more,
 });
 

@@ -1,7 +1,9 @@
 /** The sound tab: the volume, and one sound for focus and one for rest. */
+import { Fragment } from 'react';
 import type { Nook, NookState } from '../../app/nook';
 import {
   CHANNELS,
+  FIRES,
   FOCUS_PRESET_IDS,
   FOCUS_PRESETS,
   REST_PRESET_IDS,
@@ -59,14 +61,25 @@ function SoundPicker<P extends keyof typeof text.presets>(
       <details className="mix">
         <summary>{text.adjust}</summary>
         {CHANNELS.map((channel) => (
-          <Slider
-            key={channel}
-            className="slider"
-            label={text.channels[channel]}
-            step={5}
-            value={choice.levels[channel]}
-            onChange={(level) => custom({ levels: { ...choice.levels, [channel]: level } })}
-          />
+          <Fragment key={channel}>
+            <Slider
+              className="slider"
+              label={text.channels[channel]}
+              step={5}
+              value={choice.levels[channel]}
+              onChange={(level) => custom({ levels: { ...choice.levels, [channel]: level } })}
+            />
+            {channel === 'fire' && (
+              <Choices
+                legend={text.fireKind}
+                name={`${mood}-fire`}
+                options={FIRES}
+                labels={text.fireKinds}
+                value={choice.fireKind}
+                onPick={(fireKind) => custom({ fireKind })}
+              />
+            )}
+          </Fragment>
         ))}
         <Choices
           legend={text.noiseKind}

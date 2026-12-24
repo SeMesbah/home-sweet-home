@@ -22,6 +22,8 @@ export interface SceneState {
   outside: Outside;
   /** Sound is playing, so the jukebox is lit. */
   music: boolean;
+  /** The sounds for a late night are playing: the house is darker and they are sleepy. */
+  lateNight: boolean;
   /** How full the lungs are during guided breathing, from 0 to 1. The fire follows it. */
   breath?: number | undefined;
 }

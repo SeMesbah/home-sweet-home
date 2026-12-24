@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loudness } from './loudness';
-import { TARGET_LUFS, noiseLoop, stereoNoise, type NoiseKind } from './noise';
+import { NOISE_PIECE, noiseLoop, noisePiece, TARGET_LUFS, type NoiseKind } from './noise';
 
 const SR = 48_000;
 
@@ -57,7 +57,22 @@ describe.each<[NoiseKind, number]>([
   });
 
   it('is matched to -23 LUFS with safe peaks', () => {
-    const { left, right } = stereoNoise(kind, SR, 1);
+    const { hop, overlap } = NOISE_PIECE;
+    // Three pieces as they are heard: each lying over the end of the one before.
+    const sides = [0, 1].map(() => new Float32Array((hop * 3 + overlap) * SR));
+    for (let n = 0; n < 3; n++) {
+      const piece = noisePiece(kind, SR, 1, n);
+      for (const [out, part] of [
+        [sides[0] as Float32Array, piece.left],
+        [sides[1] as Float32Array, piece.right],
+      ] as const)
+        part.forEach((v, i) => (out[n * hop * SR + i] = (out[n * hop * SR + i] ?? 0) + v));
+    }
+    // The first piece starts behind its fade, and the last one is left before its own.
+    const [left, right] = sides.map((s) => s.subarray(overlap * SR, hop * 3 * SR)) as [
+      Float32Array,
+      Float32Array,
+    ];
     expect(loudness([left, right], SR)).toBeCloseTo(TARGET_LUFS, 1);
     const peak = Math.max(
       left.reduce((m, v) => Math.max(m, Math.abs(v)), 0),

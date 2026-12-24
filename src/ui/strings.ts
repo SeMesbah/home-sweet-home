@@ -46,6 +46,8 @@ export const text = {
     fireside: 'Fireside',
     quietHum: 'Quiet hum',
     musicOnly: 'Music only',
+    lofiBeats: 'Lo-fi beats',
+    lateNight: 'Late night',
     birdsStream: 'Birds and stream',
     firesideMusic: 'Fireside music',
     silence: 'Silence',
@@ -56,6 +58,8 @@ export const text = {
     fireside: 'A crackling fire with sparse music.',
     quietHum: 'Deep brown noise. Popular, but not yet tested in studies.',
     musicOnly: 'Sparse, wordless music with nothing under it.',
+    lofiBeats: 'Slow, mellow beats with warm chords, and nothing under them.',
+    lateNight: 'Mellow beats, with soft rain and glowing embers behind them.',
     birdsStream: 'Studies have linked birdsong to feeling calmer.',
     firesideMusic:
       'Slow, warm music by the fire. Studies have linked calm music to feeling calmer.',
@@ -70,7 +74,10 @@ export const text = {
     stream: 'Stream',
     birds: 'Birds',
     music: 'Music',
+    beats: 'Beats',
   },
+  fireKind: 'Kind of fire',
+  fireKinds: { fire: 'Small hearth', fireBig: 'Big crackling fire', embers: 'Glowing embers' },
   noiseKind: 'Kind of noise',
   noiseKinds: { brown: 'Brown', pink: 'Pink', white: 'White' },
   noiseNotes: {
@@ -105,6 +112,8 @@ export const text = {
   slept: 'Your computer was asleep when the round ended, so the session stopped.',
   otherTab: 'Nook is already open in another tab.',
   useThisTab: 'Use this tab',
+  newSounds:
+    'Nook has new sounds, so your running sound test has ended. Its ratings are kept, and you can start a new one any time.',
   notSaved: 'Your last change could not be saved. Check that this browser allows site data.',
   today: 'Today',
   todayFocus: (rounds: number, minutes: number) =>

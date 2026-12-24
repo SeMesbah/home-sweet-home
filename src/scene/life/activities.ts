@@ -32,6 +32,8 @@ export interface Step<Pose = PersonPose> {
   pair?: PairPose;
   /** What has happened when the step is over. */
   does?: 'fill' | 'hand' | 'feed' | 'kettle';
+  /** Late at night they fall asleep here at once, not only after a while. */
+  asleep?: boolean;
 }
 
 export interface Activity {
@@ -53,6 +55,8 @@ export interface Activity {
   stars?: boolean;
   /** At a window: they like it more while it rains or snows. */
   window?: boolean;
+  /** Never while the sounds for a late night play, because it is too lively, or only then. */
+  lateNight?: 'never' | 'only';
   /** Activities of one theme count as the same when looking for something new. */
   theme?: string;
 }
@@ -85,7 +89,15 @@ const pourTea = step('teaPlace', 'pour', [6, 9], { hold: 'teapot', does: 'fill' 
 type Extra = Partial<
   Pick<
     Activity,
-    'parts' | 'weight' | 'swap' | 'catSteps' | 'needsMusic' | 'theme' | 'stars' | 'window'
+    | 'parts'
+    | 'weight'
+    | 'swap'
+    | 'catSteps'
+    | 'needsMusic'
+    | 'theme'
+    | 'stars'
+    | 'window'
+    | 'lateNight'
   >
 >;
 const one = (name: string, modes: readonly Mood[], steps: Step[], extra: Extra = {}): Activity => ({
@@ -144,9 +156,12 @@ const ALONE: Activity[] = [
       step('gramophone', 'wind', [6, 9], { carry: 'record' }),
       step('danceFloor', 'stand', [20, 40]),
     ],
-    { weight: 1.5 },
+    { weight: 1.5, lateNight: 'never' },
   ),
-  one('old-computer', IDLE, [step('deskChair', 'type', [40, 90])], { weight: 2 }),
+  one('old-computer', IDLE, [step('deskChair', 'type', [40, 90])], {
+    weight: 2,
+    lateNight: 'never',
+  }),
   one('telescope', IDLE, [step('telescope', 'telescope', [30, 60])], { weight: 2 }),
   one(
     'water-the-flowers',
@@ -161,7 +176,7 @@ const ALONE: Activity[] = [
     'coffee-at-the-window',
     IDLE,
     [pourTea, step('window', 'drink', [20, 35], { carry: 'mug', hold: 'mug' }), read()],
-    { parts: DAYLIGHT, weight: 1.5, window: true },
+    { parts: DAYLIGHT, weight: 1.5, window: true, lateNight: 'never' },
   ),
   one('feed-the-cat-alone', IDLE, [
     step('feeding', 'crouch', [5, 7], { carry: 'catFood', hold: 'catFood', does: 'feed' }),
@@ -179,6 +194,7 @@ const ALONE: Activity[] = [
     {
       parts: ['morning'],
       weight: 2,
+      lateNight: 'never',
     },
   ),
   one('tend-the-fire', IDLE, [
@@ -199,6 +215,7 @@ const game = (name: string, meanwhile: Step[], extra: Extra = {}) =>
     theme: OLD_GAME,
     weight: 0.5,
     swap: true,
+    lateNight: 'never',
     ...extra,
   });
 const besideTheReader = (at: PlaceName): Extra => ({
@@ -242,8 +259,13 @@ const STARS: Activity[] = [
   stars('the-fire', [step('fire', 'crouch', [6, 10], { carry: 'log', hold: 'log' })]),
 ];
 
+/** Late at night: straight under the blanket, both asleep. */
+export const DOZE = 'doze-together';
+const doze = step('sofa', 'sofaDrink', [110, 180], { asleep: true });
+
 /** Together. The last step of each is where they stay for a while. */
 const TOGETHER: Activity[] = [
+  both(DOZE, [doze], [doze], { weight: 4, lateNight: 'only' }),
   // she pours: coming from the kitchen she reaches her side of the two without walking past him
   both(
     'tea-for-you',
@@ -269,7 +291,7 @@ const TOGETHER: Activity[] = [
       step('mugs', 'reach', [7, 9], { hold: 'mug', does: 'fill', meet: true }),
       drink(undefined, { carry: 'mug' }),
     ],
-    { parts: DAYLIGHT, weight: 3 },
+    { parts: DAYLIGHT, weight: 3, lateNight: 'never' },
   ),
   both(
     'cocoa-under-the-blanket',
@@ -287,7 +309,7 @@ const TOGETHER: Activity[] = [
     'bake-biscuits',
     [step('oven', 'crouch', [14, 20], { meet: true }), drink(undefined)],
     [step('counter', 'pour', [14, 20], { meet: true }), drink(undefined, { carry: 'tray' })],
-    { weight: 2, swap: true },
+    { weight: 2, swap: true, lateNight: 'never' },
   ),
   both(
     'feed-the-cat',
@@ -305,7 +327,7 @@ const TOGETHER: Activity[] = [
       step('gramophone', 'wind', [5, 7], { carry: 'record' }),
       step('danceFloor', 'stand', [45, 80], { pair: 'dance' }),
     ],
-    { weight: 3 },
+    { weight: 3, lateNight: 'never' },
   ),
   ...GAMES,
   ...STARS,
@@ -326,19 +348,19 @@ const TOGETHER: Activity[] = [
       step('railMiddle', 'wave', 4),
       step('railMiddle', 'lean', [20, 30]),
     ],
-    { weight: 2, swap: true },
+    { weight: 2, swap: true, lateNight: 'never' },
   ),
   both(
     'board-game',
     [step('cushionLeft', 'sitFloor', [60, 110], { meet: true })],
     [step('cushionRight', 'sitFloor', [60, 110], { meet: true })],
-    { weight: 2, swap: true },
+    { weight: 2, swap: true, lateNight: 'never' },
   ),
   both(
     'read-aloud',
     [read([80, 130], { meet: true })],
     [step('books', 'crouch', 5), read([80, 130], { carry: 'book', meet: true })],
-    { parts: LATE, weight: 2 },
+    { parts: LATE, weight: 2, lateNight: 'never' },
   ),
   both(
     'a-hug',
@@ -353,6 +375,7 @@ const TOGETHER: Activity[] = [
     {
       weight: 1.5,
       swap: true,
+      lateNight: 'never',
       catSteps: [stepOf<CatPose>('catBetween', 'play', [40, 60])],
     },
   ),
@@ -383,7 +406,9 @@ const CAT: Activity[] = [
     2,
   ),
   cat('cat-washes', [doing('catRug', 'wash', [12, 24]), doing('catRug', 'sit', [20, 50])], 1.5),
-  cat('cat-plays', [doing('rugLeft', 'play', [10, 20]), doing('rugLeft', 'sit', [20, 40])]),
+  cat('cat-plays', [doing('rugLeft', 'play', [10, 20]), doing('rugLeft', 'sit', [20, 40])], 1, {
+    lateNight: 'never',
+  }),
   cat('cat-at-the-window', [doing('catWindow', 'gaze', [30, 70])], 1, { window: true }),
   cat('cat-on-the-keyboard', [
     doing('catKeyboard', 'sit', [8, 15]),
@@ -455,8 +480,13 @@ export const inTheOpen = (at: PlaceName | 'sofa'): boolean => {
 const goesOut = ({ roles, catSteps = [] }: Activity): boolean =>
   [...roles.flat(), ...catSteps].some((s) => inTheOpen(s.at));
 
-/** Whether the time of day and the weather allow it. */
-export const allows = ({ time, weather }: Outside, activity: Activity): boolean => {
+/** Whether the time of day, the weather and the sounds for a late night allow it. */
+export const allows = (
+  { time, weather }: Outside,
+  activity: Activity,
+  lateNight = false,
+): boolean => {
+  if (activity.lateNight === (lateNight ? 'never' : 'only')) return false;
   if (weather !== 'clear' && goesOut(activity)) return false;
   return !activity.stars || (weather === 'clear' && (time === 'sunset' || time === 'night'));
 };

@@ -6,20 +6,21 @@
 /** The drawn picture of the house. A view may reach beyond it, where sky and earth go on. */
 export const WORLD = { width: 480, height: 270 };
 
-/** 'page' is the whole house and leaves earth free for the timer. 'close' is the hall alone. */
+/** 'page' is the whole house and leaves earth free for the timer. 'close' is one room. */
 export type Framing = 'page' | 'close';
 
-interface Area {
+export interface Area {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-/** What always fits into the view. Everything that matters is drawn inside. */
+/** What always fits into the view. Everything that matters is drawn inside. Close: the hall. */
 export const CORE: Record<Framing, Area> = {
   page: { x: 28, y: 6, width: 424, height: 214 },
-  close: { x: 138, y: 100, width: 204, height: 112 },
+  // from wall to wall; twice as large in the floating window at 125%, which is 400 pixels wide
+  close: { x: 140, y: 100, width: 200, height: 112 },
 };
 
 /**
@@ -47,8 +48,15 @@ export interface View {
   top: number;
 }
 
-export function viewFor(deviceWidth: number, deviceHeight: number, framing: Framing): View {
-  const core = CORE[framing];
+/** `room`: another room than the hall, for the close view. */
+export function viewFor(
+  deviceWidth: number,
+  deviceHeight: number,
+  framing: Framing,
+  room?: Area,
+): View {
+  const core = room ?? CORE[framing];
+  const lowest = room ? room.y + room.height : BELOW_FLOOR;
   const fits = Math.min(deviceWidth / core.width, deviceHeight / core.height);
   const whole = Math.max(1, Math.floor(fits));
   const narrow =
@@ -61,9 +69,7 @@ export function viewFor(deviceWidth: number, deviceHeight: number, framing: Fram
   const height = Math.max(1, Math.ceil(deviceHeight / scale));
   // A window too low for the core loses the roof, never the floor the couple sit on.
   const top =
-    height < core.height
-      ? BELOW_FLOOR - height
-      : Math.round(core.y + (core.height - height) * ABOVE);
+    height < core.height ? lowest - height : Math.round(core.y + (core.height - height) * ABOVE);
   return {
     scale,
     width,

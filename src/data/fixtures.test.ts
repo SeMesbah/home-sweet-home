@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FOCUS_PRESETS } from '../audio/mix';
 import { exportBackup, importBackup, type Backup } from './backup';
 import { DEFAULT_SETTINGS, NookDatabase, type Settings } from './db';
 
@@ -8,7 +9,7 @@ const folder = new URL('./fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(name, folder), 'utf8')) as Backup;
 
-const latest = fixture('phase-6.json');
+const latest = fixture('phase-7.json');
 const record = latest.settings[0];
 if (!record) throw new Error('no settings in the fixture');
 const keys = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
@@ -54,6 +55,24 @@ describe('settings from another build', () => {
   it('drops only the mix that holds an unknown sound', async () => {
     await store({ focusMix: { ...changed.focusMix, preset: 'thunder' } });
     expect(await db.loadSettings()).toEqual({ ...changed, focusMix: DEFAULT_SETTINGS.focusMix });
+  });
+
+  it('plays a preset as it is today, and keeps the pulse', async () => {
+    const old = { preset: 'fireside', noise: 'pink', pulse: true };
+    const levels = { noise: 0, rain: 0, fire: 0.4, stream: 0, birds: 0, music: 0.1 };
+    await store({ focusMix: { ...old, levels } });
+    const { focusMix } = await db.loadSettings();
+    expect(focusMix).toEqual({ ...FOCUS_PRESETS.fireside, preset: 'fireside', pulse: true });
+  });
+
+  it('leaves a mix from before the beats as it was: none of them, and the small hearth', async () => {
+    const levels = { noise: 0.1, rain: 0.2, fire: 0.4, stream: 0.5, birds: 0.6, music: 0.7 };
+    const mine = { preset: 'custom', noise: 'pink', pulse: true, levels };
+    await store({ focusMix: mine });
+    const { focusMix } = await db.loadSettings();
+    expect(focusMix).toEqual({ ...mine, fireKind: 'fire', levels: { ...levels, beats: 0 } });
+    await store({ focusMix: { ...mine, fireKind: 'bonfire', levels: { ...levels, beats: 0.5 } } });
+    expect((await db.loadSettings()).focusMix).toMatchObject({ fireKind: 'fire', levels: { beats: 0.5 } }); // prettier-ignore
   });
 
   it('gives a missing field its default', async () => {

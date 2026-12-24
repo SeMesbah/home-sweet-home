@@ -39,7 +39,7 @@ export function loudness(channels: Float32Array[], sampleRate: number): number {
   return lufsOf(mean(audible.filter((power) => lufsOf(power) > gate)));
 }
 
-function headShelf(sampleRate: number): Biquad {
+export function headShelf(sampleRate: number): Biquad {
   const k = Math.tan((Math.PI * 1681.974450955533) / sampleRate);
   const q = 0.7071752369554196;
   const vh = 10 ** (3.999843853973347 / 20);
@@ -54,7 +54,7 @@ function headShelf(sampleRate: number): Biquad {
   };
 }
 
-function rumbleCut(sampleRate: number): Biquad {
+export function rumbleCut(sampleRate: number): Biquad {
   const k = Math.tan((Math.PI * 38.13547087602444) / sampleRate);
   const q = 0.5003270373238773;
   const a0 = 1 + k / q + k * k;

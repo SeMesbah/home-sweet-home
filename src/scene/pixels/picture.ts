@@ -22,7 +22,7 @@ interface Clip {
 }
 
 /** What keeps its full colour: lamps and flames, the open sky, and the sky behind a window. */
-export const GLOW = { lamp: 1, sky: 2, pane: 3 } as const;
+export const GLOW = { lamp: 1, sky: 2, pane: 3, figure: 4 } as const;
 
 /** Ordered dithering: thresholds between 0 and 1 in a 4 x 4 pattern. */
 const BAYER = Float64Array.from(
@@ -51,7 +51,10 @@ export class Picture {
   readonly frame: Frame;
   /** Row by row. -1 = nothing painted. */
   readonly colour: Int32Array;
-  /** Not 0 = this pixel keeps its full colour when the picture is lit; which kind it is: `GLOW`. */
+  /**
+   * Not 0 = this pixel keeps its full colour when the picture is lit; which kind it is: `GLOW`.
+   * Only `figure` is lit too, by the light for people and the cat.
+   */
   readonly glows: Uint8Array;
   private emit: number = 0;
   /** Drawing calls leave everything outside this untouched. Right and bottom are not included. */

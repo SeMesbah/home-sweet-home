@@ -1,3 +1,4 @@
+import { SOUND_VERSION } from '../audio/mix';
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -158,6 +159,7 @@ describe('database', () => {
       order: Array.from({ length: 16 }, (_, i) => (i % 2 ? 1 : 0)),
       ratings: [],
       finishedAt,
+      soundVersion: SOUND_VERSION,
     });
     await db.saveSoundTest(soundTest(1, null));
     const running = soundTest(2, null);
@@ -165,6 +167,23 @@ describe('database', () => {
     await db.saveSoundTest(soundTest(3, 4));
     expect(await db.currentSoundTest()).toEqual(running);
     expect(await db.soundTests()).toHaveLength(3);
+  });
+
+  it('ends a running test that began with older sounds, and keeps its ratings', async () => {
+    const old: SoundTestRecord = {
+      id: crypto.randomUUID(),
+      createdAt: 1,
+      schemaVersion: 1,
+      options: ['fireside', 'silence'],
+      order: Array.from({ length: 16 }, (_, i) => (i % 2 ? 1 : 0)),
+      ratings: [{ at: 2, option: 0, rating: 4 }],
+      finishedAt: null,
+    };
+    await db.saveSoundTest(old);
+    expect(await db.currentSoundTest()).toBeUndefined();
+    expect(await db.endOutdatedSoundTests(9)).toBe(true);
+    expect(await db.soundTests()).toEqual([{ ...old, finishedAt: 9 }]);
+    expect(await db.endOutdatedSoundTests(10)).toBe(false);
   });
 
   it('counts skipped breaks as missed, but not postponed ones', () => {

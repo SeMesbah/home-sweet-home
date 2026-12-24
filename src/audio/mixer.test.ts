@@ -1,13 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FOCUS_PRESETS, layerGains, mixOf, REST_PRESETS, type Mix, type Mood } from './mix';
 import { createMixer } from './mixer';
-import { bankKeys, INSTRUMENT_RATE } from './music/instruments';
+import { DRUMS, TAKES } from './music/drums';
+import { INSTRUMENT_RATE, INSTRUMENTS } from './music/instruments';
+import { NATURE_RATE, PIECE } from './nature';
+import { NOISE_PIECE } from './noise';
 import type { SynthRequest, SynthResult } from './synth';
 
 /** A stand-in for Web Audio that only keeps track of which nodes are still in use. */
 const live = new Set<FakeNode>();
 const sources = new Set<FakeSource>();
-let started = 0;
+/** How often each kind of sound was started, by the length of its buffer. */
+const started = new Map<number, number>();
+const startsOf = (seconds: number) => started.get(seconds) ?? 0;
 
 const param = () => ({
   value: 0,
@@ -34,8 +39,15 @@ class FakeNode {
 class FakeSource extends FakeNode {
   onended: (() => void) | null = null;
   stopAt = Infinity;
+  constructor(
+    _context: unknown,
+    readonly options?: { buffer?: { duration: number } },
+  ) {
+    super();
+  }
   start() {
-    started++;
+    const seconds = this.options?.buffer?.duration ?? 0;
+    started.set(seconds, startsOf(seconds) + 1);
     sources.add(this);
   }
   stop(at: number) {
@@ -50,15 +62,28 @@ const context = {
   createBuffer: (_: number, length: number, rate: number) => ({
     duration: length / rate,
     copyToChannel: () => undefined,
+    getChannelData: () => new Float32Array(8),
   }),
 };
 
-const make = async <T extends SynthResult>(request: SynthRequest): Promise<T> => {
-  const tiny = { left: new Float32Array(8), right: new Float32Array(8) };
-  if (request.make !== 'music') return [tiny, tiny] as SynthResult as T;
-  const note = new Float32Array(INSTRUMENT_RATE * 4);
-  const bank = Object.fromEntries(bankKeys().map((key) => [key, note]));
-  return { bank, impulse: tiny } as SynthResult as T;
+const make = <T extends SynthResult>(request: SynthRequest): Promise<T> => {
+  // Only the lengths matter here, and they tell the sounds apart.
+  const silent = (seconds: number, rate: number) => {
+    const samples = { length: seconds * rate } as Float32Array<ArrayBuffer>;
+    return { left: samples, right: samples };
+  };
+  const answer = (): unknown => {
+    if (request.make === 'noise')
+      return [silent(NOISE_PIECE.hop + NOISE_PIECE.overlap, request.sampleRate)];
+    if (request.make === 'nature') return [silent(PIECE.hop + PIECE.overlap, NATURE_RATE)];
+    if (request.make === 'room') return silent(2.6, request.sampleRate);
+    if (request.make === 'drums')
+      return Object.fromEntries(DRUMS.map((d) => [d, Array(TAKES).fill(new Float32Array(8))]));
+    const { low, high, every, touches, seconds } = INSTRUMENTS[request.instrument];
+    const note = silent(seconds, INSTRUMENT_RATE).left;
+    return Array.from({ length: touches }, () => Array((high - low) / every + 1).fill(note));
+  };
+  return Promise.resolve(answer() as T);
 };
 
 beforeAll(() => {
@@ -82,16 +107,18 @@ describe('a long day', () => {
   it('keeps the number of audio nodes bounded over four hours', async () => {
     const audio = context as unknown as BaseAudioContext;
     const mixer = createMixer(audio, new FakeNode() as unknown as AudioNode, { seed: 1, make });
+    // Everything at once, which only a mix of one's own can ask for.
     const busy: Mix = {
-      ...mixOf({ noise: 0.5, rain: 0.5, fire: 0.5, music: 1 }),
+      ...mixOf({ noise: 0.5, rain: 0.5, fire: 0.5, stream: 0.5, birds: 0.5, music: 1, beats: 1 }),
       pulse: true,
     };
     const rounds: [Mood, Mix, number][] = [
       ['focus', busy, 25],
       ['rest', REST_PRESETS.firesideMusic, 5],
-      ['focus', FOCUS_PRESETS.rainyLibrary, 25],
-      ['rest', REST_PRESETS.birdsStream, 5],
+      ['focus', FOCUS_PRESETS.lateNight, 25],
+      ['rest', REST_PRESETS.lateNight, 5],
     ];
+    const bassNotes: number[] = [];
     const most: number[] = [];
     for (let hour = 0; hour < 4; hour++) {
       let peak = 0;
@@ -100,13 +127,24 @@ describe('a long day', () => {
         for (let beat = 0; beat < minutes * 60 * 4; beat++) {
           advance(0.25);
           mixer.tick();
+          // Answers from the worker arrive between two beats.
+          await Promise.resolve();
           peak = Math.max(peak, live.size);
         }
+        bassNotes.push(startsOf(INSTRUMENTS.bass.seconds));
       }
       most.push(peak);
     }
     expect(context.currentTime).toBe(4 * HOUR);
-    expect(started).toBeGreaterThan(5000);
+    // The beats were really played, in both kinds of Late night and never without them.
+    bassNotes.forEach((sofar, i) => {
+      const played = sofar - (bassNotes[i - 1] ?? 0);
+      // A few still fall into the ten seconds in which the beats fade out.
+      if (i % 4 === 1) expect(played).toBeLessThan(20);
+      else expect(played).toBeGreaterThan(i % 4 === 3 ? 100 : 500);
+    });
+    expect(startsOf(INSTRUMENTS.piano.seconds)).toBeGreaterThan(2000);
+    expect(startsOf(PIECE.hop + PIECE.overlap)).toBeGreaterThan(500);
     expect(Math.max(...most)).toBeLessThan(250);
     expect(most[3]).toBeLessThanOrEqual((most[0] ?? 0) * 1.3);
 
@@ -118,7 +156,7 @@ describe('a long day', () => {
     // Only the output that was handed in is left.
     expect(live.size).toBe(1);
     expect(mixer.active()).toBe(0);
-  });
+  }, 30_000);
 });
 
 const HOUR = 3600;

@@ -1,6 +1,6 @@
 /** Lighting of pixel pictures, kept apart from the drawing. No browser code. */
 
-import { dither, type Colour, type Frame, type Picture } from './picture';
+import { GLOW, dither, type Colour, type Frame, type Picture } from './picture';
 
 export interface Lamp {
   room: string;
@@ -127,6 +127,13 @@ export class LightMap {
   }
 }
 
+/** A light for people and the cat alone. */
+export interface FigureLight {
+  light: Float32Array;
+  /** What stays of each colour afterwards. Darkening the light instead would redden bright skin. */
+  kept: Ambient;
+}
+
 /**
  * Writes the lit picture as RGBA into `out`, which covers the whole frame. The layers lie on top of
  * each other in the order given; layers and map share one frame. With `area` (world coordinates)
@@ -134,7 +141,7 @@ export class LightMap {
  */
 export function develop(
   layers: readonly Picture[],
-  map: LightMap,
+  map: LightMap & { figures?: FigureLight | undefined },
   out: Uint8ClampedArray,
   area: Frame = map.frame,
 ): void {
@@ -142,7 +149,7 @@ export function develop(
   const x0 = Math.max(0, area.left - left);
   const x1 = Math.min(width, area.left + area.width - left);
   const y1 = Math.min(height, area.top + area.height - top);
-  const { light, haze } = map;
+  const { light, haze, figures } = map;
   for (let y = Math.max(0, area.top - top); y < y1; y++) {
     for (let x = x0; x < x1; x++) {
       const i = y * width + x;
@@ -156,9 +163,12 @@ export function develop(
         glows = layer.glows[i] as number;
         break;
       }
+      const own = glows === GLOW.figure ? figures : undefined;
+      const by = own?.light ?? light;
       for (let k = 0; k < 3; k++) {
         let v = (colour >> (16 - k * 8)) & 255;
-        if (!glows) v = Math.min(255, v * (light[i * 3 + k] as number));
+        if (!glows || glows === GLOW.figure) v = Math.min(255, v * (by[i * 3 + k] as number));
+        if (own) v *= own.kept[k] as number;
         out[i * 4 + k] = 255 - (255 - v) * (haze[i * 3 + k] as number);
       }
       out[i * 4 + 3] = 255;

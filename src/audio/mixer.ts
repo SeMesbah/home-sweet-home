@@ -1,24 +1,61 @@
 /** The sound graph: one fader per layer, each made when first needed and dropped when silent. */
 import { createPlayer } from './music/player';
-import { focusComposer, MUSIC_SEEDS } from './music/focus';
-import { INSTRUMENT_RATE, type BankKey } from './music/instruments';
+import { focusComposer } from './music/focus';
+import { INSTRUMENT_RATE, type Bank } from './music/instruments';
+import type { DrumKit } from './music/drums';
+import { beatComposer } from './music/lofi';
+import type { Instrument } from './music/note';
+import type { Score } from './music/player';
 import { createPulse } from './music/pulse';
 import { restComposer } from './music/rest';
-import { NATURE_RATE } from './nature';
+import { createEndless } from './endless';
+import { NATURE_RATE, PIECE } from './nature';
 import { LAYERS, type LayerGains, type LayerId } from './mix';
-import type { StereoLoops } from './noise';
-import {
-  synthesizeInWorker,
-  type MusicSamples,
-  type SynthRequest,
-  type SynthResult,
-} from './synth';
+import { NOISE_PIECE, type StereoLoops } from './noise';
+import { synthesizeInWorker, type SynthRequest, type SynthResult } from './synth';
 
-/** Brings each music up or down to the loudness of the other layers. Set by measurement. */
-const MUSIC_TRIM = { focusMusic: 0.192, restMusic: 0.181 };
-const REVERB_LEVEL = 0.5;
-/** Focus music is kept dull, so that nothing in it calls for attention. */
-const MUSIC_CEILING = { focusMusic: 3200, restMusic: 5000 };
+type MusicId = 'focusMusic' | 'restMusic' | 'beats';
+
+interface Music {
+  score: (seed: number) => Score;
+  instruments: readonly Instrument[];
+  drums?: true;
+  /** Brings it up or down to the loudness of the other layers. Set by measurement. */
+  trim: number;
+  /** Focus music is kept dullest, so that nothing in it calls for attention. */
+  ceiling: number;
+  room: number;
+  /** Seconds planned ahead: less where many notes would add up to too many audio nodes. */
+  ahead: number;
+}
+
+const MUSIC: Record<MusicId, Music> = {
+  focusMusic: {
+    score: (seed) => ({ notes: focusComposer(seed) }),
+    instruments: ['piano', 'vibes', 'pad', 'strings'],
+    trim: 0.77,
+    ceiling: 3200,
+    room: 0.5,
+    ahead: 4,
+  },
+  restMusic: {
+    score: (seed) => ({ notes: restComposer(seed) }),
+    instruments: ['piano', 'guitar', 'vibes', 'pad', 'strings'],
+    trim: 0.75,
+    ceiling: 5000,
+    room: 0.5,
+    ahead: 4,
+  },
+  beats: {
+    score: beatComposer,
+    instruments: ['keys', 'guitar', 'vibes', 'bass', 'pad'],
+    drums: true,
+    trim: 0.935,
+    ceiling: 4500,
+    room: 0.22,
+    ahead: 3,
+  },
+};
 
 interface Voice {
   fader: GainNode;
@@ -40,29 +77,14 @@ function toBuffer(context: BaseAudioContext, channels: Float32Array<ArrayBuffer>
   return buffer;
 }
 
-export function startLoops(
-  context: BaseAudioContext,
-  loops: StereoLoops,
-  output: AudioNode,
-  rate = context.sampleRate,
-) {
-  const merger = new ChannelMergerNode(context, { numberOfInputs: 2 });
-  const sources = [loops.left, loops.right].map((samples, side) => {
-    const buffer = toBuffer(context, [samples], rate);
-    const source = new AudioBufferSourceNode(context, { buffer, loop: true });
-    source.connect(merger, 0, side);
-    source.start();
-    return source;
-  });
-  merger.connect(output);
-  return { sources, merger };
-}
-
 export function createMixer(context: BaseAudioContext, output: AudioNode, options: MixerOptions) {
   const { seed, make = synthesizeInWorker } = options;
   const cache = new Map<string, Promise<unknown>>();
   const voices = new Map<LayerId, Voice>();
   const pending = new Set<LayerId>();
+  /** Music goes on where it stopped: after a break it neither starts again nor skips ahead. */
+  const heard = new Map<MusicId, number>();
+  const scores = new Map<MusicId, Score>();
   let leaving: { voice: Voice; at: number }[] = [];
   let wanted: LayerGains | undefined;
   let pulse = false;
@@ -75,83 +97,98 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
     return ready;
   }
 
-  const musicSamples = () =>
-    once('music', async () => {
-      const { bank, impulse } = await make<MusicSamples>({
-        make: 'music',
-        sampleRate: context.sampleRate,
-      });
-      const notes: Partial<Record<BankKey, AudioBuffer>> = {};
-      for (const [key, samples] of Object.entries(bank) as [BankKey, Float32Array<ArrayBuffer>][])
-        notes[key] = toBuffer(context, [samples], INSTRUMENT_RATE);
-      const room = toBuffer(context, [impulse.left, impulse.right], context.sampleRate);
-      return { notes, room };
+  const instrument = (name: Instrument) =>
+    once(`instrument ${name}`, async () =>
+      (await make<Bank>({ make: 'instrument', instrument: name })).map((pitches) =>
+        pitches.map((samples) => toBuffer(context, [samples], INSTRUMENT_RATE)),
+      ),
+    );
+  const drums = () => once('drums', () => make<DrumKit>({ make: 'drums' }));
+  const roomSound = () =>
+    once('room', async () => {
+      const { sampleRate } = context;
+      const { left, right } = await make<StereoLoops>({ make: 'room', sampleRate });
+      return toBuffer(context, [left, right], sampleRate);
     });
 
-  async function music(id: 'focusMusic' | 'restMusic'): Promise<Voice> {
-    const sounds = await musicSamples();
+  async function music(id: MusicId): Promise<Voice> {
+    const { score, instruments, trim, ceiling, room: roomLevel, drums: drummed, ahead } = MUSIC[id];
+    const [echo, kit, ...banks] = await Promise.all([
+      roomSound(),
+      drummed && drums(),
+      ...instruments.map(instrument),
+    ]);
+    const notes = Object.fromEntries(instruments.map((name, i) => [name, banks[i]]));
     const fader = new GainNode(context, { gain: 0 });
-    const input = new GainNode(context, { gain: MUSIC_TRIM[id] });
-    const soften = new BiquadFilterNode(context, {
-      type: 'lowpass',
-      frequency: MUSIC_CEILING[id],
-      Q: -3,
-    });
-    const soften2 = new BiquadFilterNode(context, {
-      type: 'lowpass',
-      frequency: MUSIC_CEILING[id],
-      Q: -3,
-    });
-    const throb = createPulse(context, fader);
+    const input = new GainNode(context, { gain: trim });
+    const filter = { type: 'lowpass', frequency: ceiling, Q: -3 } as const;
+    const soften = new BiquadFilterNode(context, filter);
+    const soften2 = new BiquadFilterNode(context, filter);
     const room = new ConvolverNode(context, { disableNormalization: true });
-    room.buffer = sounds.room;
-    const wet = new GainNode(context, { gain: REVERB_LEVEL });
-    input.connect(soften).connect(soften2).connect(throb.input);
+    room.buffer = echo;
+    const wet = new GainNode(context, { gain: roomLevel });
+    // The pulse belongs to the work music only.
+    const throb = id === 'focusMusic' ? createPulse(context, fader) : undefined;
+    input
+      .connect(soften)
+      .connect(soften2)
+      .connect(throb?.input ?? fader);
     soften2.connect(room).connect(wet).connect(fader);
-    const piece = MUSIC_SEEDS[seed % MUSIC_SEEDS.length] as number;
-    const compose = id === 'focusMusic' ? focusComposer(piece) : restComposer(piece);
-    const player = createPlayer(context, sounds, compose, input);
+    const piece = scores.get(id) ?? score(seed);
+    scores.set(id, piece);
+    const player = createPlayer(context, { notes, drums: kit }, piece, input, heard.get(id));
     const nodes = [fader, input, soften, soften2, room, wet];
     return {
       fader,
-      tick: player.tick,
-      // The pulse belongs to work time only.
-      setPulse: id === 'focusMusic' ? throb.set : undefined,
+      tick: (seconds = ahead) => player.tick(seconds),
+      setPulse: throb?.set,
       stop(at) {
         player.end(at);
-        throb.stop(at);
+        heard.set(id, player.heardAt(at));
+        throb?.stop(at);
       },
       disconnect() {
-        throb.disconnect();
+        throb?.disconnect();
+        player.disconnect();
         for (const node of nodes) node.disconnect();
       },
     };
   }
 
-  async function loops(id: Exclude<LayerId, 'focusMusic' | 'restMusic'>): Promise<Voice> {
-    const noise = id === 'white' || id === 'pink' || id === 'brown';
-    const rate = noise ? context.sampleRate : NATURE_RATE;
-    const parts = await once(id, () =>
-      make<StereoLoops[]>(
-        noise
-          ? { make: 'noise', kind: id, sampleRate: rate, seed }
-          : { make: 'nature', kind: id, seed },
-      ),
-    );
+  async function loops(id: Exclude<LayerId, MusicId>): Promise<Voice> {
+    // One row of pieces per sound for the whole visit: after a break it goes on, it does not restart.
+    const sound = await once(`row of ${id}`, async () => {
+      const noise = id === 'white' || id === 'pink' || id === 'brown';
+      const rate = noise ? context.sampleRate : NATURE_RATE;
+      return createEndless(context, {
+        ...(noise ? NOISE_PIECE : PIECE),
+        rate,
+        async make(piece) {
+          const [loops] = await make<StereoLoops[]>(
+            noise
+              ? { make: 'noise', kind: id, sampleRate: rate, seed, piece }
+              : { make: 'nature', kind: id, seed, piece },
+          );
+          if (!loops) throw new Error(`No sound was made for ${id}`);
+          return loops;
+        },
+      });
+    });
     const fader = new GainNode(context, { gain: 0 });
-    const running = parts.map((part) => startLoops(context, part, fader, rate));
-    const sources = running.flatMap((r) => r.sources);
+    const voice = await sound.play(fader);
     return {
       fader,
-      stop: (at) => sources.forEach((s) => s.stop(at)),
+      tick: voice.tick,
+      stop: voice.stop,
       disconnect() {
-        for (const node of [...sources, ...running.map((r) => r.merger), fader]) node.disconnect();
+        voice.disconnect();
+        fader.disconnect();
       },
     };
   }
 
   const build = (id: LayerId) =>
-    id === 'focusMusic' || id === 'restMusic' ? music(id) : loops(id);
+    id === 'focusMusic' || id === 'restMusic' || id === 'beats' ? music(id) : loops(id);
 
   function ramp(voice: Voice, level: number, seconds: number) {
     const now = context.currentTime;

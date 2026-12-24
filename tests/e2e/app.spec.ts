@@ -3,6 +3,7 @@ import { viewFor } from '../../src/scene/view.ts';
 import type {} from '../../src/spike/main.ts';
 import { securityHeaders } from '../../config/security-headers.ts';
 import {
+  FIRES,
   FOCUS_PRESET_IDS,
   FOCUS_PRESETS,
   mixOf,
@@ -149,6 +150,8 @@ test('sends the security headers, breaks none of its own rules and contacts nobo
   await choose(page, 'Continue');
   await button(page, 'Start focus').click();
   await expect(page.getByRole('timer').first()).toBeVisible();
+  // The house is really drawn under these rules.
+  await expect.poll(async () => (await picture(page)).colors).toBeGreaterThan(200);
   await page.waitForTimeout(1500);
   expect(problems).toEqual([]);
   expect(outside).toEqual([]);
@@ -159,12 +162,20 @@ const SOUNDS: [string, { mood: Mood; mix: Mix }][] = [
     (id) => [id, { mood: 'focus' as const, mix: FOCUS_PRESETS[id] }] as const,
   ),
   ...REST_PRESET_IDS.filter((id) => id !== 'silence').map(
-    (id) => [id, { mood: 'rest' as const, mix: REST_PRESETS[id] }] as const,
+    (id) => [`${id} in breaks`, { mood: 'rest' as const, mix: REST_PRESETS[id] }] as const,
   ),
   ...(['white', 'pink', 'brown'] as const).map(
     (kind) =>
       [`${kind} noise`, { mood: 'focus' as const, mix: mixOf({ noise: 1 }, kind) }] as const,
   ),
+  ...FIRES.map(
+    (kind) =>
+      [
+        `${kind} alone`,
+        { mood: 'focus' as const, mix: mixOf({ fire: 1 }, 'brown', kind) },
+      ] as const,
+  ),
+  ['beats alone', { mood: 'focus', mix: mixOf({ beats: 1 }) }],
   [
     'music with the focus pulse',
     { mood: 'focus', mix: { ...FOCUS_PRESETS.musicOnly, pulse: true } },
@@ -184,22 +195,77 @@ for (const [name, sound] of SOUNDS) {
   });
 }
 
-for (const mood of ['focus', 'rest'] as const) {
-  for (const [seed, piece] of MUSIC_SEEDS.entries()) {
-    test(`${mood} music number ${piece} is at the same loudness`, async ({ page }) => {
+const PIECES = [
+  ['focus', { mood: 'focus', mix: mixOf({ music: 1 }) }],
+  ['rest', { mood: 'rest', mix: mixOf({ music: 1 }) }],
+  ['beats', { mood: 'rest', mix: mixOf({ beats: 1 }) }],
+] as const satisfies [string, { mood: Mood; mix: Mix }][];
+
+for (const [name, sound] of PIECES) {
+  for (const piece of MUSIC_SEEDS) {
+    test(`${name} music number ${piece} is at the same loudness`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.goto('/spike.html');
       const { lufs, peakDb, clicks } = await page.evaluate(
         ([sound, n]) => window.measureSound(sound, 120, n),
-        [{ mood, mix: FOCUS_PRESETS.musicOnly }, seed] as const,
+        [sound, piece] as const,
       );
-      console.log(mood, piece, lufs.toFixed(2), peakDb.toFixed(1), clicks);
+      console.log(name, piece, lufs.toFixed(2), peakDb.toFixed(1), clicks);
       expect(Math.abs(lufs + 23)).toBeLessThan(1);
       expect(peakDb).toBeLessThan(-3);
       expect(clicks).toBe(0);
     });
   }
 }
+
+test('Beats and the kinds of fire can be chosen and are kept', async ({ page }) => {
+  await page.goto('/');
+  await openSettings(page, 'Sound');
+  const focus = page.getByRole('group', { name: 'Sound while you focus' });
+  await focus.getByText('Late night').click();
+  await expect(focus.getByRole('radio', { name: 'Late night' })).toBeChecked();
+  await focus.getByText('Adjust').click();
+  await expect(focus.getByRole('slider', { name: 'Beats' })).toHaveValue('100');
+  await expect(focus.getByRole('radio', { name: 'Glowing embers' })).toBeChecked();
+  await focus.getByText('Big crackling fire').click();
+  await expect(focus.getByText('Custom', { exact: true })).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.reload();
+  await openSettings(page, 'Sound');
+  await focus.getByText('Adjust').click();
+  await expect(focus.getByRole('radio', { name: 'Big crackling fire' })).toBeChecked();
+  await expect(focus.getByRole('slider', { name: 'Beats' })).toHaveValue('100');
+});
+
+test('a sound test from before the new sounds ends with one kind sentence', async ({ page }) => {
+  await page.goto('/');
+  await expect(button(page, 'Start focus')).toBeVisible();
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((done, fail) => {
+      const open = indexedDB.open('nook');
+      open.onsuccess = () => done(open.result);
+      open.onerror = () => fail(open.error);
+    });
+    const change = db.transaction('soundTests', 'readwrite');
+    change.objectStore('soundTests').put({
+      id: crypto.randomUUID(),
+      createdAt: Date.now(),
+      schemaVersion: 1,
+      options: ['fireside', 'silence'],
+      order: Array.from({ length: 16 }, (_, i) => i % 2),
+      ratings: [{ at: Date.now(), option: 0, rating: 4 }],
+      finishedAt: null,
+    });
+    await new Promise((done) => (change.oncomplete = done));
+    db.close();
+  });
+  await page.reload();
+  await expect(page.getByText('your running sound test has ended')).toBeVisible();
+  await page.getByRole('status').getByRole('button', { name: 'OK' }).first().click();
+  await page.reload();
+  await expect(button(page, 'Start focus')).toBeVisible();
+  await expect(page.getByText('your running sound test has ended')).toHaveCount(0);
+});
 
 test('silence is silent', async ({ page }) => {
   await page.goto('/spike.html');
@@ -384,6 +450,10 @@ for (const [preset, turns] of [
   }) => {
     await page.goto('/');
     await withoutFloatingWindow(page);
+    // Neither the hour nor the weather may change the light while the record is watched.
+    const room = await openSettings(page, 'Room');
+    await room.getByRole('radio', { name: 'Night' }).check({ force: true });
+    await room.getByRole('radio', { name: 'Sunny' }).check({ force: true });
     await openSettings(page, 'Sound');
     await page.getByRole('group', { name: 'Sound while you rest' }).getByText(preset).click();
     await closePanel(page);

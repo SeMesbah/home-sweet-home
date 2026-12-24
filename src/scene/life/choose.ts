@@ -39,13 +39,14 @@ export const fitting = (
   part: DayPart,
   who: Activity['who'],
   outside: Outside,
+  lateNight = false,
 ): Activity[] =>
   ACTIVITIES.filter(
     (a) =>
       a.who === who &&
       a.modes.includes(mode) &&
       (a.parts?.includes(part) ?? true) &&
-      allows(outside, a),
+      allows(outside, a, lateNight),
   );
 
 /** Whether the activity would put someone where `other` is or is going. The sofa has two seats. */

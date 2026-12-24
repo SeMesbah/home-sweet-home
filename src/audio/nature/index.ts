@@ -1,16 +1,24 @@
 import type { StereoLoops } from '../noise';
 import { birds } from './birds';
-import { fire } from './fire';
+import { hearth } from './fire';
 import { rain } from './rain';
 import { stream } from './stream';
 
-/** Enough for every sound here, and two thirds of the memory of the output rate. */
-export const NATURE_RATE = 32_000;
+export { PIECE } from './dsp';
 
-/** Each layer is a few loops of unequal length, so that together they do not audibly repeat. */
-export const NATURE: Record<
-  'rain' | 'fire' | 'stream' | 'birds',
-  (sampleRate: number, seed: number) => StereoLoops[]
-> = { rain, fire, stream, birds };
+/** Nothing here goes above 5 kHz on purpose, so this is enough, and it keeps the memory small. */
+export const NATURE_RATE = 24_000;
 
-export type NatureKind = keyof typeof NATURE;
+export type NatureKind = 'rain' | 'fire' | 'fireBig' | 'embers' | 'stream' | 'birds';
+
+/** Makes one piece of a sound. Pieces are heard in a row, each lying a little over the one before. */
+export type Nature = (sampleRate: number, seed: number, piece: number) => StereoLoops;
+
+export const NATURE: Record<NatureKind, Nature> = {
+  rain,
+  fire: hearth('fire'),
+  fireBig: hearth('fireBig'),
+  embers: hearth('embers'),
+  stream,
+  birds,
+};

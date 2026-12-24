@@ -33,6 +33,11 @@ const TURN_HIM: Rhythm = { ...TURN, shift: 26_000, seed: 4 };
 const SIP_HER: Rhythm = { ...SIP, shift: 0, seed: 5 };
 const SIP_HIM: Rhythm = { ...SIP, shift: 15_000, seed: 6 };
 
+/** Late at night they nod off over the book, one after the other and never both at once. */
+const NOD = { every: 110_000, jitter: 20_000, lasts: 34_000 };
+export const NOD_HER: Rhythm = { ...NOD, shift: 0, seed: 8 };
+export const NOD_HIM: Rhythm = { ...NOD, shift: 55_000, seed: 9 };
+
 /** One every few minutes: the first within a few minutes of the start. */
 export const STAR: Rhythm = {
   every: 240_000,

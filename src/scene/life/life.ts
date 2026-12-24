@@ -9,6 +9,7 @@ import {
   ACTIVITIES,
   allows,
   dayPart,
+  DOZE,
   isTrip,
   named,
   OLD_GAME,
@@ -44,6 +45,8 @@ export interface LifeInputs {
   hour: number;
   /** Music is playing. */
   music?: boolean;
+  /** The sounds for a late night are playing: they are sleepy. */
+  lateNight?: boolean;
   /** A clear night when left out. */
   outside?: Outside;
 }
@@ -73,6 +76,11 @@ const KETTLE_AFTER = 40;
 const CUP_GONE = 900;
 /** A break begins with the next of these, so that all are seen; without the timer they come too. */
 export const FEATURED = ['tea-for-you', 'slow-dance', OLD_GAME, TELESCOPE];
+/** Late at night a break begins on the sofa, every other time after a cup of something warm. */
+const FEATURED_LATE = [DOZE, 'tea-for-you', DOZE, 'cocoa-under-the-blanket'];
+/** The cat then likes sleeping this much more, and often goes on when it could get up. */
+const CAT_SLEEPY = 6;
+const CAT_SLEEPS_ON = 0.6;
 /** Where a person would stand over the cat's bowls. */
 const BY_THE_BOWLS = ['counter', 'mugs', 'feeding'];
 
@@ -124,6 +132,7 @@ export function createLife(seed: number): Life {
     mood: 'idle',
     calm: false,
     music: false,
+    lateNight: false,
     outside: CLEAR_NIGHT,
     endingSoon: false,
     her: person('her'),
@@ -179,6 +188,10 @@ export function createLife(seed: number): Life {
     if (activity.catSteps) giveCat(activity);
   }
 
+  const allowed = (activity: Activity) => allows(scene.outside, activity, scene.lateNight);
+  const list = (who: Activity['who']) =>
+    fitting(scene.mood, part, who, scene.outside, scene.lateNight);
+
   /** While it rains or snows the windows are worth more. */
   const atWindow = (activity: Activity) =>
     activity.window && scene.outside.weather !== 'clear' ? 3 : 1;
@@ -195,8 +208,7 @@ export function createLife(seed: number): Life {
   /** Another one than last time, so that the other is not always at the same thing. */
   function nextOf(name: string): Activity {
     const others = ACTIVITIES.filter(
-      (a) =>
-        a.name.startsWith(`${name}-and-`) && a !== lastOf.get(name) && allows(scene.outside, a),
+      (a) => a.name.startsWith(`${name}-and-`) && a !== lastOf.get(name) && allowed(a),
     );
     const next = others[Math.floor(random() * others.length)] as Activity;
     lastOf.set(name, next);
@@ -204,7 +216,8 @@ export function createLife(seed: number): Life {
   }
 
   function featuredScene() {
-    const name = FEATURED[featured++ % FEATURED.length] as string;
+    const names = scene.lateNight ? FEATURED_LATE : FEATURED;
+    const name = names[featured++ % names.length] as string;
     const activity = name === OLD_GAME || name === TELESCOPE ? nextOf(name) : named(name);
     people.note(activity);
     start(activity);
@@ -219,21 +232,27 @@ export function createLife(seed: number): Life {
       featuredScene();
       return;
     }
-    const found = people.pick(fitting(scene.mood, part, 'both', scene.outside), wanted);
+    const found = people.pick(list('both'), wanted);
     if (found) start(found);
   }
 
   function alone(who: Person): boolean {
     const other = who.partner();
-    const list = fitting(scene.mood, part, 'one', scene.outside).filter((a) => !crowds(a, other));
-    const found = people.pick(list, wanted);
+    const apart = list('one').filter((a) => !crowds(a, other));
+    const found = people.pick(apart, wanted);
     if (found) start(found, who);
     return !!found;
   }
 
   function catNext(): boolean {
+    if (scene.lateNight && catDone() && stepNow(cat).pose === 'sleep') {
+      if (random() < CAT_SLEEPS_ON) {
+        Object.assign(cat.plan, { at: scene.now, done: false });
+        return true;
+      }
+    }
     const focus = scene.mood === 'focus';
-    const list = fitting(scene.mood, part, 'cat', scene.outside).filter((a) => {
+    const able = list('cat').filter((a) => {
       const steps = a.catSteps ?? [];
       if (a.name === cat.plan.occasion.activity.name) return false;
       if (a.needsMusic && !scene.music && !dancing()) return false;
@@ -250,13 +269,15 @@ export function createLife(seed: number): Life {
         return false;
       return !focus || !isTrip(a) || (!scene.endingSoon && scene.now - lastCatTrip >= TRIP_CHOICE);
     });
-    const found = cats.pick(list, (a) => a.weight * atWindow(a));
+    const found = cats.pick(able, (a) => a.weight * atWindow(a) * sleepy(a));
     if (!found) return false;
     giveCat(found);
     if (focus && isTrip(found)) lastCatTrip = scene.now;
     return true;
   }
 
+  const sleepy = ({ catSteps = [] }: Activity) =>
+    scene.lateNight && catSteps.some((s) => s.pose === 'sleep') ? CAT_SLEEPY : 1;
   const dancing = () => couple.every((p) => stepNow(p).pair === 'dance');
   const free = (who: Person) => isLast(who) && who.plan.at !== undefined;
   const catDone = () => cat.plan.done;
@@ -269,17 +290,16 @@ export function createLife(seed: number): Life {
     if (catDone() && random() < 0.45) changed = catNext();
     if (!changed && !scene.endingSoon) {
       const who = random() < 0.5 ? scene.her : scene.him;
-      const list = fitting('focus', part, 'one', scene.outside).filter(
-        (a) => !isTrip(a) || scene.now - lastTrip >= TRIP_CHOICE,
-      );
-      const found = people.pick(list, wanted);
+      const quiet = list('one').filter((a) => !isTrip(a) || scene.now - lastTrip >= TRIP_CHOICE);
+      const found = people.pick(quiet, wanted);
       if (found) {
         start(found, who);
         if (isTrip(found)) lastTrip = scene.now;
         changed = true;
       }
     }
-    if (changed) scene.nextChange = scene.now + between(50, 95);
+    // late at night there is less going on
+    if (changed) scene.nextChange = scene.now + between(50, 95) * (scene.lateNight ? 1.6 : 1);
   }
 
   /** The kettle goes on in the last minute, by whoever is free and nearest. */
@@ -356,11 +376,11 @@ export function createLife(seed: number): Life {
   }
 
   /**
-   * It begins to rain or snow, or the stars go: whoever is at something that no longer fits does
-   * something else, and comes in on the usual way.
+   * It begins to rain or snow, the stars go, or it gets late: whoever is at something that no
+   * longer fits does something else, and comes in on the usual way.
    */
-  function newSky() {
-    const fits = ({ plan }: Person | Cat) => allows(scene.outside, plan.occasion.activity);
+  function newRules() {
+    const fits = ({ plan }: Person | Cat) => allowed(plan.occasion.activity);
     const out = couple.filter((who) => !fits(who));
     if (out.length) {
       if (scene.mood === 'focus') {
@@ -457,13 +477,16 @@ export function createLife(seed: number): Life {
         cat: cat.plan.occasion.activity.name,
       };
     },
-    update(dt, { mood, endingSoon, calm, hour, music = false, outside = CLEAR_NIGHT }) {
+    update(dt, { mood, endingSoon, calm, hour, music = false, ...more }) {
+      const { outside = CLEAR_NIGHT, lateNight = false } = more;
       const modeChanged = mood !== scene.mood;
       const changed = modeChanged || endingSoon !== scene.endingSoon || calm !== scene.calm;
-      const skyChanged =
-        outside.time !== scene.outside.time || outside.weather !== scene.outside.weather;
+      const rulesChanged =
+        outside.time !== scene.outside.time ||
+        outside.weather !== scene.outside.weather ||
+        lateNight !== scene.lateNight;
       if (modeChanged) dropCarried();
-      Object.assign(scene, { mood, endingSoon, calm, music, outside });
+      Object.assign(scene, { mood, endingSoon, calm, music, outside, lateNight });
       part = dayPart(hour);
 
       if (!started || calm || dt > PAUSE_SECONDS) {
@@ -472,7 +495,7 @@ export function createLife(seed: number): Life {
         started = true;
       } else {
         if (modeChanged) newMode();
-        if (skyChanged) newSky();
+        if (rulesChanged) newRules();
         for (let left = dt; left > 1e-9; left -= TICK) tick(Math.min(TICK, left));
       }
       picture = undefined;

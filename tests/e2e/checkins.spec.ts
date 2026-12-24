@@ -222,6 +222,7 @@ test('a sound test names its sound, asks once after the round and keeps your cho
             order: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
             ratings: [],
             finishedAt: null,
+            soundVersion: 2,
           });
           transaction.oncomplete = () => {
             request.result.close();

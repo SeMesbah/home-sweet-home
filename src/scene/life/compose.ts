@@ -11,7 +11,7 @@ import {
 } from '../house/map';
 import { TABLE_MUGS } from '../house/coffee-table';
 import type { Mood, Outside } from '../mood';
-import { PATIENCE, secondsOf, startOf, stepNow, type Cat, type Person } from './agents';
+import { PATIENCE, placeOf, secondsOf, startOf, stepNow, type Cat, type Person } from './agents';
 import type {
   CatPicture,
   CupPicture,
@@ -24,7 +24,17 @@ import type {
   SofaPicture,
   Who,
 } from './picture';
-import { BLINK_HER, BLINK_HIM, clockAt, sofaMoves, starAt, stillSofa, type Clock } from './rhythms';
+import {
+  BLINK_HER,
+  BLINK_HIM,
+  clockAt,
+  NOD_HER,
+  NOD_HIM,
+  sofaMoves,
+  starAt,
+  stillSofa,
+  type Clock,
+} from './rhythms';
 import { arrived, onLink, pointOf, stepOf, type Walker } from './ways';
 
 /** Everything the picture depends on. */
@@ -33,6 +43,7 @@ export interface Scene {
   mood: Mood;
   calm: boolean;
   music: boolean;
+  lateNight: boolean;
   outside: Outside;
   endingSoon: boolean;
   her: Person;
@@ -83,6 +94,27 @@ const CAT_STEPS: Partial<Record<CatPicture['pose'], readonly [number, number]>> 
 
 const seatedNow = (person: Person) => person.plan.at !== undefined && stepNow(person).at === 'sofa';
 
+/** Late at night they fall asleep on the sofa after so many seconds, she first. */
+const ASLEEP_AFTER: Record<Who, number> = { her: 14, him: 26 };
+
+/** Focus: one nods off over the book now and then. Else both sleep as soon as they have settled. */
+function sleeps(scene: Scene, clock: Clock, person: Person): boolean {
+  if (!scene.lateNight || !seatedNow(person)) return false;
+  const step = stepNow(person);
+  if (scene.mood === 'focus') {
+    if (scene.calm || step.pose !== 'sofaRead') return false;
+    return clock.on(person.id === 'her' ? NOD_HER : NOD_HIM);
+  }
+  // Alone, only over a book: nobody sleeps with a full mug in the hands.
+  if (!seatedNow(person.partner()) && step.pose !== 'sofaRead') return false;
+  if (scene.calm || step.asleep) return true;
+  const since = person.plan.at ?? scene.now;
+  const at = since + ASLEEP_AFTER[person.id];
+  if (scene.now >= at) return true;
+  clock.until(at * 1000);
+  return false;
+}
+
 function holdOf(person: Person): Hold {
   const step = stepNow(person);
   if (step.at === 'sofa')
@@ -123,6 +155,8 @@ function personPicture(scene: Scene, clock: Clock, person: Person): PersonPictur
 
 /** The page and the sip of one who sits alone. */
 function alone(scene: Scene, clock: Clock, person: Person) {
+  if (seatedNow(scene.her) !== seatedNow(scene.him) && sleeps(scene, clock, person))
+    return { asleep: true };
   if (scene.calm || seatedNow(scene.her) === seatedNow(scene.him)) return {};
   const her = person.id === 'her';
   if (stepNow(person).pose === 'sofaRead') {
@@ -169,13 +203,21 @@ function sofaPicture(scene: Scene, clock: Clock): SofaPicture | undefined {
   if (!seatedNow(her) || !seatedNow(him)) return undefined;
   const hers = stepNow(her).pose;
   const his = stepNow(him).pose;
-  const pose =
-    hers === 'sofaRead' && his === 'sofaRead'
+  // late at night, whoever does not work shares the blanket
+  const cosy = scene.lateNight && scene.mood !== 'focus';
+  const pose = cosy
+    ? 'rest'
+    : hers === 'sofaRead' && his === 'sofaRead'
       ? 'read'
       : hers === 'sofaDrink' && his === 'sofaRead'
         ? 'idle'
         : 'rest';
-  return scene.calm ? stillSofa(pose) : sofaMoves(clock, pose);
+  const moves = scene.calm ? stillSofa(pose) : sofaMoves(clock, pose);
+  if (sleeps(scene, clock, her))
+    Object.assign(moves, { asleepHer: true, blinkHer: true, turnHer: 0, sipHer: false });
+  if (sleeps(scene, clock, him))
+    Object.assign(moves, { asleepHim: true, blinkHim: true, turnHim: 0, sipHim: false });
+  return moves;
 }
 
 /** So far above its feet the cat's higher paw holds on while it climbs. */
@@ -244,7 +286,9 @@ function cups(
     if (heat) clock.until((filled + (heat === 2 ? HOT_SECONDS : WARM_SECONDS)) * 1000);
 
     const drinks = seatedNow(person) && stepNow(person).pose === 'sofaDrink';
-    const inSofa = sofa ? (who === 'her' ? sofa.pose !== 'read' : sofa.pose === 'rest') : drinks;
+    const asleep = who === 'her' ? sofa?.asleepHer : sofa?.asleepHim;
+    const holds = sofa && (who === 'her' ? sofa.pose !== 'read' : sofa.pose === 'rest');
+    const inSofa = sofa ? holds && !asleep : drinks;
     let where: CupPicture['where'] = 'table';
     let { x, y } = who === 'her' ? TABLE_MUGS.hers : TABLE_MUGS.his;
     if (inSofa) {
@@ -279,6 +323,35 @@ export function roomOf(person: Person): RoomName {
   return pos.floor === 'ground' || pos.floor === 'roof' ? groundRoom(pos.x) : pos.floor;
 }
 
+/** Where someone is and for how many seconds more. Undefined on the way to another room. */
+function stayOf(scene: Scene, person: Person): { room: RoomName; seconds: number } | undefined {
+  const { steps, index, occasion, done } = person.plan;
+  const room = roomOf(person);
+  const inRoom = (step: (typeof steps)[number]) => {
+    const { floor, x } = placeOf(step, person.id);
+    return (floor === 'ground' ? groundRoom(x) : floor) === room;
+  };
+  if (onLink(person.pos) || !inRoom(stepNow(person))) return undefined;
+  if (done) return { room, seconds: 0 };
+  const start = startOf(person);
+  let seconds = start === undefined ? 0 : start - scene.now;
+  for (const step of steps.slice(index)) {
+    if (!inRoom(step)) break;
+    seconds += secondsOf(step, occasion.share);
+  }
+  return { room, seconds };
+}
+
+/** From this many seconds on, it is worth going to see them there. */
+const LONG_STAY = 20;
+
+function togetherIn(scene: Scene): LifePicture['together'] {
+  const hers = stayOf(scene, scene.her);
+  const his = stayOf(scene, scene.him);
+  if (!hers || hers.room !== his?.room || hers.room === 'hall') return undefined;
+  return { room: hers.room, long: Math.min(hers.seconds, his.seconds) >= LONG_STAY };
+}
+
 /** Focus: the hall, and a small room while someone is in it. A break: everywhere. Else half. */
 function lamps(scene: Scene): Record<RoomName, boolean> {
   const rest = scene.mood === 'rest';
@@ -308,6 +381,7 @@ export function compose(scene: Scene): LifePicture {
   const sofa = sofaPicture(scene, clock);
   const cat = catPicture(scene, clock);
   const table = onTable(scene, clock);
+  const together = togetherIn(scene);
   // the table has no room for mugs beside the game or the tray
   const mugs = cups(scene, clock, sofa, pair, { her, him }).filter(
     (cup) => !table || cup.where !== 'table',
@@ -362,6 +436,7 @@ export function compose(scene: Scene): LifePicture {
     playing,
     screen: playing ? 'game' : scene.mood === 'focus' ? 'cat' : 'off',
     lit: lamps(scene),
+    ...(together ? { together } : {}),
     loop,
     ...(star === undefined ? {} : { star }),
     holdMs,

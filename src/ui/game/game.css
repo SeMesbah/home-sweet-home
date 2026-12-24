@@ -600,6 +600,9 @@
 .mix > :is(fieldset, div) {
   margin-top: 24px;
 }
+.mix > fieldset + .slider {
+  margin-top: 14px;
+}
 .slider {
   display: grid;
   grid-template-columns: 5em 1fr;

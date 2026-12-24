@@ -25,6 +25,15 @@ const SCREENS: [string, number, number, Framing][] = [
 ];
 
 describe('the view of the house', () => {
+  it.each([
+    [320, 203, 1],
+    [400, 254, 2],
+    [480, 305, 2],
+    [640, 406, 3],
+  ])('draws the floating window of %i x %i at %i', (width, height, scale) => {
+    expect(viewFor(width, height, 'close').scale).toBe(scale);
+  });
+
   it.each(SCREENS)('fills the window with whole pixels: %s', (_, width, height, framing) => {
     const view = viewFor(width, height, framing);
     expect(Number.isInteger(view.scale)).toBe(true);

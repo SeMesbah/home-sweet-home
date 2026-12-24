@@ -1,5 +1,5 @@
 /** Which sound should be playing now, given the timer, the Listen button and guided breathing. */
-import { FOCUS_PRESETS, type FocusPreset, type Mix, type Mood } from '../audio/mix';
+import { FOCUS_PRESETS, type Channel, type FocusPreset, type Mix, type Mood } from '../audio/mix';
 import type { TimerState } from '../core/timer/timer';
 import type { Settings } from '../data/db';
 
@@ -21,7 +21,7 @@ export function mixFor(settings: Settings, mood: Mood, testPreset?: FocusPreset)
   return testPreset ? FOCUS_PRESETS[testPreset] : settings.focusMix;
 }
 
-function heard(channel: 'music' | 'rain') {
+function heard(...channels: Channel[]) {
   return (
     settings: Settings,
     playing: Mood | null,
@@ -30,10 +30,23 @@ function heard(channel: 'music' | 'rain') {
   ): boolean =>
     playing !== null &&
     !waitingForClick &&
-    mixFor(settings, playing, testPreset).levels[channel] > 0;
+    channels.some((channel) => mixFor(settings, playing, testPreset).levels[channel] > 0);
 }
 
 /** Whether music can be heard: the gramophone plays along only then. */
-export const musicHeard = heard('music');
+export const musicHeard = heard('music', 'beats');
 /** Whether the rain can be heard: with changing weather it then rains around the house too. */
 export const rainHeard = heard('rain');
+
+/** Whether the preset "Late night" can be heard: the house is then darker and the couple sleepier. */
+export function lateNightHeard(
+  settings: Settings,
+  playing: Mood | null,
+  waitingForClick: boolean,
+  testPreset?: FocusPreset,
+): boolean {
+  if (playing === null || waitingForClick) return false;
+  const preset =
+    playing === 'rest' ? settings.breakMix.preset : (testPreset ?? settings.focusMix.preset);
+  return preset === 'lateNight';
+}

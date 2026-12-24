@@ -1,7 +1,16 @@
 import { startMetronome } from '../app/metronome';
 import { connectOutput, ringBell } from '../audio/engine';
+import { applyBiquad, highpass } from '../audio/filters';
 import { loudness } from '../audio/loudness';
-import { layerGains, type Mix, type Mood } from '../audio/mix';
+import {
+  FOCUS_PRESETS,
+  layerGains,
+  REST_PRESETS,
+  type FocusPreset,
+  type Mix,
+  type Mood,
+  type RestPreset,
+} from '../audio/mix';
 import { createMixer } from '../audio/mixer';
 import { createPulse } from '../audio/music/pulse';
 import { openFloatingWindow } from '../pip/floatingWindow';
@@ -24,6 +33,8 @@ interface Report {
   worstFrameGapMs: number | null;
   soundLagMs: number | null;
   worstSilenceMs: number | null;
+  /** What was played through the real mixer. */
+  preset?: string;
 }
 
 declare global {
@@ -32,17 +43,23 @@ declare global {
       minutes: number;
       sound: boolean;
       float: boolean;
+      /** Loudness from 0 to 1, as on the volume slider. */
       level?: number;
+      mood?: Mood;
+      preset?: FocusPreset | RestPreset;
     }) => Promise<void>;
     proof?: Report;
     measureSound: typeof measureSound;
+    minuteByMinute: typeof minuteByMinute;
     renderSound: typeof renderSound;
+    presets: Record<Mood, Record<string, Mix>>;
     renderPulse: typeof renderPulse;
     countClicks: typeof clicks;
   }
 }
 
-window.runProof = async ({ minutes, sound, float, level = 0.05 }) => {
+window.runProof = async (options) => {
+  const { minutes, sound, float, level = 0.2, mood = 'focus', preset = 'lateNight' } = options;
   const startedAt = Date.now();
   const endsAt = startedAt + minutes * 60_000;
   const r: Report = {
@@ -61,15 +78,19 @@ window.runProof = async ({ minutes, sound, float, level = 0.05 }) => {
 
   let context: AudioContext | undefined;
   let analyser: AnalyserNode | undefined;
+  let mixer: ReturnType<typeof createMixer> | undefined;
   if (sound) {
     context = new AudioContext();
-    const buffer = context.createBuffer(1, context.sampleRate * 4, context.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * level;
+    // The preset exactly as the app plays it. The analyser listens at the mixer's output.
+    const mix = { ...FOCUS_PRESETS, ...(mood === 'rest' ? REST_PRESETS : {}) }[preset as FocusPreset]; // prettier-ignore
+    if (!mix) throw new Error(`There is no preset ${preset} for ${mood}`);
     analyser = context.createAnalyser();
-    const source = new AudioBufferSourceNode(context, { buffer, loop: true });
-    source.connect(analyser).connect(context.destination);
-    source.start();
+    const heard = new GainNode(context);
+    heard.connect(connectOutput(context, level));
+    heard.connect(analyser);
+    mixer = createMixer(context, heard, { seed: 5 });
+    await mixer.set(layerGains(mix, mood), mix.pulse, 0.5);
+    r.preset = `${mood} ${preset}`;
     r.worstSilenceMs = 0;
   }
 
@@ -115,6 +136,7 @@ window.runProof = async ({ minutes, sound, float, level = 0.05 }) => {
     const gap = now - beatAt;
     r.worstWorkerGapMs = Math.max(r.worstWorkerGapMs, gap);
     beatAt = now;
+    mixer?.tick();
     r.visibility = document.visibilityState;
     // Counts a picture that stopped and never came back, too.
     if (lastFrame) r.worstFrameGapMs = Math.max(r.worstFrameGapMs ?? 0, lastFrame());
@@ -163,13 +185,21 @@ async function renderSound(sound: Sound, seconds: number, seed = 5, volume = 1) 
   else {
     const mixer = createMixer(context, output, { seed });
     await mixer.set(layerGains(sound.mix, sound.mood), sound.mix.pulse, 0.5);
-    // Offline the clock stands still until rendering, so everything is planned in one go.
-    mixer.tick(seconds);
+    // Offline the clock stands still until rendering. Long pieces stop now and then to plan on, as
+    // the app does; short ones are planned in one go.
+    const stretch = 30;
+    mixer.tick(Math.min(seconds, stretch + 10));
+    for (let at = stretch; at < seconds; at += stretch)
+      void context.suspend(at).then(() => {
+        mixer.tick(Math.min(seconds - at, stretch + 10));
+        return context.resume();
+      });
   }
   const rendered = await context.startRendering();
   return [rendered.getChannelData(0), rendered.getChannelData(1)];
 }
 window.renderSound = renderSound;
+window.presets = { focus: FOCUS_PRESETS, rest: REST_PRESETS };
 
 /** A plain tone through the focus pulse, to see what the pulse does at that pitch. */
 async function renderPulse(pitch: number, on: boolean) {
@@ -193,4 +223,18 @@ async function measureSound(sound: Sound, seconds: number, seed?: number) {
   };
 }
 window.measureSound = measureSound;
+
+/** How loudness and brightness, the share of the power above 6 kHz, move from minute to minute. */
+function minuteByMinute(channels: Float32Array[]) {
+  const minute = 48_000 * 60;
+  const power = (samples: Float32Array) => samples.reduce((sum, v) => sum + v * v, 0);
+  return Array.from({ length: Math.floor((channels[0]?.length ?? 0) / minute) }, (_, m) => {
+    const part = channels.map((c) => c.subarray(m * minute, (m + 1) * minute));
+    const sharp = highpass(6000, 48_000);
+    const high = part.map((c) => applyBiquad(applyBiquad(c, sharp), sharp));
+    const share = (of: Float32Array[]) => of.reduce((sum, c) => sum + power(c), 0);
+    return { lufs: loudness(part, 48_000), bright: share(high) / share(part) };
+  });
+}
+window.minuteByMinute = minuteByMinute;
 window.countClicks = clicks;

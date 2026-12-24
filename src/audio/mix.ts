@@ -1,11 +1,22 @@
 /** What a mix is made of, the ready-made presets, and how slider levels become gains. */
 import type { NoiseKind } from './noise';
 
-export const CHANNELS = ['noise', 'rain', 'fire', 'stream', 'birds', 'music'] as const;
+export const CHANNELS = ['noise', 'rain', 'fire', 'stream', 'birds', 'music', 'beats'] as const;
 export type Channel = (typeof CHANNELS)[number];
+
+/** The kinds of fire. Each is a layer of its own, like the kinds of noise. */
+export const FIRES = ['fire', 'fireBig', 'embers'] as const;
+export type FireKind = (typeof FIRES)[number];
+
+/**
+ * Goes up when presets sound different from before. A sound test compares two sounds, so one that
+ * began with an older version is ended instead of mixing its ratings with new ones.
+ */
+export const SOUND_VERSION = 2;
 
 export interface Mix {
   noise: NoiseKind;
+  fireKind: FireKind;
   /** Slider positions from 0 to 1. */
   levels: Record<Channel, number>;
   pulse: boolean;
@@ -18,18 +29,31 @@ export const FOCUS_PRESET_IDS = [
   'fireside',
   'quietHum',
   'musicOnly',
+  'lofiBeats',
+  'lateNight',
   'silence',
 ] as const;
-export const REST_PRESET_IDS = ['birdsStream', 'firesideMusic', 'silence'] as const;
+export const REST_PRESET_IDS = [
+  'birdsStream',
+  'firesideMusic',
+  'lofiBeats',
+  'lateNight',
+  'silence',
+] as const;
 export type FocusPreset = (typeof FOCUS_PRESET_IDS)[number];
 export type RestPreset = (typeof REST_PRESET_IDS)[number];
 
 export type MixChoice<P extends string = string> = Mix & { preset: P | 'custom' };
 
-export function mixOf(levels: Partial<Record<Channel, number>>, noise: NoiseKind = 'brown'): Mix {
+export function mixOf(
+  levels: Partial<Record<Channel, number>>,
+  noise: NoiseKind = 'brown',
+  fireKind: FireKind = 'fire',
+): Mix {
   return {
     noise,
-    levels: { noise: 0, rain: 0, fire: 0, stream: 0, birds: 0, music: 0, ...levels },
+    fireKind,
+    levels: { noise: 0, rain: 0, fire: 0, stream: 0, birds: 0, music: 0, beats: 0, ...levels },
     pulse: false,
   };
 }
@@ -39,12 +63,17 @@ export const FOCUS_PRESETS: Record<FocusPreset, Mix> = {
   fireside: mixOf({ fire: 1, music: 0.65 }),
   quietHum: mixOf({ noise: 1 }),
   musicOnly: mixOf({ music: 1 }),
+  lofiBeats: mixOf({ beats: 1 }),
+  // Beats in front, soft rain and embers behind them.
+  lateNight: mixOf({ beats: 1, rain: 0.5, fire: 0.6 }, 'brown', 'embers'),
   silence: mixOf({}),
 };
 
 export const REST_PRESETS: Record<RestPreset, Mix> = {
   birdsStream: mixOf({ stream: 1, birds: 0.65 }),
   firesideMusic: mixOf({ fire: 0.75, music: 0.92 }),
+  lofiBeats: mixOf({ beats: 1 }),
+  lateNight: mixOf({ beats: 0.95, rain: 0.5, fire: 0.75 }, 'brown', 'embers'),
   silence: mixOf({}),
 };
 
@@ -54,10 +83,13 @@ export const LAYERS = [
   'brown',
   'rain',
   'fire',
+  'fireBig',
+  'embers',
   'stream',
   'birds',
   'focusMusic',
   'restMusic',
+  'beats',
 ] as const;
 export type LayerId = (typeof LAYERS)[number];
 export type LayerGains = Record<LayerId, number>;
@@ -72,10 +104,11 @@ export function layerGains(mix: Mix | null, mood: Mood): LayerGains {
   const { levels } = mix;
   gains[mix.noise] = levels.noise ** 2;
   gains.rain = levels.rain ** 2;
-  gains.fire = levels.fire ** 2;
+  gains[mix.fireKind] = levels.fire ** 2;
   gains.stream = levels.stream ** 2;
   gains.birds = levels.birds ** 2;
   gains[mood === 'focus' ? 'focusMusic' : 'restMusic'] = levels.music ** 2;
+  gains.beats = levels.beats ** 2;
   const power = LAYERS.reduce((sum, id) => sum + gains[id] ** 2, 0);
   if (power > 1) for (const id of LAYERS) gains[id] /= Math.sqrt(power);
   return gains;

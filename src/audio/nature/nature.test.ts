@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { clicks } from '../../spike/clicks';
 import { loudness } from '../loudness';
-import { TARGET_LUFS, type StereoLoops } from '../noise';
-import { NATURE, NATURE_RATE, type NatureKind } from './index';
+import { TARGET_LUFS } from '../noise';
+import { NATURE, NATURE_RATE, PIECE, type NatureKind } from './index';
 
-/** The loops played together, as the app plays them. */
-function hear(parts: StereoLoops[], seconds: number) {
-  return (['left', 'right'] as const).map((side) => {
-    const out = new Float32Array(seconds * NATURE_RATE);
-    for (const part of parts)
-      for (let i = 0; i < out.length; i++)
-        out[i] = (out[i] ?? 0) + (part[side][i % part[side].length] ?? 0);
-    return out;
-  }) as [Float32Array, Float32Array];
+/** The pieces in a row, each lying over the end of the one before, as the app plays them. */
+function hear(kind: NatureKind, seed: number, pieces: number) {
+  const hop = PIECE.hop * NATURE_RATE;
+  const skip = PIECE.overlap * NATURE_RATE;
+  const sides = [0, 1].map(() => new Float32Array(pieces * hop + skip)) as [
+    Float32Array,
+    Float32Array,
+  ];
+  for (let n = 0; n < pieces; n++) {
+    const { left, right } = NATURE[kind](NATURE_RATE, seed, n);
+    [left, right].forEach((part, side) => {
+      const out = sides[side] as Float32Array;
+      for (let i = 0; i < part.length; i++)
+        out[n * hop + i] = (out[n * hop + i] as number) + (part[i] as number);
+    });
+  }
+  // The first piece starts behind its fade, and the last one is cut before its own.
+  return sides.map((s) => s.subarray(skip, pieces * hop)) as [Float32Array, Float32Array];
 }
 
 /** The longest stretch in which nothing louder than a whisper happens. */
@@ -29,8 +38,7 @@ function longestQuiet(channel: Float32Array) {
 const KINDS = Object.keys(NATURE) as NatureKind[];
 
 describe.each(KINDS)('%s', (kind) => {
-  const parts = NATURE[kind](NATURE_RATE, 11);
-  const [left, right] = hear(parts, 100);
+  const [left, right] = hear(kind, 11, 4);
 
   it('is matched to the common loudness with safe peaks', () => {
     expect(Math.abs(loudness([left, right], NATURE_RATE) - TARGET_LUFS)).toBeLessThan(1);
@@ -38,35 +46,37 @@ describe.each(KINDS)('%s', (kind) => {
       expect(channel.reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeLessThan(0.5);
   });
 
-  it('has no clicks, neither inside a loop nor where it comes round', () => {
-    for (const loop of parts.flatMap((p) => [p.left, p.right])) {
-      const twice = new Float32Array(loop.length * 2);
-      twice.set(loop);
-      twice.set(loop, loop.length);
-      // Listened to together with the steady bed, as a quiet part is never heard alone.
-      const bed = parts[0]?.left ?? loop;
-      for (let i = 0; i < twice.length; i++)
-        if (loop !== parts[0]?.left && loop !== parts[0]?.right)
-          twice[i] = (twice[i] ?? 0) + (bed[i % bed.length] ?? 0);
-      expect(clicks(twice)).toBe(0);
-      const steps = loop.map((v, i) => Math.abs(v - (loop[i - 1] ?? v)));
-      expect(Math.abs((loop[0] ?? 0) - (loop.at(-1) ?? 0))).toBeLessThanOrEqual(
-        steps.reduce((m, v) => Math.max(m, v), 0),
+  it('has no clicks, neither inside a piece nor where two of them meet', () => {
+    expect(clicks(left) + clicks(right)).toBe(0);
+  });
+
+  it('keeps its level where two pieces meet', () => {
+    if (kind === 'birds') return; // Songs come and go; the leaves are far too soft to measure them.
+    const { hop, overlap } = PIECE;
+    const at = (from: number, seconds: number) =>
+      loudness(
+        [left, right].map((c) => c.subarray(from * NATURE_RATE, (from + seconds) * NATURE_RATE)),
+        NATURE_RATE,
       );
+    for (const joint of [hop - overlap, 2 * hop - overlap]) {
+      const around = (at(joint - 8, 8) + at(joint + overlap, 8)) / 2;
+      expect(Math.abs(at(joint, overlap) - around)).toBeLessThan(2);
     }
   });
 
   it('does not fall silent', () => {
-    // Birds are meant to leave room between songs.
+    // Birds are meant to leave room between songs, and leaves move behind them.
     expect(longestQuiet(left)).toBeLessThan(kind === 'birds' ? 10 : 0.05);
   });
 
-  it('is the same for the same seed and different for another', () => {
-    const same = (seed: number) =>
-      NATURE[kind](NATURE_RATE, seed).every((part, n) =>
-        part.left.every((v, i) => v === parts[n]?.left[i]),
-      );
-    expect(same(11)).toBe(true);
-    expect(same(12)).toBe(false);
+  it('is the same for the same seed and piece, and different for any other', () => {
+    const same = (seed: number, piece: number) => {
+      const one = NATURE[kind](NATURE_RATE, 11, 1);
+      const other = NATURE[kind](NATURE_RATE, seed, piece);
+      return one.left.every((v, i) => v === other.left[i]);
+    };
+    expect(same(11, 1)).toBe(true);
+    expect(same(11, 2)).toBe(false);
+    expect(same(12, 1)).toBe(false);
   }, 30_000);
 });

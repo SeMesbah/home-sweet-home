@@ -27,7 +27,7 @@ import { mixFor, soundNow } from './sound';
 import { testRound, type TestRound } from './testRound';
 import { createWellbeing, NO_WELLBEING, type WellbeingState } from './wellbeing';
 
-export type Notice = 'slept' | 'notSaved' | 'soundFailed';
+export type Notice = 'slept' | 'notSaved' | 'soundFailed' | 'newSounds';
 
 export interface NookState extends WellbeingState {
   status: 'loading' | 'ready' | 'otherTab';
@@ -150,6 +150,12 @@ export function createNook() {
     },
   });
 
+  /** A test that began with older sounds ends, and says so. */
+  async function endOutdatedTests() {
+    const ended = await db.endOutdatedSoundTests(Date.now()).catch(() => false);
+    if (ended) set({ notice: 'newSounds' });
+  }
+
   async function beginRound() {
     const running = await db.currentSoundTest().catch(() => undefined);
     set({ testRound: testRound(running) });
@@ -174,6 +180,7 @@ export function createNook() {
   async function activate() {
     const settings = await db.loadSettings().catch(() => DEFAULT_SETTINGS);
     audio.setVolume(settings.volume);
+    await endOutdatedTests();
     const saved = runningSession.load();
     session = createSession({
       now: () => Date.now(),
@@ -317,6 +324,7 @@ export function createNook() {
     /** Call after stored data was imported or deleted. */
     async dataReplaced() {
       const settings = await db.loadSettings();
+      await endOutdatedTests();
       const running = await db.currentSoundTest();
       // A round keeps its sound only while its own test is still running.
       const round = state.testRound?.testId === running?.id ? state.testRound : null;

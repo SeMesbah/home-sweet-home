@@ -65,13 +65,40 @@ export function noiseLoop(kind: NoiseKind, seconds: number, sampleRate: number, 
   return loop;
 }
 
-/** Left and right loops of different lengths at matched loudness. 31 s and 37 s meet again after 19 minutes. */
-export function stereoNoise(kind: NoiseKind, sampleRate: number, seed: number): StereoLoops {
-  const left = noiseLoop(kind, 31, sampleRate, seed);
-  const right = noiseLoop(kind, 37, sampleRate, seed + 1);
-  const gain = 10 ** ((TARGET_LUFS - loudness([left, right], sampleRate)) / 20);
-  for (const channel of [left, right]) {
-    for (let i = 0; i < channel.length; i++) channel[i] = (channel[i] ?? 0) * gain;
+/** Seconds from one piece of noise to the next, and how long each lies over the one after it. */
+export const NOISE_PIECE = { hop: 18, overlap: 2 };
+
+const gains = new Map<string, number>();
+
+/** The gain that brings a kind of noise to the common loudness. It is the same for every piece. */
+function matchedGain(kind: NoiseKind, sampleRate: number): number {
+  const key = `${kind} ${sampleRate}`;
+  let gain = gains.get(key);
+  if (gain === undefined) {
+    const sides = [1, 2].map((seed) => noiseLoop(kind, 20, sampleRate, seed));
+    gain = 10 ** ((TARGET_LUFS - loudness(sides, sampleRate)) / 20);
+    gains.set(key, gain);
   }
+  return gain;
+}
+
+/** One piece of endless noise. Its edges fade so that two pieces over each other keep the power. */
+export function noisePiece(
+  kind: NoiseKind,
+  sampleRate: number,
+  seed: number,
+  piece: number,
+): StereoLoops {
+  const { hop, overlap } = NOISE_PIECE;
+  const gain = matchedGain(kind, sampleRate);
+  const fade = Math.round(overlap * sampleRate);
+  const [left, right] = [0, 1].map((side) => {
+    const out = noiseLoop(kind, hop + overlap, sampleRate, 2 * seed + side + piece * 200_003);
+    for (let i = 0; i < out.length; i++) {
+      const edge = Math.min(1, i / fade, (out.length - i) / fade);
+      out[i] = (out[i] as number) * gain * (edge < 1 ? Math.sin((edge * Math.PI) / 2) : 1);
+    }
+    return out;
+  }) as [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>];
   return { left, right };
 }

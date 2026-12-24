@@ -6,7 +6,7 @@
 import type { Flames } from '../life/rhythms';
 import type { Mood } from '../mood';
 import type { RoomName } from './map';
-import { LightMap, type Ambient, type Lamp } from '../pixels/light';
+import { LightMap, type Ambient, type FigureLight, type Lamp } from '../pixels/light';
 import type { Frame } from '../pixels/picture';
 import { atticTop, ROOMS } from './base';
 import { kindAt } from './open-air';
@@ -33,6 +33,8 @@ export interface Levels {
   lamps: Record<Group, number>;
   /** What is left of the ambient light inside a room, 1 = all of it. */
   ambient: Record<Indoors, number>;
+  /** How far it has become late: 1 is a dark house with warm lamps. What is outside stays. */
+  late: number;
 }
 
 const MOST_LIGHT = 1.7;
@@ -50,9 +52,10 @@ export const MOOD_LEVELS: Record<Mood, Levels> = {
       g === 'hall' || g === 'fire' || g === 'outside' ? 1 : FOCUS_LAMPS,
     ),
     ambient: record(INDOORS, () => FOCUS_AMBIENT),
+    late: 0,
   },
-  rest: { lamps: record(GROUPS, () => 1), ambient: record(INDOORS, () => 1) },
-  idle: { lamps: record(GROUPS, () => 0.6), ambient: record(INDOORS, () => 0.88) },
+  rest: { lamps: record(GROUPS, () => 1), ambient: record(INDOORS, () => 1), late: 0 },
+  idle: { lamps: record(GROUPS, () => 0.6), ambient: record(INDOORS, () => 0.88), late: 0 },
 };
 
 /** The fire is a little darker or brighter with each step of its flames. */
@@ -71,7 +74,7 @@ export function lightFor(mood: Levels, fire: Flames, breath?: number): Levels {
   } else {
     lamps.fire *= FIRE_STEPS[fire.step];
   }
-  return { lamps, ambient: mood.ambient };
+  return { ...mood, lamps };
 }
 
 export type Lit = Record<RoomName, boolean>;
@@ -79,8 +82,28 @@ export type Lit = Record<RoomName, boolean>;
 /** Warmer light in the music room while the two dance: hands and faces are dark there. */
 const DANCE_LIGHT = 0.35;
 
+/** Late at night the lamps are turned down this far. */
+const LATE_LAMPS = 0.66;
+/** What is left of the red, green and blue of the darkness inside. */
+const LATE_AMBIENT: Ambient = [0.72, 0.64, 0.58];
+/** The couple and the cat keep this much of their usual light, so that skin and fur stay pale. */
+const LATE_FIGURES: Ambient = [0.9, 0.87, 0.82];
+/** What is left of the red, green and blue of a lamp: like candles. */
+const LATE_COLOUR: Ambient = [1.04, 0.92, 0.74];
+
 /** The mood's strengths; in focus a small room is as bright as in a break while someone is in it. */
-export function levelsFor(mood: Mood, lit?: Lit, dancing = false): Levels {
+export function levelsFor(mood: Mood, lit?: Lit, dancing = false, lateNight = false): Levels {
+  const levels = byDay(mood, lit, dancing);
+  if (!lateNight) return levels;
+  const { lamps } = levels;
+  return {
+    ...levels,
+    lamps: record(GROUPS, (g) => (g === 'outside' ? 1 : LATE_LAMPS) * lamps[g]),
+    late: 1,
+  };
+}
+
+function byDay(mood: Mood, lit?: Lit, dancing = false): Levels {
   const levels = MOOD_LEVELS[mood];
   if (dancing && mood !== 'focus') {
     const { lamps } = levels;
@@ -88,6 +111,7 @@ export function levelsFor(mood: Mood, lit?: Lit, dancing = false): Levels {
   }
   if (mood !== 'focus' || !lit) return levels;
   return {
+    ...levels,
     lamps: record(GROUPS, (g) =>
       g !== 'outside' && g !== 'cellar' && g !== 'fire' && lit[g] ? 1 : levels.lamps[g],
     ),
@@ -102,6 +126,7 @@ const FADE_STEP_MS = 200;
 const between = (a: Levels, b: Levels, t: number): Levels => ({
   lamps: record(GROUPS, (g) => a.lamps[g] + (b.lamps[g] - a.lamps[g]) * t),
   ambient: record(INDOORS, (r) => a.ambient[r] + (b.ambient[r] - a.ambient[r]) * t),
+  late: a.late + (b.late - a.late) * t,
 });
 
 /** Moves the strengths from one mood to the next. */
@@ -118,9 +143,10 @@ export class Fade {
     calm: boolean,
     lit?: Lit,
     dancing = false,
+    lateNight = false,
   ): { levels: Levels; holdMs: number } {
-    const to = levelsFor(mood, lit, dancing);
-    const key = [mood, ...Object.values(to.lamps)].join();
+    const to = levelsFor(mood, lit, dancing, lateNight);
+    const key = [mood, lateNight, ...Object.values(to.lamps)].join();
     if (this.key === undefined || calm) {
       this.key = key;
       this.to = to;
@@ -196,7 +222,13 @@ export interface Around {
 
 export class LightGroups {
   /** The combined light, ready for `develop`. */
-  readonly map: { frame: Frame; light: Float32Array; haze: Float32Array };
+  readonly map: {
+    frame: Frame;
+    light: Float32Array;
+    haze: Float32Array;
+    /** The light on people and the cat, while it is not the same. */
+    figures?: FigureLight | undefined;
+  };
   private readonly ambient: Ambient;
   private readonly shares: { group: Group; share: LightMap }[];
   /** Per pixel: 0, or 1 + the index in INDOORS, or one of the two below. */
@@ -249,11 +281,51 @@ export class LightGroups {
   }
 
   /** Writes the light for these strengths into `map`, inside `area` (world coordinates). */
-  combine({ lamps, ambient }: Levels, area: Frame = this.map.frame): void {
-    const { frame, light, haze } = this.map;
-    const box = overlap(frame, area);
+  combine(levels: Levels, area: Frame = this.map.frame): void {
+    const { map } = this;
+    const { late } = levels;
+    const box = overlap(map.frame, area);
+    this.haze(levels, box);
+    const inside = (left: Ambient): Ambient =>
+      this.ambient.map((v, k) => v * (1 + ((left[k] as number) - 1) * late)) as unknown as Ambient;
+    this.shine(map.light, box, inside(LATE_AMBIENT), levels, (group) =>
+      LATE_COLOUR.map((v) => 1 + (v - 1) * (group === 'outside' ? 0 : late)),
+    );
+    if (!late) {
+      map.figures = undefined;
+      return;
+    }
+    map.figures = {
+      light: map.figures?.light ?? new Float32Array(map.light.length),
+      kept: LATE_FIGURES.map((v) => 1 + (v - 1) * late) as unknown as Ambient,
+    };
+    // the lamps as they were before they were turned down
+    const up = 1 / (1 + (LATE_LAMPS - 1) * late);
+    this.shine(map.figures.light, box, this.ambient, levels, (group) =>
+      group === 'outside' ? [1, 1, 1] : [up, up, up],
+    );
+  }
+
+  /** Every number of the light in a box: where it is, and which colour it belongs to. */
+  private each(box: Frame, act: (index: number, colour: number) => void): void {
+    const { frame } = this.map;
+    for (let y = box.top; y < box.top + box.height; y++) {
+      const row = ((y - frame.top) * frame.width + (box.left - frame.left)) * 3;
+      for (let k = 0; k < box.width * 3; k++) act(row + k, k % 3);
+    }
+  }
+
+  /** All lamps together, in the colour that `tint` gives each group. */
+  private shine(
+    light: Float32Array,
+    box: Frame,
+    inside: Ambient,
+    { lamps, ambient }: Levels,
+    tint: (group: Group) => readonly number[],
+  ): void {
+    const { frame } = this.map;
+    const [r, g, b] = inside;
     const own = (k: number): Ambient => [r * k, g * k, b * k];
-    const [r, g, b] = this.ambient;
     const { outdoors, earth } = this.around;
     const base = [own(1), ...INDOORS.map((name) => own(ambient[name])), outdoors, earth];
     for (let y = box.top; y < box.top + box.height; y++) {
@@ -264,6 +336,28 @@ export class LightGroups {
         light[n * 3 + 1] = at[1];
         light[n * 3 + 2] = at[2];
       }
+    }
+    for (const { group, share } of this.shares) {
+      const colour = tint(group).map((v) => v * lamps[group]);
+      const part = overlap(box, share.frame);
+      for (let y = part.top; y < part.top + part.height; y++) {
+        let to = ((y - frame.top) * frame.width + (part.left - frame.left)) * 3;
+        let at = ((y - share.frame.top) * share.frame.width + (part.left - share.frame.left)) * 3;
+        for (let k = 0; k < part.width * 3; k++, at++, to++) {
+          const more = (colour[k % 3] as number) * (share.light[at] as number);
+          light[to] = (light[to] as number) + more;
+        }
+      }
+    }
+    this.each(box, (i) => {
+      if ((light[i] as number) > MOST_LIGHT) light[i] = MOST_LIGHT;
+    });
+  }
+
+  private haze({ lamps }: Levels, box: Frame): void {
+    const { frame, haze } = this.map;
+    for (let y = box.top; y < box.top + box.height; y++) {
+      const row = (y - frame.top) * frame.width + (box.left - frame.left);
       haze.fill(1, row * 3, (row + box.width) * 3);
     }
     for (const { group, share } of this.shares) {
@@ -273,16 +367,9 @@ export class LightGroups {
         let to = ((y - frame.top) * frame.width + (part.left - frame.left)) * 3;
         let at = ((y - share.frame.top) * share.frame.width + (part.left - share.frame.left)) * 3;
         for (const end = at + part.width * 3; at < end; at++, to++) {
-          light[to] = (light[to] as number) + strength * (share.light[at] as number);
           const thick = 1 - (share.haze[at] as number);
           if (thick !== 0) haze[to] = (haze[to] as number) * Math.max(0, 1 - strength * thick);
         }
-      }
-    }
-    for (let y = box.top; y < box.top + box.height; y++) {
-      const row = ((y - frame.top) * frame.width + (box.left - frame.left)) * 3;
-      for (let i = row; i < row + box.width * 3; i++) {
-        if ((light[i] as number) > MOST_LIGHT) light[i] = MOST_LIGHT;
       }
     }
   }

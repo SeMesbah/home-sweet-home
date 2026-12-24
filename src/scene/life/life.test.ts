@@ -107,7 +107,7 @@ interface Seen {
   outings: Record<Mood, number>;
 }
 
-function simulate(seed: number, startHour: number, hours = 8): Seen {
+function simulate(seed: number, startHour: number, late = false, hours = 8): Seen {
   const life = createLife(seed);
   let sky = skyAt(seed, 0);
   let skySince = 0;
@@ -133,7 +133,9 @@ function simulate(seed: number, startHour: number, hours = 8): Seen {
       const outside = skyAt(seed, now);
       if (outside !== sky) skySince = now;
       sky = outside;
-      life.update(1, { mood, endingSoon, calm: false, hour, music, outside });
+      // the sounds for a late night come and go
+      const lateNight = late && Math.floor(now / 2300) % 3 > 0;
+      life.update(1, { mood, endingSoon, calm: false, hour, music, outside, lateNight });
       const { picture, doing } = life;
       const say = (text: string) =>
         seen.faults.push(`seed ${seed} ${mood} ${now} s (+${t}): ${text}`);
@@ -156,7 +158,8 @@ function simulate(seed: number, startHour: number, hours = 8): Seen {
         seen.activities.add(name);
         if (name !== 'home' && name !== 'kettle') {
           if (!named(name).modes.includes(mood)) say(`${name} during ${mood}`);
-          if (!allows(outside, named(name))) say(`${name}: ${outside.time}, ${outside.weather}`);
+          if (!allows(outside, named(name), lateNight))
+            say(`${name}: ${outside.time}, ${outside.weather}`);
         }
         const { x, feetY, pose } = picture[id];
         walking[id] = pose === 'walk' || pose === 'climb' ? walking[id] + 1 : 0;
@@ -204,6 +207,16 @@ describe('a day in the house', () => {
     'goes by without trouble (seed %i, from %i:00)',
     (seed, hour) => {
       const seen = simulate(seed, hour);
+      runs.push(seen);
+      expect(seen.faults).toEqual([]);
+    },
+    30_000,
+  );
+
+  it.each([31, 32, 33, 34, 35, 36])(
+    'goes by without trouble while late nights come and go (seed %i)',
+    (seed) => {
+      const seen = simulate(seed, seed % 24, true);
       runs.push(seen);
       expect(seen.faults).toEqual([]);
     },
@@ -421,6 +434,68 @@ const shown = ({ her, him, pair }: LifePicture): string[] => {
     ...(one((p) => p.pose === 'telescope') ? ['telescope'] : []),
   ];
 };
+
+describe('a late night', () => {
+  /** Lives through this and counts the seconds with a sleeper. */
+  function night(seed: number, mood: Mood, seconds: number) {
+    const life = createLife(seed);
+    const inputs: LifeInputs = { ...INPUTS, mood, hour: 23, lateNight: true };
+    const seen = { her: 0, him: 0, both: 0, sofa: 0, cat: 0 };
+    const poses = new Set<string | undefined>();
+    for (let t = 0; t < seconds; t++) {
+      life.update(1, inputs);
+      const { her, him, cat, pair, sofa, cups } = life.picture;
+      const sleeps = [sofa?.asleepHer ?? her.asleep, sofa?.asleepHim ?? him.asleep];
+      if (sleeps[0]) seen.her++;
+      if (sleeps[1]) seen.him++;
+      if (sleeps[0] && sleeps[1]) seen.both++;
+      if (cat.pose === 'sleep') seen.cat++;
+      if (sofa) seen.sofa++;
+      poses.add(sofa?.pose);
+      for (const pose of [her.pose, him.pose, cat.pose, pair?.pose])
+        expect(['type', 'dance', 'play']).not.toContain(pose);
+      // a sleeper holds no mug
+      for (const cup of cups) {
+        const asleep = cup.who === 'her' ? sofa?.asleepHer : sofa?.asleepHim;
+        if (asleep) expect(cup.where).toBe('table');
+      }
+    }
+    return { ...seen, poses: [...poses].filter(Boolean) };
+  }
+
+  it('has one after the other nod off over the book in focus, never both', () => {
+    for (const seed of [1, 2, 3]) {
+      const { her, him, both, poses } = night(seed, 'focus', 1500);
+      expect(her).toBeGreaterThan(120);
+      expect(him).toBeGreaterThan(120);
+      expect(both).toBe(0);
+      expect(poses).toEqual(['read']);
+    }
+  });
+
+  it('has both asleep under one blanket for much of a break', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const { both, poses } = night(seed, 'rest', 900);
+      expect(both, `seed ${seed}`).toBeGreaterThan(300);
+      expect(poses).toEqual(['rest']);
+    }
+  });
+
+  it('lets the cat sleep more', () => {
+    const asleep = (lateNight: boolean) => {
+      let sum = 0;
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const life = createLife(seed);
+        for (let t = 0; t < 3000; t++) {
+          life.update(1, { ...INPUTS, lateNight });
+          if (life.picture.cat.pose === 'sleep') sum++;
+        }
+      }
+      return sum;
+    };
+    expect(asleep(true)).toBeGreaterThan(asleep(false) * 1.3);
+  });
+});
 
 describe('what must be seen', () => {
   it.each([1, 2, 3, 4, 5, 6])(

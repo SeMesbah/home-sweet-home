@@ -88,23 +88,48 @@ const THRESHOLDS = Float32Array.from(
 );
 const TONES = 4;
 
-/** Lays `after` over `before`, `share` of the way from 0 to 1, in dithered tones. */
+/**
+ * Lays `after` over `before`, `share` of the way from 0 to 1, in dithered tones. A dot of the
+ * pattern is `dot` pixels wide.
+ */
 export function blend(
   before: Uint8ClampedArray,
   after: Uint8ClampedArray,
   out: Uint8ClampedArray,
   width: number,
   share: number,
+  dot = 1,
 ): void {
   for (let i = 0, n = 0; i < out.length; i += 4, n++) {
     const x = n % width;
-    const y = (n - x) / width;
-    const threshold = THRESHOLDS[((y & 3) << 2) | (x & 3)] as number;
+    const row = Math.floor((n - x) / width / dot);
+    const column = Math.floor(x / dot);
+    const threshold = THRESHOLDS[((row & 3) << 2) | (column & 3)] as number;
     const t = Math.min(1, Math.floor(share * TONES + threshold) / TONES);
     for (let k = i; k < i + 3; k++) {
       const a = before[k] as number;
       out[k] = a + ((after[k] as number) - a) * t;
     }
     out[i + 3] = 255;
+  }
+}
+
+/** Writes a picture `times` as large, from its top left corner as far as `out` goes. */
+export function enlarge(
+  { data, width }: Pick<ImageData, 'data' | 'width'>,
+  times: number,
+  out: Uint8ClampedArray,
+  outWidth: number,
+): void {
+  const from = new Uint32Array(data.buffer, data.byteOffset, data.length / 4);
+  const to = new Uint32Array(out.buffer, out.byteOffset, out.length / 4);
+  for (let start = 0, y = 0; start < to.length; start += outWidth, y++) {
+    if (y % times) {
+      // the same row once more
+      to.copyWithin(start, start - outWidth, start);
+      continue;
+    }
+    const row = (y / times) * width;
+    for (let x = 0; x < outWidth; x++) to[start + x] = from[row + Math.floor(x / times)] as number;
   }
 }

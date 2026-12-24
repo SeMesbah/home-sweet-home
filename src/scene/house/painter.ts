@@ -116,15 +116,22 @@ function throughFloor(p: Picture, x: number, draw: () => void): void {
 function drawTheCat(p: Picture, { cat, catFood }: LifePicture): void {
   const x = Math.round(cat.x);
   const y = Math.round(cat.feetY);
-  if (cat.pose === 'climb' || cat.pose === 'climbOver')
-    throughFloor(p, x, () => drawCat(p, x, y, cat));
-  else drawCat(p, x, y, cat);
+  const climbs = cat.pose === 'climb' || cat.pose === 'climbOver';
+  const draw = () => drawCat(p, x, y, cat);
+  p.glowing(() => (climbs ? throughFloor(p, x, draw) : draw()), 'figure');
   if (cat.pose === 'sleep') drawSnore(p, x, y);
   drawCatCorner(p, { food: catFood });
 }
 
 /** Where the tea runs into the mug: its steam leans aside, so that one sees the tea. */
 const POURING = { x: 76, y: 129, lean: -4 };
+
+/** The "z" over the head of a sleeper, as x and y for drawSnore. Never over a face. */
+const SNORE_AT = {
+  her: { x: SOFA.x - 19, y: SOFA.seat - 5 },
+  him: { x: SOFA.x + 15, y: SOFA.seat - 5 },
+};
+const snore = (p: Picture, who: Who) => drawSnore(p, SNORE_AT[who].x, SNORE_AT[who].y);
 
 /** Someone who is not on the sofa, and the steam of the mug they hold or pour into. */
 function drawStanding(p: Picture, life: LifePicture, who: Who, person: PersonPicture): void {
@@ -148,17 +155,18 @@ function drawStanding(p: Picture, life: LifePicture, who: Who, person: PersonPic
 }
 
 function drawOne(p: Picture, life: LifePicture, who: Who, person: PersonPicture): void {
-  const { pose, blink, turn, sip } = person;
+  const { pose, blink, turn, sip, asleep } = person;
   if (pose !== 'sofaRead' && pose !== 'sofaDrink') {
     drawStanding(p, life, who, person);
     return;
   }
   drawOnSofa(p, who, Math.round(person.x), SOFA.seat, {
     pose,
-    blink,
+    blink: blink || asleep === true,
     turn: turn ?? 0,
     sip: sip ?? false,
   });
+  if (asleep) snore(p, who);
   // alone, the mug is held where the two hold theirs
   const at = who === 'her' ? STEAM_AT.idleHer : STEAM_AT.restHis;
   steam(p, cupOf(life, who, 'sofa'), at, life.loop);
@@ -167,6 +175,8 @@ function drawOne(p: Picture, life: LifePicture, who: Who, person: PersonPicture)
 /** The two on the sofa, with the steam of the mugs they hold. */
 function drawSofaScene(p: Picture, life: LifePicture, sofa: NonNullable<LifePicture['sofa']>) {
   drawPose(p, SOFA.x, SOFA.seat, sofa.pose, sofa);
+  if (sofa.asleepHer) snore(p, 'her');
+  if (sofa.asleepHim) snore(p, 'him');
   if (sofa.pose === 'idle') steam(p, cupOf(life, 'her', 'sofa'), STEAM_AT.idleHer, life.loop);
   if (sofa.pose === 'rest') {
     steam(p, cupOf(life, 'her', 'sofa'), STEAM_AT.restHer, life.loop);
@@ -211,7 +221,7 @@ export function drawMoving(p: Picture, life: LifePicture, flames: Flames): void 
   drawThings(p, life);
   drawTable(p, life);
   drawTheCat(p, life);
-  drawCouple(p, life);
+  p.glowing(() => drawCouple(p, life), 'figure');
 }
 
 export class Painter {
@@ -241,7 +251,7 @@ export class Painter {
       frame,
       look.night ? AMBIENT : light.house,
       lamps,
-      look.night ? undefined : light,
+      look.night ? { outdoors: AMBIENT, earth: AMBIENT } : light,
     );
     this.clouds = new Picture(frame);
     this.sparePlane = new Picture(frame);
@@ -300,12 +310,14 @@ export class Painter {
       develop(layers, light.map, out);
     } else {
       const old = this.shown.levels;
-      const areas = [
+      const some = [
         ...GROUPS.filter((g) => old.lamps[g] !== levels.lamps[g]).map((g) => light.lampArea(g)),
         ...INDOORS.filter((r) => old.ambient[r] !== levels.ambient[r]).map((r) =>
           light.roomArea(r),
         ),
       ];
+      // when it gets late the whole house changes
+      const areas = old.late === levels.late ? some : [frame];
       // First all the light, then the pixels: the areas may overlap.
       for (const area of areas) light.combine(levels, area);
       for (const area of areas) develop(layers, light.map, out, area);

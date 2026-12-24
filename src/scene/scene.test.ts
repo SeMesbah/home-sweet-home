@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../core/random';
+import { CAT } from './figures/cat';
+import { HER, HIM } from './figures/people';
 import { AMBIENT } from './house/house';
 import { Fade, GROUPS, levelsFor, lightFor, LightGroups, MOOD_LEVELS } from './house/lighting';
 import { lamps, lampsFor } from './house/map';
@@ -19,6 +21,7 @@ const state = (mood: Mood, more: Partial<SceneState> = {}): SceneState => ({
   endingSoon: false,
   outside: { time: 'night', weather: 'clear' },
   music: false,
+  lateNight: false,
   ...more,
 });
 
@@ -198,6 +201,134 @@ describe('the light for dancing', () => {
     // Focus begins at 9 s; once the light has settled, dancing makes no difference.
     music('focus', 9000, true);
     expect(music('focus', 20_000, true)).toBe(levelsFor('focus').lamps.music);
+  });
+});
+
+describe('the light of a late night', () => {
+  /** The mean colour around a point. */
+  const colourAt = (out: Uint8ClampedArray, x: number, y: number) => {
+    const sum = [0, 0, 0];
+    for (let j = y - 6; j < y + 6; j++)
+      for (let i = x - 6; i < x + 6; i++)
+        sum.forEach((_, k) => (sum[k] = (sum[k] ?? 0) + (out[(j * 480 + i) * 4 + k] ?? 0) / 144));
+    return sum as [number, number, number];
+  };
+  const picture = (mood: Mood, lateNight: boolean, time: 'day' | 'night') => {
+    const out = buffer(SIZE);
+    const painter = new house.Painter(SIZE, { time, weather: 'clear' });
+    const life = startOf(mood, true);
+    const flames = { step: 1, low: false } as const;
+    painter.paint(life, flames, levelsFor(mood, life.lit, false, lateNight), out);
+    return out;
+  };
+
+  it.each(['day', 'night'] as const)('is darker and warmer inside, not outside (%s)', (time) => {
+    for (const mood of ['focus', 'rest'] as const) {
+      const usual = picture(mood, false, time);
+      const late = picture(mood, true, time);
+      for (const [x, y] of [
+        [240, 155], // the wall over the sofa
+        [90, 120], // kitchen
+        [80, 175], // music
+      ] as const) {
+        const [r, , b] = colourAt(usual, x, y);
+        const [lateR, , lateB] = colourAt(late, x, y);
+        expect(lateR).toBeLessThan(r * 0.93);
+        expect(lateR / lateB).toBeGreaterThan(r / b);
+      }
+      // the sky and the trees
+      for (const [x, y] of [
+        [130, 30],
+        [464, 150],
+      ] as const)
+        expect(colourAt(late, x, y)).toEqual(colourAt(usual, x, y));
+    }
+  });
+
+  it('leaves skin pale and the fur white, wherever they are', () => {
+    const flames = { step: 1, low: false } as const;
+    const colours = { her: HER.palette.s, him: HIM.palette.s, cat: CAT.c };
+    const painter = new house.Painter(SIZE);
+    const spots = { sofa: undefined, kitchen: [80, 148], music: [61, 208], attic: [240, 92] };
+    for (const mood of ['focus', 'rest'] as const) {
+      for (const [spot, at] of Object.entries(spots)) {
+        const base = startOf(mood, true);
+        const [x = 0, feetY = 0] = at ?? [];
+        const one = { feetY, pose: 'stand', facing: 'front', hold: 'nothing' } as const;
+        const life = !at
+          ? base
+          : {
+              ...base,
+              ...{ sofa: undefined, cups: [], lit: { ...base.lit, [spot]: true } },
+              her: { ...base.her, ...one, x: x - 9 },
+              him: { ...base.him, ...one, x: x + 9 },
+            };
+        const drawn = new Picture(SIZE);
+        house.drawMoving(drawn, life, flames);
+        const [asUsual, atNight] = [false, true].map((lateNight) => {
+          const out = buffer(SIZE);
+          const levels = lightFor(levelsFor(mood, life.lit, false, lateNight), flames);
+          painter.paint(life, flames, levels, out);
+          return out;
+        });
+        /** The mean of all pixels drawn in this colour. */
+        const mean = (colour: number | undefined, out = buffer(SIZE)) => {
+          const sum = [0, 0, 0, 0] as [number, number, number, number];
+          drawn.colour.forEach((c, i) => {
+            if (c !== colour) return;
+            for (let k = 0; k < 3; k++) sum[k] = (sum[k] ?? 0) + (out[i * 4 + k] ?? 0);
+            sum[3]++;
+          });
+          expect(sum[3]).toBeGreaterThan(10);
+          return sum.slice(0, 3).map((v) => v / sum[3]) as [number, number, number];
+        };
+        for (const [who, colour] of Object.entries(colours)) {
+          const usual = mean(colour, asUsual);
+          const late = mean(colour, atNight);
+          const kept = late.map((v, k) => v / (usual[k] ?? 1)) as typeof late;
+          const seen = `${mood} ${spot} ${who} ${usual.map(Math.round)} -> ${late.map(Math.round)}`;
+          // clearly lighter than the room, a little darker than usual, and hardly any warmer
+          expect(Math.min(...kept), seen).toBeGreaterThan(0.8);
+          expect(Math.max(...kept), seen).toBeLessThan(1);
+          expect(kept[0] / kept[2], seen).toBeLessThan(1.15);
+        }
+      }
+    }
+  });
+
+  it('still tells focus from a break by the other rooms', () => {
+    const [focus, rest] = (['focus', 'rest'] as const).map((mood) => picture(mood, true, 'night'));
+    for (const [x, y] of [
+      [90, 120],
+      [80, 175],
+      [270, 75],
+    ] as const) {
+      const light = (out = buffer(SIZE)) => colourAt(out, x, y).reduce((a, b) => a + b);
+      expect(light(focus)).toBeLessThan(light(rest) * 0.72);
+    }
+  });
+
+  it('comes and goes in 6 steps, and changes every pixel it should', () => {
+    const fade = new Fade();
+    const life = startOf('rest', true);
+    const kept = new house.Painter(SIZE);
+    const out = buffer(SIZE);
+    const flames = { step: 1, low: false } as const;
+    for (const lateNight of [false, true, false]) {
+      const seen = new Set<number>();
+      const from = lateNight ? 1000 : 9000;
+      for (let now = from; now <= from + 1400; now += 100) {
+        const { levels } = fade.at('rest', now, false, life.lit, false, lateNight);
+        seen.add(levels.late);
+        kept.paint(life, flames, levels, out);
+        if (now % 700 !== 0) continue;
+        const all = buffer(SIZE);
+        new house.Painter(SIZE).paint(life, flames, levels, all);
+        expect(differences(out, all)).toBe(0);
+      }
+      if (lateNight) expect(seen.size).toBe(6);
+      expect(seen.has(lateNight ? 1 : 0)).toBe(true);
+    }
   });
 });
 

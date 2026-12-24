@@ -1,11 +1,14 @@
 import { Dexie, type EntityTable, type Transaction } from 'dexie';
 import { z } from 'zod';
 import {
+  FIRES,
   FOCUS_PRESET_IDS,
   FOCUS_PRESETS,
   mixOf,
   REST_PRESET_IDS,
   REST_PRESETS,
+  SOUND_VERSION,
+  type Mix,
   type MixChoice,
 } from '../audio/mix';
 
@@ -19,6 +22,8 @@ const mix = <P extends string>(presets: readonly [P, ...P[]]) =>
   z.object({
     preset: z.enum([...presets, 'custom'] as const),
     noise: z.enum(['white', 'pink', 'brown']),
+    // New with the beats. Settings from before, or from a later build, get today's small hearth.
+    fireKind: z.enum(FIRES).catch('fire'),
     levels: z.object({
       noise: level,
       rain: level,
@@ -26,6 +31,7 @@ const mix = <P extends string>(presets: readonly [P, ...P[]]) =>
       stream: level,
       birds: level,
       music: level,
+      beats: level.catch(0),
     }),
     pulse: z.boolean(),
   });
@@ -81,6 +87,12 @@ export const DEFAULT_SETTINGS: Settings = {
   lastExportAt: null,
 };
 
+/** A preset is stored by name: its sound comes from today's table, only the pulse is the user's. */
+function presetNow<P extends string>(choice: MixChoice<P>, presets: Record<P, Mix>): MixChoice<P> {
+  const { preset, pulse } = choice;
+  return preset === 'custom' ? choice : { preset, ...presets[preset], pulse };
+}
+
 /**
  * Each field is read on its own, so that one value from an older or newer build costs only that
  * setting and not all of them.
@@ -92,7 +104,12 @@ export function readSettings(record: unknown): Settings {
     return result.success ? (result.data as Settings[K]) : DEFAULT_SETTINGS[key];
   };
   const keys = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
-  return Object.fromEntries(keys.map((key) => [key, read(key)])) as unknown as Settings;
+  const settings = Object.fromEntries(keys.map((key) => [key, read(key)])) as unknown as Settings;
+  return {
+    ...settings,
+    focusMix: presetNow(settings.focusMix, FOCUS_PRESETS),
+    breakMix: presetNow(settings.breakMix, REST_PRESETS),
+  };
 }
 
 /**
@@ -147,6 +164,8 @@ export const soundTestRecord = z.object({
   order: z.array(option).length(16),
   ratings: z.array(z.object({ at: z.number().int().nonnegative(), option, rating })).max(16),
   finishedAt: z.number().int().nonnegative().nullable(),
+  /** Which version of the sounds is rated. Missing in tests that began with the first one. */
+  soundVersion: z.number().int().positive().optional(),
 });
 export type SoundTestRecord = z.infer<typeof soundTestRecord>;
 
@@ -285,7 +304,21 @@ export class NookDatabase extends Dexie {
 
   /** The newest test that is still running. */
   async currentSoundTest(): Promise<SoundTestRecord | undefined> {
-    return (await this.soundTests()).findLast((test) => test.finishedAt === null);
+    return (await this.soundTests()).findLast(
+      (test) => test.finishedAt === null && test.soundVersion === SOUND_VERSION,
+    );
+  }
+
+  /**
+   * Ends every running test that began with other sounds, because one test must not mix ratings of
+   * two different sounds. All ratings are kept. Returns whether there was one.
+   */
+  async endOutdatedSoundTests(now: number): Promise<boolean> {
+    const outdated = (await this.soundTests()).filter(
+      (test) => test.finishedAt === null && test.soundVersion !== SOUND_VERSION,
+    );
+    for (const test of outdated) await this.saveSoundTest({ ...test, finishedAt: now });
+    return outdated.length > 0;
   }
 
   async loadSettings(): Promise<Settings> {

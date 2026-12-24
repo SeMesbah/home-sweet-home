@@ -1,4 +1,4 @@
-import type { FocusPreset } from '../audio/mix';
+import { SOUND_VERSION, type FocusPreset } from '../audio/mix';
 import { seededRandom } from '../core/random';
 import type { SoundTestRecord } from '../data/db';
 import { mean, seedFrom } from './stats';
@@ -37,6 +37,7 @@ export function newSoundTest(
     order,
     ratings: [],
     finishedAt: null,
+    soundVersion: SOUND_VERSION,
   };
 }
 

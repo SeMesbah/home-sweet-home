@@ -59,6 +59,8 @@ export interface PersonPicture {
   turn?: 0 | 1 | 2;
   /** Alone on the sofa: the mug is at the mouth. */
   sip?: boolean;
+  /** Alone on the sofa, over the book. */
+  asleep?: boolean;
 }
 
 export interface PairPicture {
@@ -78,6 +80,9 @@ export interface SofaPicture {
   sipHer: boolean;
   sipHim: boolean;
   breath: boolean;
+  /** Fallen asleep: their mug stands on the table, and no page turns. */
+  asleepHer?: boolean;
+  asleepHim?: boolean;
 }
 
 export interface CatPicture {
@@ -117,6 +122,8 @@ export interface LifePicture {
   playing: boolean;
   screen: 'cat' | 'game' | 'off';
   lit: Record<RoomName, boolean>;
+  /** The room outside the hall where both are and stay. `long`: long enough to go and look. */
+  together?: { room: RoomName; long: boolean };
   /** Picture number 0 to 3 for steam, record, notes, kettle and screen. */
   loop: number;
   /** A shooting star is falling: its picture, 0 to 4. */

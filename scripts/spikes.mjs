@@ -17,11 +17,12 @@ const executable = {
 }[browser];
 const only = process.argv[4] ?? '';
 const page = 'http://localhost:4173/spike.html';
-// Level 0.003 is about -55 dBFS: too quiet to notice, but the browser still counts it as sound.
+// Volume 0.1 is 40 dB below full: hardly to be noticed, but the browser still counts it as sound.
+// The preset "Late night" plays through the real mixer, so a gap in it would show.
 const scenarios = {
   'muted, no floating window': { sound: false, float: false },
   'muted, floating window': { sound: false, float: true },
-  'sound, floating window': { sound: true, float: true, level: 0.003 },
+  'sound, floating window': { sound: true, float: true, level: 0.1 },
 };
 
 function connect(url) {

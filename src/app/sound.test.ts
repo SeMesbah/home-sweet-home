@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PRESETS, IDLE, pause, start } from '../core/timer/timer';
 import { REST_PRESETS, type RestPreset } from '../audio/mix';
 import { DEFAULT_SETTINGS, type Settings } from '../data/db';
-import { mixFor, musicHeard, soundNow } from './sound';
+import { lateNightHeard, mixFor, musicHeard, rainHeard, soundNow } from './sound';
 
 describe('which sound plays', () => {
   const focus = start(PRESETS.classic, 0).state;
@@ -27,6 +27,23 @@ describe('which sound plays', () => {
     // a sound test decides what focus sounds like
     expect(musicHeard(DEFAULT_SETTINGS, 'focus', false, 'quietHum')).toBe(false);
     expect(musicHeard(DEFAULT_SETTINGS, 'focus', false, 'musicOnly')).toBe(true);
+  });
+
+  it('knows when Late night can be heard, and counts its beats as music', () => {
+    const night: Settings = {
+      ...DEFAULT_SETTINGS,
+      breakMix: { preset: 'lateNight', ...REST_PRESETS.lateNight },
+    };
+    for (const heard of [lateNightHeard, musicHeard, rainHeard]) {
+      expect(heard(night, 'rest', false)).toBe(true);
+      expect(heard(night, 'rest', true)).toBe(false);
+      expect(heard(night, null, false)).toBe(false);
+    }
+    expect(lateNightHeard(night, 'focus', false)).toBe(false);
+    expect(lateNightHeard(night, 'focus', false, 'lateNight')).toBe(true);
+    // A mix of one's own is not the preset, however alike they are.
+    const mine: Settings = { ...night, breakMix: { ...night.breakMix, preset: 'custom' } };
+    expect(lateNightHeard(mine, 'rest', false)).toBe(false);
   });
 
   it('stays calm during guided breathing, paused or not', () => {

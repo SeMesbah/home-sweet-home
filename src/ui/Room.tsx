@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { Settings } from '../data/db';
 import type { Mood, Outside } from '../scene/mood';
-import { loadScene, type DrawScene } from '../scene/scene';
+import { viewOfRoom } from '../scene/follow';
+import { loadScene, type DrawScene, type Stage } from '../scene/scene';
 import { viewFor, type Framing, type View } from '../scene/view';
 import { text } from './strings';
 
@@ -14,6 +15,7 @@ const UNSIZED_MS = 100;
 interface RoomProps {
   mood: Mood;
   host: Window;
+  /** `close` follows the two from room to room. */
   framing: Framing;
   /** Told whenever the size of the view changes. */
   onView?: (view: View) => void;
@@ -22,6 +24,8 @@ interface RoomProps {
   outside: Outside;
   /** Music can be heard right now. */
   music?: boolean;
+  /** The sounds for a late night can be heard right now. */
+  lateNight?: boolean;
   motion: Settings['motion'];
   /** Present during guided breathing. `calm` asks for steps instead of a smooth change. */
   breath?: ((calm: boolean) => number) | undefined;
@@ -44,11 +48,11 @@ function devicePixels(entry: ResizeObserverEntry, ratio: number): [number, numbe
 /** Draws with the clock of the window it is shown in, so the floating copy keeps moving when this tab is hidden. */
 export function Room(props: RoomProps) {
   const { mood, host, framing, onView, motion, breath } = props;
-  const { endingSoon = false, music = false } = props;
+  const { endingSoon = false, music = false, lateNight = false } = props;
   const { time, weather } = props.outside;
   const frame = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const view = useRef<View>(null);
+  const target = useRef<View | Stage>(null);
   const repaint = useRef<() => void>(null);
 
   useEffect(() => {
@@ -62,13 +66,21 @@ export function Room(props: RoomProps) {
       const ratio = host.devicePixelRatio;
       const [width, height] = devicePixels(entry, ratio);
       if (!width || !height) return;
+      const fit: Stage['fit'] = (size) => {
+        // Setting a size empties the canvas, so it is only done for a new one and drawn at once.
+        if (picture.width !== size.width) picture.width = size.width;
+        if (picture.height !== size.height) picture.height = size.height;
+        picture.style.width = `${(size.width * size.scale) / ratio}px`;
+        picture.style.height = `${(size.height * size.scale) / ratio}px`;
+      };
+      if (framing === 'close') {
+        target.current = { fit, viewOf: (room) => viewOfRoom(width, height, room) };
+        repaint.current?.();
+        return;
+      }
       const next = viewFor(width, height, framing);
-      view.current = next;
-      // Setting a size empties the canvas, so it is only done for a new one and drawn at once.
-      if (picture.width !== next.width) picture.width = next.width;
-      if (picture.height !== next.height) picture.height = next.height;
-      picture.style.width = `${(next.width * next.scale) / ratio}px`;
-      picture.style.height = `${(next.height * next.scale) / ratio}px`;
+      target.current = next;
+      fit(next);
       repaint.current?.();
       onView?.(next);
     });
@@ -90,11 +102,11 @@ export function Room(props: RoomProps) {
     void loadScene().then((scene: DrawScene) => {
       if (stopped) return;
       const paint = () => {
-        if (!view.current) return UNSIZED_MS;
+        if (!target.current) return UNSIZED_MS;
         const calm = motion === 'still' || (motion === 'system' && system.matches);
         const outside = { time, weather };
-        const state = { mood, endingSoon, outside, calm, music, breath: breath?.(calm) };
-        return scene(g, state, view.current);
+        const state = { mood, endingSoon, outside, calm, music, lateNight };
+        return scene(g, { ...state, breath: breath?.(calm) }, target.current);
       };
       repaint.current = paint;
       // The page sleeps between pictures. A hidden page gets no screen refresh, so it draws nothing.
@@ -118,7 +130,7 @@ export function Room(props: RoomProps) {
       host.clearTimeout(timer);
       host.cancelAnimationFrame(request);
     };
-  }, [mood, host, endingSoon, time, weather, music, motion, breath]);
+  }, [mood, host, endingSoon, time, weather, music, lateNight, motion, breath]);
 
   return (
     <div ref={frame} className="room-frame">
