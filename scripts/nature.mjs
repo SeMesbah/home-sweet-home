@@ -57,16 +57,17 @@ async function oldNature() {
 const { createListener, loudnessOf, minutes, brightness, mostAlike } =
   await import('../src/audio/nature/repeats.ts');
 const { clicks } = await import('../src/spike/clicks.ts');
-const { NATURE, NATURE_RATE } = old
-  ? await oldNature()
-  : await import('../src/audio/nature/index.ts');
+const {
+  NATURE,
+  NATURE_RATE,
+  rateOf = () => NATURE_RATE,
+} = old ? await oldNature() : await import('../src/audio/nature/index.ts');
 const { PIECE } = await import('../src/audio/nature/dsp.ts');
-
-const rate = NATURE_RATE;
-const hop = PIECE.hop * rate;
 
 /** One hop after the other, as it would be heard. */
 function* hear(kind) {
+  const rate = rateOf(kind);
+  const hop = PIECE.hop * rate;
   if (old) {
     const parts = NATURE[kind](rate, seed);
     for (let n = 0; n * PIECE.hop < length * 60; n++) {
@@ -94,7 +95,7 @@ function* hear(kind) {
 
 const rows = [];
 for (const kind of args[2]?.split(',') ?? Object.keys(NATURE)) {
-  const listener = createListener(rate);
+  const listener = createListener(rateOf(kind));
   let ms = 0;
   let found = 0;
   for (const part of hear(kind)) {

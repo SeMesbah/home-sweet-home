@@ -4,6 +4,10 @@ import type { NoiseKind } from './noise';
 export const CHANNELS = ['noise', 'rain', 'fire', 'stream', 'birds', 'music', 'beats'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
+/** The kinds of rain. Each is a layer of its own, like the kinds of noise. */
+export const RAINS = ['rainRoof', 'rainGarden', 'rainSteady'] as const;
+export type RainKind = (typeof RAINS)[number];
+
 /** The kinds of fire. Each is a layer of its own, like the kinds of noise. */
 export const FIRES = ['fire', 'fireBig', 'embers'] as const;
 export type FireKind = (typeof FIRES)[number];
@@ -12,10 +16,11 @@ export type FireKind = (typeof FIRES)[number];
  * Goes up when presets sound different from before. A sound test compares two sounds, so one that
  * began with an older version is ended instead of mixing its ratings with new ones.
  */
-export const SOUND_VERSION = 2;
+export const SOUND_VERSION = 3;
 
 export interface Mix {
   noise: NoiseKind;
+  rainKind: RainKind;
   fireKind: FireKind;
   /** Slider positions from 0 to 1. */
   levels: Record<Channel, number>;
@@ -43,15 +48,18 @@ export const REST_PRESET_IDS = [
 export type FocusPreset = (typeof FOCUS_PRESET_IDS)[number];
 export type RestPreset = (typeof REST_PRESET_IDS)[number];
 
+type Kinds = Pick<Mix, 'noise' | 'rainKind' | 'fireKind'>;
+
 export type MixChoice<P extends string = string> = Mix & { preset: P | 'custom' };
 
+/** A mix with these levels. Whatever kind is not named is the usual one. */
 export function mixOf(
   levels: Partial<Record<Channel, number>>,
-  noise: NoiseKind = 'brown',
-  fireKind: FireKind = 'fire',
+  { noise = 'brown', rainKind = 'rainRoof', fireKind = 'fire' }: Partial<Kinds> = {},
 ): Mix {
   return {
     noise,
+    rainKind,
     fireKind,
     levels: { noise: 0, rain: 0, fire: 0, stream: 0, birds: 0, music: 0, beats: 0, ...levels },
     pulse: false,
@@ -65,7 +73,10 @@ export const FOCUS_PRESETS: Record<FocusPreset, Mix> = {
   musicOnly: mixOf({ music: 1 }),
   lofiBeats: mixOf({ beats: 1 }),
   // Beats in front, soft rain and embers behind them.
-  lateNight: mixOf({ beats: 1, rain: 0.5, fire: 0.6 }, 'brown', 'embers'),
+  lateNight: mixOf(
+    { beats: 1, rain: 0.5, fire: 0.6 },
+    { rainKind: 'rainSteady', fireKind: 'embers' },
+  ),
   silence: mixOf({}),
 };
 
@@ -73,7 +84,10 @@ export const REST_PRESETS: Record<RestPreset, Mix> = {
   birdsStream: mixOf({ stream: 1, birds: 0.65 }),
   firesideMusic: mixOf({ fire: 0.75, music: 0.92 }),
   lofiBeats: mixOf({ beats: 1 }),
-  lateNight: mixOf({ beats: 0.95, rain: 0.5, fire: 0.75 }, 'brown', 'embers'),
+  lateNight: mixOf(
+    { beats: 0.95, rain: 0.5, fire: 0.75 },
+    { rainKind: 'rainSteady', fireKind: 'embers' },
+  ),
   silence: mixOf({}),
 };
 
@@ -81,7 +95,9 @@ export const LAYERS = [
   'white',
   'pink',
   'brown',
-  'rain',
+  'rainRoof',
+  'rainGarden',
+  'rainSteady',
   'fire',
   'fireBig',
   'embers',
@@ -103,7 +119,7 @@ export function layerGains(mix: Mix | null, mood: Mood): LayerGains {
   if (!mix) return gains;
   const { levels } = mix;
   gains[mix.noise] = levels.noise ** 2;
-  gains.rain = levels.rain ** 2;
+  gains[mix.rainKind] = levels.rain ** 2;
   gains[mix.fireKind] = levels.fire ** 2;
   gains.stream = levels.stream ** 2;
   gains.birds = levels.birds ** 2;

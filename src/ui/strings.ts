@@ -54,12 +54,12 @@ export const text = {
     custom: 'Custom',
   },
   presetNotes: {
-    rainyLibrary: 'Rain on the windows, a little fire and sparse music.',
+    rainyLibrary: 'Rain on the roof and windows, a little fire and sparse music.',
     fireside: 'A crackling fire with sparse music.',
     quietHum: 'Deep brown noise. Popular, but not yet tested in studies.',
     musicOnly: 'Sparse, wordless music with nothing under it.',
     lofiBeats: 'Slow, mellow beats with warm chords, and nothing under them.',
-    lateNight: 'Mellow beats, with soft rain and glowing embers behind them.',
+    lateNight: 'Mellow beats, with faraway rain and glowing embers behind them.',
     birdsStream: 'Studies have linked birdsong to feeling calmer.',
     firesideMusic:
       'Slow, warm music by the fire. Studies have linked calm music to feeling calmer.',
@@ -75,6 +75,12 @@ export const text = {
     birds: 'Birds',
     music: 'Music',
     beats: 'Beats',
+  },
+  rainKind: 'Kind of rain',
+  rainKinds: {
+    rainRoof: 'On the roof',
+    rainGarden: 'In the garden',
+    rainSteady: 'Steady, far away',
   },
   fireKind: 'Kind of fire',
   fireKinds: { fire: 'Small hearth', fireBig: 'Big crackling fire', embers: 'Glowing embers' },

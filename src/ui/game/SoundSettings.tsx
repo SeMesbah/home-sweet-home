@@ -6,6 +6,7 @@ import {
   FIRES,
   FOCUS_PRESET_IDS,
   FOCUS_PRESETS,
+  RAINS,
   REST_PRESET_IDS,
   REST_PRESETS,
   type Mix,
@@ -69,6 +70,16 @@ function SoundPicker<P extends keyof typeof text.presets>(
               value={choice.levels[channel]}
               onChange={(level) => custom({ levels: { ...choice.levels, [channel]: level } })}
             />
+            {channel === 'rain' && (
+              <Choices
+                legend={text.rainKind}
+                name={`${mood}-rain`}
+                options={RAINS}
+                labels={text.rainKinds}
+                value={choice.rainKind}
+                onPick={(rainKind) => custom({ rainKind })}
+              />
+            )}
             {channel === 'fire' && (
               <Choices
                 legend={text.fireKind}

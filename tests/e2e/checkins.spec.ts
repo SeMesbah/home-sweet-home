@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SOUND_VERSION } from '../../src/audio/mix.ts';
 import { closePanel, openMenu, openSettings, withoutFloatingWindow } from './panels.ts';
 
 const main = (page: Page) => page.getByRole('main');
@@ -209,7 +210,7 @@ test('a sound test names its sound, asks once after the round and keeps your cho
   await open(page);
   await expect(button(page, 'Start focus')).toBeVisible();
   await page.evaluate(
-    () =>
+    (soundVersion) =>
       new Promise<void>((resolve) => {
         const request = indexedDB.open('nook');
         request.onsuccess = () => {
@@ -222,7 +223,7 @@ test('a sound test names its sound, asks once after the round and keeps your cho
             order: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1],
             ratings: [],
             finishedAt: null,
-            soundVersion: 2,
+            soundVersion,
           });
           transaction.oncomplete = () => {
             request.result.close();
@@ -230,6 +231,7 @@ test('a sound test names its sound, asks once after the round and keeps your cho
           };
         };
       }),
+    SOUND_VERSION,
   );
   const testSound = async (name: string) => {
     const menu = await openMenu(page);

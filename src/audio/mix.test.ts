@@ -16,11 +16,11 @@ describe('mix', () => {
   it('never gets louder than one layer, and a low mix stays low', () => {
     const everything = mixOf({ noise: 1, rain: 1, fire: 1, stream: 1, birds: 1, music: 1 });
     expect(power(layerGains(everything, 'focus'))).toBeCloseTo(1, 6);
-    expect(layerGains(mixOf({ rain: 0.5 }), 'focus').rain).toBe(0.25);
+    expect(layerGains(mixOf({ rain: 0.5 }), 'focus').rainRoof).toBe(0.25);
   });
 
   it('plays the music that belongs to the mode, and the chosen noise', () => {
-    const mix = mixOf({ music: 1, noise: 1 }, 'pink');
+    const mix = mixOf({ music: 1, noise: 1 }, { noise: 'pink' });
     expect(layerGains(mix, 'focus').focusMusic).toBeGreaterThan(0);
     expect(layerGains(mix, 'focus').restMusic).toBe(0);
     expect(layerGains(mix, 'rest').restMusic).toBeGreaterThan(0);

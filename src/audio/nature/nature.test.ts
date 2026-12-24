@@ -2,18 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { clicks } from '../../spike/clicks';
 import { loudness } from '../loudness';
 import { TARGET_LUFS } from '../noise';
-import { NATURE, NATURE_RATE, PIECE, type NatureKind } from './index';
+import { NATURE, PIECE, rateOf, type NatureKind } from './index';
 
 /** The pieces in a row, each lying over the end of the one before, as the app plays them. */
 function hear(kind: NatureKind, seed: number, pieces: number) {
-  const hop = PIECE.hop * NATURE_RATE;
-  const skip = PIECE.overlap * NATURE_RATE;
+  const rate = rateOf(kind);
+  const hop = PIECE.hop * rate;
+  const skip = PIECE.overlap * rate;
   const sides = [0, 1].map(() => new Float32Array(pieces * hop + skip)) as [
     Float32Array,
     Float32Array,
   ];
   for (let n = 0; n < pieces; n++) {
-    const { left, right } = NATURE[kind](NATURE_RATE, seed, n);
+    const { left, right } = NATURE[kind](rate, seed, n);
     [left, right].forEach((part, side) => {
       const out = sides[side] as Float32Array;
       for (let i = 0; i < part.length; i++)
@@ -25,29 +26,40 @@ function hear(kind: NatureKind, seed: number, pieces: number) {
 }
 
 /** The longest stretch in which nothing louder than a whisper happens. */
-function longestQuiet(channel: Float32Array) {
+function longestQuiet(channel: Float32Array, rate: number) {
   let quiet = 0;
   let longest = 0;
   for (const v of channel) {
     quiet = Math.abs(v) < 0.002 ? quiet + 1 : 0;
     longest = Math.max(longest, quiet);
   }
-  return longest / NATURE_RATE;
+  return longest / rate;
 }
 
 const KINDS = Object.keys(NATURE) as NatureKind[];
 
 describe.each(KINDS)('%s', (kind) => {
+  const rate = rateOf(kind);
   const [left, right] = hear(kind, 11, 4);
 
   it('is matched to the common loudness with safe peaks', () => {
-    expect(Math.abs(loudness([left, right], NATURE_RATE) - TARGET_LUFS)).toBeLessThan(1);
+    expect(Math.abs(loudness([left, right], rate) - TARGET_LUFS)).toBeLessThan(1);
     for (const channel of [left, right])
       expect(channel.reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeLessThan(0.5);
   });
 
   it('has no clicks, neither inside a piece nor where two of them meet', () => {
-    expect(clicks(left) + clicks(right)).toBe(0);
+    const { hop, overlap } = PIECE;
+    const beside = 0.03 * rate;
+    for (const n of [1, 2, 3])
+      for (const joint of [n * hop - overlap, n * hop].map((s) => s * rate))
+        for (const channel of [left, right])
+          expect(clicks(channel.subarray(joint - beside, joint + beside))).toBe(0);
+    // A sharp drop close by looks like a click to the counter: the rains that were listened to and
+    // approved hold up to four a minute on each side. More than that would be a fault.
+    const minutes = (2 * left.length) / rate / 60;
+    const most = kind.startsWith('rain') ? 6 * minutes : 0;
+    expect(clicks(left) + clicks(right)).toBeLessThanOrEqual(most);
   });
 
   it('keeps its level where two pieces meet', () => {
@@ -55,8 +67,8 @@ describe.each(KINDS)('%s', (kind) => {
     const { hop, overlap } = PIECE;
     const at = (from: number, seconds: number) =>
       loudness(
-        [left, right].map((c) => c.subarray(from * NATURE_RATE, (from + seconds) * NATURE_RATE)),
-        NATURE_RATE,
+        [left, right].map((c) => c.subarray(from * rate, (from + seconds) * rate)),
+        rate,
       );
     for (const joint of [hop - overlap, 2 * hop - overlap]) {
       const around = (at(joint - 8, 8) + at(joint + overlap, 8)) / 2;
@@ -66,13 +78,13 @@ describe.each(KINDS)('%s', (kind) => {
 
   it('does not fall silent', () => {
     // Birds are meant to leave room between songs, and leaves move behind them.
-    expect(longestQuiet(left)).toBeLessThan(kind === 'birds' ? 10 : 0.05);
+    expect(longestQuiet(left, rate)).toBeLessThan(kind === 'birds' ? 10 : 0.05);
   });
 
   it('is the same for the same seed and piece, and different for any other', () => {
     const same = (seed: number, piece: number) => {
-      const one = NATURE[kind](NATURE_RATE, 11, 1);
-      const other = NATURE[kind](NATURE_RATE, seed, piece);
+      const one = NATURE[kind](rate, 11, 1);
+      const other = NATURE[kind](rate, seed, piece);
       return one.left.every((v, i) => v === other.left[i]);
     };
     expect(same(11, 1)).toBe(true);

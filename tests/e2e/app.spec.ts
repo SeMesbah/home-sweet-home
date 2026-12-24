@@ -7,6 +7,7 @@ import {
   FOCUS_PRESET_IDS,
   FOCUS_PRESETS,
   mixOf,
+  RAINS,
   REST_PRESET_IDS,
   REST_PRESETS,
   type Mix,
@@ -166,13 +167,23 @@ const SOUNDS: [string, { mood: Mood; mix: Mix }][] = [
   ),
   ...(['white', 'pink', 'brown'] as const).map(
     (kind) =>
-      [`${kind} noise`, { mood: 'focus' as const, mix: mixOf({ noise: 1 }, kind) }] as const,
+      [
+        `${kind} noise`,
+        { mood: 'focus' as const, mix: mixOf({ noise: 1 }, { noise: kind }) },
+      ] as const,
+  ),
+  ...RAINS.map(
+    (rainKind) =>
+      [
+        `${rainKind} alone`,
+        { mood: 'focus' as const, mix: mixOf({ rain: 1 }, { rainKind }) },
+      ] as const,
   ),
   ...FIRES.map(
-    (kind) =>
+    (fireKind) =>
       [
-        `${kind} alone`,
-        { mood: 'focus' as const, mix: mixOf({ fire: 1 }, 'brown', kind) },
+        `${fireKind} alone`,
+        { mood: 'focus' as const, mix: mixOf({ fire: 1 }, { fireKind }) },
       ] as const,
   ),
   ['beats alone', { mood: 'focus', mix: mixOf({ beats: 1 }) }],
@@ -191,7 +202,9 @@ for (const [name, sound] of SOUNDS) {
     console.log(name, result.lufs.toFixed(2), result.peakDb.toFixed(1), result.clicks);
     expect(Math.abs(result.lufs + 23)).toBeLessThan(1);
     expect(result.peakDb).toBeLessThan(-3);
-    expect(result.clicks).toBe(0);
+    // Sharp drops of rain look like clicks to the counter: up to 6 a minute on each side, in 150 s.
+    // Where two pieces meet, nature.test.ts allows none.
+    expect(result.clicks).toBeLessThanOrEqual(sound.mix.levels.rain > 0 ? 30 : 0);
   });
 }
 
@@ -235,6 +248,23 @@ test('Beats and the kinds of fire can be chosen and are kept', async ({ page }) 
   await focus.getByText('Adjust').click();
   await expect(focus.getByRole('radio', { name: 'Big crackling fire' })).toBeChecked();
   await expect(focus.getByRole('slider', { name: 'Beats' })).toHaveValue('100');
+});
+
+test('the kinds of rain can be chosen and are kept', async ({ page }) => {
+  await page.goto('/');
+  await openSettings(page, 'Sound');
+  const focus = page.getByRole('group', { name: 'Sound while you focus' });
+  await focus.getByText('Adjust').click();
+  await expect(focus.getByRole('radio', { name: 'On the roof' })).toBeChecked();
+  await focus.getByText('In the garden').click();
+  await expect(focus.getByText('Custom', { exact: true })).toBeVisible();
+  await focus.getByText('Steady, far away').click();
+  await expect(focus.getByRole('radio', { name: 'Steady, far away' })).toBeChecked();
+  await page.waitForTimeout(300);
+  await page.reload();
+  await openSettings(page, 'Sound');
+  await focus.getByText('Adjust').click();
+  await expect(focus.getByRole('radio', { name: 'Steady, far away' })).toBeChecked();
 });
 
 test('a sound test from before the new sounds ends with one kind sentence', async ({ page }) => {
@@ -350,7 +380,8 @@ test('plays while focusing, goes quiet on pause and stops at the end', async ({ 
   await page.goto('/');
   await withoutFloatingWindow(page);
   await button(page, 'Start focus').click();
-  await expect.poll(() => level(page), { timeout: 10_000 }).toBeGreaterThan(-50);
+  // Usually 1.5 seconds. Much longer when all browser tests make their sounds at the same time.
+  await expect.poll(() => level(page), { timeout: 25_000 }).toBeGreaterThan(-50);
   await button(page, 'Pause').click();
   await expect.poll(() => level(page)).toBeLessThan(-100);
   await button(page, 'Resume').click();

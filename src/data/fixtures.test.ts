@@ -9,7 +9,7 @@ const folder = new URL('./fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(name, folder), 'utf8')) as Backup;
 
-const latest = fixture('phase-7.json');
+const latest = fixture('phase-7-rains.json');
 const record = latest.settings[0];
 if (!record) throw new Error('no settings in the fixture');
 const keys = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
@@ -70,9 +70,23 @@ describe('settings from another build', () => {
     const mine = { preset: 'custom', noise: 'pink', pulse: true, levels };
     await store({ focusMix: mine });
     const { focusMix } = await db.loadSettings();
-    expect(focusMix).toEqual({ ...mine, fireKind: 'fire', levels: { ...levels, beats: 0 } });
+    const kinds = { rainKind: 'rainRoof', fireKind: 'fire' };
+    expect(focusMix).toEqual({ ...mine, ...kinds, levels: { ...levels, beats: 0 } });
     await store({ focusMix: { ...mine, fireKind: 'bonfire', levels: { ...levels, beats: 0.5 } } });
     expect((await db.loadSettings()).focusMix).toMatchObject({ fireKind: 'fire', levels: { beats: 0.5 } }); // prettier-ignore
+  });
+
+  it('gives a mix without a kind of rain, or with an unknown one, the rain on the roof', async () => {
+    const mine = { ...changed.focusMix, preset: 'custom' as const };
+    for (const rainKind of [undefined, 'monsoon']) {
+      await store({ focusMix: { ...mine, rainKind } });
+      expect((await db.loadSettings()).focusMix).toEqual({ ...mine, rainKind: 'rainRoof' });
+      await db.table('settings').clear();
+      await importBackup(db, backupWith({ focusMix: { ...mine, rainKind } }));
+      expect((await db.loadSettings()).focusMix).toEqual({ ...mine, rainKind: 'rainRoof' });
+    }
+    await store({ focusMix: { ...mine, rainKind: 'rainSteady' } });
+    expect((await db.loadSettings()).focusMix.rainKind).toBe('rainSteady');
   });
 
   it('gives a missing field its default', async () => {

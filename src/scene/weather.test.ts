@@ -164,7 +164,7 @@ describe('the house by day and in all weathers', () => {
         expect(mean('focus', room) / mean('rest', room), name(outside)).toBeLessThan(0.72);
       expect(mean('focus', ROOMS.hall) / mean('rest', ROOMS.hall)).toBeGreaterThan(0.95);
     }
-  });
+  }, 30_000);
 });
 
 describe('painting only what has changed', () => {

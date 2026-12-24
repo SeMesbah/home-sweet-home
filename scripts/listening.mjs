@@ -23,8 +23,9 @@ const BEFORE_SECONDS = 60;
 const AFTER_SECONDS = 180;
 
 const nothing = { noise: 0, rain: 0, fire: 0, stream: 0, birds: 0, music: 0, beats: 0 };
-const alone = (levels, fireKind = 'fire') => ({
+const alone = (levels, { rainKind = 'rainRoof', fireKind = 'fire' } = {}) => ({
   noise: 'brown',
+  rainKind,
   fireKind,
   pulse: false,
   levels: { ...nothing, ...levels },
@@ -168,9 +169,24 @@ try {
   files.push(
     { name: 'alone-beats', sound: { mood: 'focus', mix: alone({ beats: 1 }) } },
     { name: 'alone-fire-small-hearth', sound: { mood: 'focus', mix: alone({ fire: 1 }) } },
-    { name: 'alone-fire-big', sound: { mood: 'focus', mix: alone({ fire: 1 }, 'fireBig') } },
-    { name: 'alone-fire-embers', sound: { mood: 'focus', mix: alone({ fire: 1 }, 'embers') } },
+    {
+      name: 'alone-fire-big',
+      sound: { mood: 'focus', mix: alone({ fire: 1 }, { fireKind: 'fireBig' }) },
+    },
+    {
+      name: 'alone-fire-embers',
+      sound: { mood: 'focus', mix: alone({ fire: 1 }, { fireKind: 'embers' }) },
+    },
+    ...['roof', 'garden', 'steady'].map((place) => ({
+      name: `alone-rain-${place}`,
+      sound: {
+        mood: 'focus',
+        mix: alone({ rain: 1 }, { rainKind: `rain${place[0].toUpperCase()}${place.slice(1)}` }),
+      },
+    })),
   );
+  // The page from before the three rains knows no rainKind and plays its one rain, which is just
+  // what a "before" file needs. Today's half uses the rain on the roof.
   const compared = [
     ['rain', 'focus', alone({ rain: 1 })],
     ['birds', 'focus', alone({ birds: 1 })],

@@ -221,7 +221,7 @@ Added on 24 December: dawn, day, sunset and night, each with a clear sky, rain o
 - Rain, birds, fire, stream and plain noise are made piece by piece without end (`src/audio/endless.ts`). Focus music, break music and beats are composed by rules with a memory (`src/audio/music/harmony.ts`, `motif.ts`). New presets: "Lo-fi beats" and "Late night", which also makes the house darker and sleepier. Three kinds of fire. Reasons and sources: `docs/sound-research.md`.
 - `SOUND_VERSION` in `src/audio/mix.ts` goes up when presets sound different. Running sound tests with older sounds are ended and their ratings kept.
 
-**Tests:** 445 logic tests, 80 page tests and 38 sound tests in Chrome pass. In one simulated hour a figure of four notes returns at most 2 times in the focus music (old: 166) and 3 times in the break music (old: 118).
+**Tests:** 463 logic tests, 81 page tests and 41 sound tests in Chrome pass, with the new rain. In one simulated hour a figure of four notes returns at most 2 times in the focus music (old: 166) and 3 times in the break music (old: 118).
 
 **Load**, hidden Chrome, 1280 x 720, 12 seconds each, one run, in percent of one core (page and graphics together):
 
@@ -235,7 +235,14 @@ Added on 24 December: dawn, day, sunset and night, each with a clear sky, rain o
 
 Drawing is close to the plan's limit of 5 to 8. A run with a visible window failed four times, because the window or the floating window was closed; most likely by hand. It was not repeated.
 
-**Not checked yet:** nobody has listened to the new sounds; 30 minutes of Late night in a hidden tab; the proof page with the new presets; Edge and Firefox; free tracks (need the user's yes for each).
+**Heard by the user on 24 December:** birds, fire, focus music and break music are fine as they are. The rain "was very computer", so it was made again: thousands of short drops without any tone, in three kinds (`src/audio/nature/rain.ts` holds the recipes, `drops.ts` makes the drops). The user heard a sample of each and kept all three.
+
+- "Rainy library" uses the rain on the roof, "Late night" the steady one. Any of the three can be chosen under "Adjust the mix". Settings from before get the rain on the roof.
+- The rains are made at 48 kHz, everything else in nature at 24 kHz. A piece of 39 seconds takes 0.5 to 1 second and about 15 MB.
+- The click test treats rain differently: sharp drops look like clicks to it. It allows none where pieces meet and at most 6 a minute on each side elsewhere.
+- `SOUND_VERSION` is now 3.
+
+**Not checked yet:** the user has not yet heard the rain inside Nook or for longer than a minute; 30 minutes of Late night in a hidden tab; the proof page with the new presets; Edge and Firefox; free tracks (need the user's yes for each).
 
 **Known limits:** with every slider up, one simulated mix reached 249 of 250 audio nodes. Activities like cocoa follow the real clock when another time of day is chosen.
 

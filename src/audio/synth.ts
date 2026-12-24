@@ -1,6 +1,6 @@
 /** Everything that takes long to calculate, and the workers that do it away from the page. */
 import { prepareMusic, type MusicRequest, type MusicResult } from './music/samples';
-import { NATURE, NATURE_RATE, type NatureKind } from './nature';
+import { NATURE, rateOf, type NatureKind } from './nature';
 import { noisePiece, type NoiseKind, type StereoLoops } from './noise';
 
 export type SynthRequest =
@@ -14,7 +14,7 @@ export function synthesize(request: SynthRequest): SynthResult {
   if (request.make === 'noise')
     return [noisePiece(request.kind, request.sampleRate, request.seed, request.piece)];
   if (request.make === 'nature')
-    return [NATURE[request.kind](NATURE_RATE, request.seed, request.piece)];
+    return [NATURE[request.kind](rateOf(request.kind), request.seed, request.piece)];
   return prepareMusic(request);
 }
 

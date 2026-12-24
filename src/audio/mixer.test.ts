@@ -3,7 +3,7 @@ import { FOCUS_PRESETS, layerGains, mixOf, REST_PRESETS, type Mix, type Mood } f
 import { createMixer } from './mixer';
 import { DRUMS, TAKES } from './music/drums';
 import { INSTRUMENT_RATE, INSTRUMENTS } from './music/instruments';
-import { NATURE_RATE, PIECE } from './nature';
+import { PIECE, rateOf } from './nature';
 import { NOISE_PIECE } from './noise';
 import type { SynthRequest, SynthResult } from './synth';
 
@@ -75,7 +75,7 @@ const make = <T extends SynthResult>(request: SynthRequest): Promise<T> => {
   const answer = (): unknown => {
     if (request.make === 'noise')
       return [silent(NOISE_PIECE.hop + NOISE_PIECE.overlap, request.sampleRate)];
-    if (request.make === 'nature') return [silent(PIECE.hop + PIECE.overlap, NATURE_RATE)];
+    if (request.make === 'nature') return [silent(PIECE.hop + PIECE.overlap, rateOf(request.kind))];
     if (request.make === 'room') return silent(2.6, request.sampleRate);
     if (request.make === 'drums')
       return Object.fromEntries(DRUMS.map((d) => [d, Array(TAKES).fill(new Float32Array(8))]));

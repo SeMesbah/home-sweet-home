@@ -9,7 +9,7 @@ import type { Score } from './music/player';
 import { createPulse } from './music/pulse';
 import { restComposer } from './music/rest';
 import { createEndless } from './endless';
-import { NATURE_RATE, PIECE } from './nature';
+import { PIECE, rateOf } from './nature';
 import { LAYERS, type LayerGains, type LayerId } from './mix';
 import { NOISE_PIECE, type StereoLoops } from './noise';
 import { synthesizeInWorker, type SynthRequest, type SynthResult } from './synth';
@@ -159,7 +159,7 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
     // One row of pieces per sound for the whole visit: after a break it goes on, it does not restart.
     const sound = await once(`row of ${id}`, async () => {
       const noise = id === 'white' || id === 'pink' || id === 'brown';
-      const rate = noise ? context.sampleRate : NATURE_RATE;
+      const rate = noise ? context.sampleRate : rateOf(id);
       return createEndless(context, {
         ...(noise ? NOISE_PIECE : PIECE),
         rate,

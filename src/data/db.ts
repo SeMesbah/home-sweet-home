@@ -5,6 +5,7 @@ import {
   FOCUS_PRESET_IDS,
   FOCUS_PRESETS,
   mixOf,
+  RAINS,
   REST_PRESET_IDS,
   REST_PRESETS,
   SOUND_VERSION,
@@ -22,6 +23,8 @@ const mix = <P extends string>(presets: readonly [P, ...P[]]) =>
   z.object({
     preset: z.enum([...presets, 'custom'] as const),
     noise: z.enum(['white', 'pink', 'brown']),
+    // New with the three rains. Settings from before get the rain on the roof.
+    rainKind: z.enum(RAINS).catch('rainRoof'),
     // New with the beats. Settings from before, or from a later build, get today's small hearth.
     fireKind: z.enum(FIRES).catch('fire'),
     levels: z.object({
@@ -181,12 +184,12 @@ type OldSound = z.infer<typeof oldSettings>['focusSound'];
 function oldFocusMix(sound: OldSound): MixChoice {
   if (sound === 'silence') return { preset: 'silence', ...FOCUS_PRESETS.silence };
   if (sound === 'brown') return { preset: 'quietHum', ...FOCUS_PRESETS.quietHum };
-  return { preset: 'custom', ...mixOf({ noise: 1 }, sound) };
+  return { preset: 'custom', ...mixOf({ noise: 1 }, { noise: sound }) };
 }
 
 function oldBreakMix(sound: OldSound): MixChoice {
   if (sound === 'silence') return { preset: 'silence', ...REST_PRESETS.silence };
-  return { preset: 'custom', ...mixOf({ noise: 1 }, sound) };
+  return { preset: 'custom', ...mixOf({ noise: 1 }, { noise: sound }) };
 }
 
 /** Returns undefined for a record it does not recognise, which is then left as it is. */

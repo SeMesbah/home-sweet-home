@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fresh, songsBetween } from './birds';
 import { crackleEnergy } from './fire';
-import { weather } from './rain';
+import { longArc, RAIN_KINDS } from './rain';
 import { SPECIES, songLength, type Species } from './songs';
 import { PIECE, randomFor } from './dsp';
 
@@ -74,19 +74,20 @@ describe('the birds of an hour', () => {
   });
 });
 
-it('rain drizzles and fills out within an hour, and the surfaces take turns', () => {
-  for (const seed of SEEDS) {
-    const w = weather(seed);
-    const minutes = Array.from({ length: 60 }, (_, m) => m * 60);
-    const strength = minutes.map(w.strength);
-    expect(Math.min(...strength)).toBeLessThan(0.25);
-    expect(Math.max(...strength)).toBeGreaterThan(0.75);
-    // Slowly: never more than an eighth of the way in ten seconds.
-    for (let t = 0; t < HOUR; t += 10)
-      expect(Math.abs(w.strength(t + 10) - w.strength(t))).toBeLessThan(0.12);
-    const roof = minutes.map((t) => w.shares(t).roof);
-    expect(Math.max(...roof) / Math.min(...roof)).toBeGreaterThan(3);
-  }
+it('rain starts in the middle, then slowly comes nearer and farther, thicker and thinner', () => {
+  for (const { name } of Object.values(RAIN_KINDS))
+    for (const seed of SEEDS) {
+      const arc = longArc(seed, name);
+      for (const move of [arc.near, arc.falling]) {
+        expect(move(0)).toBeCloseTo(0);
+        for (let t = 0; t <= 60; t++) expect(Math.abs(move(t))).toBeLessThanOrEqual(0.4);
+        const minutes = Array.from({ length: 60 }, (_, m) => move(m * 60));
+        expect(Math.max(...minutes) - Math.min(...minutes)).toBeGreaterThan(0.8);
+        // Slowly: never more than a sixth of the way in ten seconds.
+        for (let t = 150; t < HOUR; t += 10)
+          expect(Math.abs(move(t + 10) - move(t))).toBeLessThan(0.33);
+      }
+    }
 });
 
 it('crackles are mostly tiny and seldom big, and their mean stays one', () => {

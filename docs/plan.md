@@ -369,6 +369,7 @@ _C. Clean up_
 **Tasks:**
 
 - [ ] (S) **Listening check of what exists.** Export 10 minutes of every preset as files for you, and write down what you like and dislike. Fix what annoys you before adding new sounds.
+- [x] (S) **Three kinds of rain.** After the listening on 24 December the rain was replaced: no tones, only drops. Kinds: on the roof, in the garden, steady far away, chosen like the kinds of fire. _Asked for and approved by you from samples._
 - [x] (M) **Lo-fi beats.** Write `src/audio/music/lofi.ts`: 70 to 85 BPM with slow swing, soft kick, brushed snare, warm electric piano chords, round bass, light vinyl crackle. No voices, no sudden sounds, dull above 6 kHz. Chords and patterns come from a seed and keep changing. It becomes a channel of its own ("Beats"), so the quiet focus music stays free of drums. This task only creates and measures the sound; the slider and the saved value come with the task "Data". Drums are prepared as one-bar pieces instead of one audio node per hit. Drum attacks take at least 4 ms, so that the click test passes unchanged.
 - [x] (M) **Your wish of 24 December: nothing repeats.** Rain, birds, fire and stream are no longer loops of 23 to 83 seconds but endless sound made piece by piece, with slow changes over minutes. Focus and break music get sections, returning but changed motifs and better instruments instead of five fixed phrases and four chords. The reasons and sources are in `docs/sound-research.md`. Tests compare 60 simulated minutes and must fail for the old sounds. A sound test that is still running is ended with a friendly sentence, because its ratings belong to the old sounds. _You still have to listen._
 - [x] (S) **Fire sounds.** Extend `src/audio/nature/fire.ts` with three kinds: small hearth (today's), big crackling fire, glowing embers. Each kind is a layer of its own in `src/audio/mix.ts`, like white, pink and brown noise, because `src/audio/mixer.ts` keeps finished sounds by layer name. The small hearth keeps its character of today. The choice sits under the fireplace slider and comes with the task "Data".
@@ -416,6 +417,46 @@ _C. Clean up_
 **Fork trigger:** if 250 nodes are not enough, shorten the time that beats are planned ahead. Do not raise the limit.
 
 **RECON NEEDED:** for each proposed track, does its licence also allow storing the file in a public code repository? Read it on the original page and show it to the user before downloading.
+
+### Phase 7b: Home Sweet Home, a real web app
+
+Your wish of 24 December 2026: "make the name home sweet home and make it an official webapp, for phone experience rotate it instead of adding depth to the home setup". The technical part of Phase 9 moves here. Going online still needs your yes to a place and an account.
+
+**Goal:** The app is called Home Sweet Home, can be installed like an app, works without internet and fills a phone screen.
+
+**MVP definition:** Chrome offers to install it. Installed, with the internet off, one whole round runs with sound. On a phone held upright the house lies sideways and fills the screen, and turning the phone makes it upright.
+
+**Test plan:**
+
+1. No text on the page, in a file name, a notification or the window title says "Nook".
+2. All settings, entries and backups from Nook are still there after the rename.
+3. Browser test: load once, switch the network off, load again, start a round, sound plays.
+4. Browser test: a new version waits while a session runs and takes over at the next start.
+5. At 390 x 844 (ratio 3) and 360 x 800 (ratio 3) the house is turned by a quarter and fills the screen, at 844 x 390 it is upright. Every button is inside the screen and can be pressed where it is seen.
+
+**Tasks:**
+
+- [ ] (S) **New name.** Every text people see says Home Sweet Home, also file names of downloads and the window title. No visible title on the page, as before. Names inside the browser's storage and in backups (`nook`) stay, because changing them would lose entries.
+- [ ] (M) **Phones: the house lies sideways.** When a phone is held upright, the whole page is turned by a quarter, so that the house fills the screen and no extra sky and earth is added above and below. Held sideways it is upright. Buttons are at least 44 pixels high. No floating window on phones. Narrow windows on a computer stay as they are.
+- [ ] (S) **App icon.** The storybook house as an original pixel drawing, in all sizes that phones and computers ask for, also with room at the edges for round icons.
+- [ ] (M) **Installable and offline.** Web app manifest and a service worker written by hand, registered from the bundled code. The page comes from the network first, files with a hash in their name from the cache first. `sw.js` is never cached. Only files from our own address are stored. Updates wait until no session runs.
+- [ ] (S) **[WARGAME] Emergency brake.** A second, tested service worker that deletes all caches and removes itself.
+- [ ] (S) **Public build.** `spike.html` is not part of it.
+- [ ] (S) **Going online.** Only after your answers: where, and under which account. You create the account yourself.
+
+**Known about the name:** "Home Sweet Home" is an everyday phrase, so it is hard to protect and hard to find in a search. Check trademarks and domains before the public release.
+
+**Security checklist:**
+
+- [ ] The security policy does not get weaker (A05)
+- [ ] The service worker stores only our own files and never what you typed (A08)
+- [ ] No new package (A06)
+
+**Definition of Done:**
+
+- [ ] Test plan passes
+- [ ] You have seen it on your own phone and said yes
+- [ ] `docs/development_report.md` updated
 
 ### Phase 8: Two weeks of real use
 
@@ -499,20 +540,20 @@ Starts only if you decide so at the end of Phase 8.
 
 **Tasks:**
 
-- [ ] (S) Choose the final name. Check trademarks, domains and app stores first.
+- [ ] (S) Choose the final name. Check trademarks, domains and app stores first. _Chosen on 24 December: Home Sweet Home. The checks are still open._
 - [ ] (S) Put the code into a **private** GitHub repository, let `.github/workflows/check.yml` run for the first time, and fix what fails there. Before the first upload, list every tracked file and let the user look through the pictures in `docs/` and `archive/`, because uploaded history is hard to take back. The task is done when a green run on `main` is visible. You own the account.
 - [ ] (S) Publish to a private Cloudflare preview address with the headers from `config/security-headers.ts`, and check them with the existing browser test.
 - [ ] (M) First visit in three steps, told by the cat in the dialogue box: pick a sound, pick a rhythm, press Start.
-- [ ] (M) Make it installable and usable offline with a web app manifest and a service worker. Write the service worker by hand and register it from the bundled code, because the security policy blocks inline scripts. The page itself is fetched from the network first, files with a hash in their name come from the cache first, and `sw.js` is never cached. Updates wait until no session is running. With an address of its own, Nook can also be the page Chrome opens with.
+- [ ] (M) Make it installable and usable offline with a web app manifest and a service worker. Write the service worker by hand and register it from the bundled code, because the security policy blocks inline scripts. The page itself is fetched from the network first, files with a hash in their name come from the cache first, and `sw.js` is never cached. Updates wait until no session is running. With an address of its own, Nook can also be the page Chrome opens with. _Moved to Phase 7b._
 - [ ] (S) Moving your data: guide you from `localhost` to the new address with export and import. Compare the number of sessions, check-ins and sound tests on both sides. The old copy is deleted only by you, and only after the numbers match.
 - [ ] (M) Accessibility to WCAG 2.1 AA: contrast of all text on the pixel panels, keyboard, timer announcements for screen readers, a visible version of every sound cue.
-- [ ] (M) Phones: the house in portrait, bigger buttons, no floating window.
+- [ ] (M) Phones: the house in portrait, bigger buttons, no floating window. _Moved to Phase 7b: turned by a quarter._
 - [ ] (S) Write a plain privacy page, terms, a "not medical care" notice and credits. Get a legal review before launch.
 - [ ] (S) Check every crisis line in `src/ui/patterns/support.ts` on its official page again, by hand. Only a person who has read the pages changes the date in `checked`.
 - [ ] (S) Add a feedback link and a local error log that people can choose to send. No tracking scripts.
 - [ ] (S) Decide about passphrase encryption for notes, and about sync, from what testers say.
 - [ ] (M) Closed test with 10 to 20 people, including Firefox and Mac users, before opening it to everyone.
-- [ ] (S) **[WARGAME] Emergency brake for the offline version.** Keep a second, tested `sw.js` that deletes all caches and unregisters itself. Rehearse it in test step 3.
+- [ ] (S) **[WARGAME] Emergency brake for the offline version.** Keep a second, tested `sw.js` that deletes all caches and unregisters itself. Rehearse it in test step 3. _Moved to Phase 7b._
 - [ ] (S) **[WARGAME] Never go back below the data.** Write into `docs/development_report.md` which data version each release uses. A release is never replaced by one with a lower data version; a mistake is fixed with a newer release. Export says how many entries it could not read instead of leaving them out silently.
 - [ ] (S) **[WARGAME] Check the live address.** Switch off everything at Cloudflare that adds scripts (Web Analytics, Rocket Loader, email protection, bot challenges). Leave `spike.html` out of the public build. A browser test against the live address compares all headers with `config/security-headers.ts` and finds no policy errors and no request to another address.
 - [ ] (S) **[WARGAME] Old crisis lines stop a release.** The release check fails when `checked` in `src/ui/patterns/support.ts` is older than 90 days.
