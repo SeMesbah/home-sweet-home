@@ -1,9 +1,17 @@
 /**
- * Plays a real one-minute round in the installed Chrome with the tab hidden, using the real app.
- * Reports when the break began and whether everything fits in the floating window.
- * Usage: npm run build && npm run preview, then: node scripts/real-run.mjs [folder for the picture] [address] [--visible] [--reduced-motion]
- * It runs without showing a window unless --visible is given. The system's motion setting is
- * overridden, so that the animation is measured even where Windows has animations switched off.
+ * Measures what the real app costs in the installed Chrome, with rain chosen and a 1280 x 720 page.
+ * Three runs of 30 seconds, one after the other, about 2 minutes in all:
+ *   1. focus in the floating window while the tab is hidden
+ *   2. focus with the page visible
+ *   3. the page visible, from the first moment of a break
+ * Reports the processor share of one core (page, graphics, everything), pictures a second, the longest
+ * gap between two pictures, and whether everything fits in the floating window.
+ *
+ * Usage: npm run build && npm run preview, then:
+ *   node scripts/real-run.mjs [folder for the picture] [address] [--hidden] [--reduced-motion]
+ * It opens real browser windows unless --hidden is given, so warn the user first. The sound plays but
+ * is muted. The system's motion setting is overridden, so that the animation is measured even where
+ * Windows has animations switched off.
  */
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -11,7 +19,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const visible = process.argv.includes('--visible');
+const SECONDS = 30;
+const SIZE = { width: 1280, height: 720 };
+const hidden = process.argv.includes('--hidden');
 const given = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const folder = given.find((a) => !a.startsWith('http'));
 const address = new URL(given.find((a) => a.startsWith('http')) ?? 'http://localhost:4173/').href;
@@ -24,10 +34,12 @@ const child = spawn(
     `--user-data-dir=${profile}`,
     '--no-first-run',
     '--no-default-browser-check',
+    '--mute-audio',
+    `--window-size=${SIZE.width},${SIZE.height}`,
     process.argv.includes('--reduced-motion')
       ? '--force-prefers-reduced-motion'
       : '--force-prefers-no-reduced-motion',
-    ...(visible ? [] : ['--headless=new', '--mute-audio']),
+    ...(hidden ? ['--headless=new'] : []),
     address,
   ],
   { stdio: 'ignore' },
@@ -52,8 +64,9 @@ async function connect(url) {
       socket.send(JSON.stringify({ id, method, params }));
     });
 }
+const debug = (path, options) => fetch(`http://127.0.0.1:${port}/json${path}`, options);
 const targets = () =>
-  fetch(`http://127.0.0.1:${port}/json`)
+  debug('')
     .then((r) => r.json())
     .catch(() => []);
 
@@ -63,6 +76,7 @@ try {
     await sleep(500);
     page = (await targets()).find((t) => t.type === 'page' && t.url === address);
   }
+  if (!page) throw new Error(`Chrome did not open ${address}`);
   const send = await connect(page.webSocketDebuggerUrl);
   const run = async (expression) => {
     const { result } = await send('Runtime.evaluate', {
@@ -75,73 +89,117 @@ try {
       throw new Error(JSON.stringify(result.exceptionDetails.exception ?? result.exceptionDetails));
     return result.result.value;
   };
-  await sleep(1500);
-  await run(`(async () => {
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const type = (input, value) => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    };
-    [...document.querySelectorAll('input[name=rhythm]')][2].click();
-    await wait(200);
-    const [focus, rest] = document.querySelectorAll('.custom input');
-    type(focus, '1'); await wait(100); type(rest, '1'); await wait(100);
-    type(document.querySelector('input[type=range]'), '2'); await wait(100);
-  })()`);
-  await run(`window.startedAt = Date.now(); document.querySelector('button.primary').click()`);
-  await sleep(1500);
-  await run(`window.seen = []; {
-    const read = () => documentPictureInPicture.window?.document.querySelector('h2')?.textContent;
-    let last = read();
-    new MutationObserver(() => { const now = read(); if (now !== last) { last = now; seen.push([now, Date.now() - startedAt]); } })
-      .observe(documentPictureInPicture.window.document.body, { subtree: true, childList: true, characterData: true });
-  }`);
-  await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' });
-  const { webSocketDebuggerUrl } = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) =>
-    r.json(),
-  );
-  const browser = await connect(webSocketDebuggerUrl);
+  const browser = await connect((await (await debug('/version')).json()).webSocketDebuggerUrl);
+
+  /** Waits for something visible with exactly this text, then clicks it. */
+  const click = async (selector, label) => {
+    await run(`(async () => {
+      for (let i = 0; i < 100; i++) {
+        const found = [...document.querySelectorAll(${JSON.stringify(selector)})].find(
+          (e) => e.checkVisibility() && (${JSON.stringify(label ?? null)} === null ||
+            e.textContent.trim() === ${JSON.stringify(label ?? null)}));
+        if (found) return found.click();
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error('Not on the page: ' + ${JSON.stringify(`${selector} ${label ?? ''}`)});
+    })()`);
+    await sleep(200);
+  };
+  const tab = (name) => click('[role=tab]', name);
+  const uncheck = async () => {
+    if (await run(`document.querySelector('[role=tabpanel] input[type=checkbox]').checked`))
+      await click('[role=tabpanel] input[type=checkbox]');
+  };
+
+  await click('.corner button.settings');
+  // The page inside the window gets the asked size, where the screen is large enough for it.
+  const [innerWidth, innerHeight] = await run(`[innerWidth, innerHeight]`);
+  const { result: found } = await browser('Browser.getWindowForTarget', { targetId: page.id });
+  await browser('Browser.setWindowBounds', {
+    windowId: found.windowId,
+    bounds: {
+      width: found.bounds.width + SIZE.width - innerWidth,
+      height: found.bounds.height + SIZE.height - innerHeight,
+    },
+  });
+  await tab('Room');
+  await click('[role=tabpanel] label', 'Rain');
+  // A check-in comes by chance, and would make one run unlike the next.
+  await tab('Check-ins');
+  await uncheck();
+  await click('.corner button.settings');
+
   const cpu = async () => {
     const { result } = await browser('SystemInfo.getProcessInfo');
-    return Object.fromEntries(
-      [...new Set(result.processInfo.map((p) => p.type))].map((t) => [
-        t,
-        result.processInfo.filter((p) => p.type === t).reduce((sum, p) => sum + p.cpuTime, 0),
-      ]),
-    );
+    const sum = (type) =>
+      result.processInfo
+        .filter((p) => !type || p.type === type)
+        .reduce((all, p) => all + p.cpuTime, 0);
+    return { page: sum('renderer'), graphics: sum('GPU'), everything: sum() };
   };
-  // Pictures that differ from the one before, sampled every quarter of a second.
-  await run(`window.pictures = { taken: 0, changed: 0 }; {
-    const beat = new Worker(performance.getEntriesByType('resource').find((r) => r.name.includes('metronome.worker')).name, { type: 'module' });
-    let before;
-    beat.onmessage = () => {
-      const c = documentPictureInPicture.window?.document.querySelector('canvas');
-      const now = c?.toDataURL();
-      pictures.taken++;
-      if (now !== before) pictures.changed++;
-      before = now;
+
+  /** Counts the pictures drawn in the tab or the floating window, and watches the processor. */
+  const measure = async (host) => {
+    await run(`{
+      const w = ${host};
+      const proto = w.CanvasRenderingContext2D.prototype;
+      w.plain ??= proto.putImageData;
+      window.drawn = [];
+      proto.putImageData = function (...args) {
+        if (this.canvas.className === 'room') drawn.push(performance.now());
+        return w.plain.apply(this, args);
+      };
+      window.from = performance.now();
+    }`);
+    const before = await cpu();
+    const began = Date.now();
+    await sleep(SECONDS * 1000);
+    const after = await cpu();
+    const passed = (Date.now() - began) / 1000;
+    const pictures = await run(`(() => {
+      const times = [from, ...drawn, performance.now()];
+      let longest = 0;
+      for (let i = 1; i < times.length; i++) longest = Math.max(longest, times[i] - times[i - 1]);
+      return { aSecond: +(drawn.length / ((performance.now() - from) / 1000)).toFixed(1),
+        longestGapMs: Math.round(longest) };
+    })()`);
+    const share = (type) => `${(((after[type] - before[type]) / passed) * 100).toFixed(1)}%`;
+    return {
+      processorOfOneCore: {
+        page: share('page'),
+        graphics: share('graphics'),
+        everything: share('everything'),
+      },
+      picturesASecond: pictures.aSecond,
+      longestGapMs: pictures.longestGapMs,
+      tab: await run(`document.visibilityState`),
+      scene: await run(
+        `(${host}).document.querySelector('canvas.room')?.getAttribute('aria-label')?.split(',')[0]`,
+      ),
     };
-    setTimeout(() => beat.terminate(), 5000);
-  }`);
-  await sleep(12_000);
-  const from = await cpu();
-  await sleep(30_000);
-  const to = await cpu();
-  const load = Object.fromEntries(
-    Object.keys(to).map((t) => [
-      t,
-      `${(((to[t] - (from[t] ?? 0)) / 30) * 100).toFixed(1)}% of one core`,
-    ]),
-  );
-  await sleep(19_500);
-  const report = await run(`(() => {
-    const w = documentPictureInPicture.window, d = w.document.documentElement;
-    return { tab: document.visibilityState, pictures, title: document.title, changes: seen,
-      window: [w.innerWidth, w.innerHeight], content: [d.scrollWidth, d.scrollHeight],
-      font: w.document.fonts.check('20px "Jersey 15"') };
+  };
+
+  const report = {};
+
+  await click('button.primary');
+  await run(`(async () => {
+    for (let i = 0; i < 100 && !documentPictureInPicture.window?.document.querySelector('canvas.room'); i++)
+      await new Promise((r) => setTimeout(r, 100));
   })()`);
+  // A new tab in front hides the app's tab.
+  const other = await (await debug('/new?about:blank', { method: 'PUT' })).json();
+  await sleep(4000);
+  report.floatingFocusTabHidden = await measure('documentPictureInPicture.window');
+  Object.assign(
+    report.floatingFocusTabHidden,
+    await run(`(() => {
+      const w = documentPictureInPicture.window, d = w.document.documentElement;
+      return { window: [w.innerWidth, w.innerHeight], content: [d.scrollWidth, d.scrollHeight],
+        font: w.document.fonts.check('20px "Jersey 15"') };
+    })()`),
+  );
   const floating = (await targets()).find(
-    (t) => t.url === 'about:blank' && t.title !== 'about:blank' && t.id !== page.id,
+    (t) => t.url === 'about:blank' && t.id !== other.id && t.id !== page.id,
   );
   if (floating && folder) {
     const shot = await (
@@ -150,10 +208,28 @@ try {
     if (shot.result)
       await writeFile(join(folder, 'floating-real.png'), Buffer.from(shot.result.data, 'base64'));
   }
-  report.graphics = await run(
+
+  await debug(`/close/${other.id}`);
+  await send('Page.bringToFront');
+  await run(`documentPictureInPicture.window?.close()`);
+  await click('.corner button.menu');
+  await click('[role=dialog] button', 'End session');
+  await click('.corner button.settings');
+  await tab('Alerts');
+  await uncheck();
+  await click('.corner button.settings');
+
+  await click('button.primary');
+  await sleep(4000);
+  report.pageFocus = await measure('window');
+  await click('.timerbar button', 'Rest now');
+  report.pageFromBreakStart = await measure('window');
+
+  report.page = await run(`({ size: [innerWidth, innerHeight], pixelRatio: devicePixelRatio })`);
+  report.graphicsCard = await run(
     `(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g?.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : null; })()`,
   );
-  console.log(JSON.stringify({ ...report, load }, null, 2));
+  console.log(JSON.stringify(report, null, 2));
   await send('Browser.close');
 } finally {
   child.kill();

@@ -38,7 +38,13 @@ async function check(page: Page) {
       corner: [...document.querySelectorAll('.corner button')].map(box),
       // Whatever MENU and SETTINGS must stay clear of: the clock and, when one is open, the card.
       covered: [bar, ...document.querySelectorAll('.above > *')].map(box),
-      buttons: [...document.querySelectorAll('.timerbar button')].map(box),
+      // Every button that can be reached without a panel, and the clock itself.
+      buttons: [
+        ...document.querySelectorAll('.corner button, .timerbar button, .above button'),
+        ...document.querySelectorAll('[role=timer]'),
+      ]
+        .filter((e) => e.checkVisibility())
+        .map(box),
       text: [...document.querySelectorAll('.timerbar :is(button, h2, p)')].map((e) =>
         parseFloat(getComputedStyle(e).fontSize),
       ),
@@ -70,7 +76,7 @@ async function check(page: Page) {
     }
   }
   expect(found.buttons.length).toBeGreaterThan(0);
-  for (const element of [bar, ...found.corner, ...found.buttons]) {
+  for (const element of [bar, ...found.buttons]) {
     expect(element.left).toBeGreaterThanOrEqual(0);
     expect(element.top).toBeGreaterThanOrEqual(0);
     expect(element.right).toBeLessThanOrEqual(size.width);

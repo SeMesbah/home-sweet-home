@@ -283,3 +283,27 @@ test('in a long break the menu offers calm in two ways', async ({ page }) => {
   await choose(page, 'Support');
   await expect(page.getByRole('heading', { name: 'If things feel too heavy' })).toBeVisible();
 });
+
+test('a change that cannot be saved is said, and stays said until OK', async ({ page }) => {
+  // The database can still be read, but refuses everything that is written.
+  await page.addInitScript(() => {
+    const refuse = () => {
+      throw new DOMException('No room.', 'QuotaExceededError');
+    };
+    IDBObjectStore.prototype.put = refuse;
+    IDBObjectStore.prototype.add = refuse;
+  });
+  await page.clock.install({ time: new Date(2026, 0, 15, 9) });
+  await page.goto('/');
+  const message = page.getByRole('status').filter({ hasText: 'could not be saved' });
+  await expect(button(page, 'Start focus')).toBeVisible();
+  await expect(message).toHaveCount(0);
+  await openSettings(page, 'Rhythm');
+  await page.getByText('50 / 10', { exact: true }).click();
+  await expect(message).toBeVisible();
+  await closePanel(page);
+  await page.clock.fastForward('10:00');
+  await expect(message).toBeVisible();
+  await message.getByRole('button', { name: 'OK' }).click();
+  await expect(message).toHaveCount(0);
+});

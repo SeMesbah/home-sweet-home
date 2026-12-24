@@ -1,5 +1,5 @@
 /** The box in which the cat asks, the large panels, and the things in the house. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { viewFor } from '../../src/scene/view.ts';
 import { HALL } from '../../src/ui/game/houseData.ts';
 import { choose, withoutFloatingWindow } from './panels.ts';
@@ -43,6 +43,33 @@ test('a question takes no focus, arrows only move, and Esc does not close it', a
   await expect(heading).toHaveText('How anxious do you feel?');
   await page.keyboard.press('Enter');
   await expect(heading).toHaveText('How much energy do you have?');
+});
+
+test('a whole check-in can be logged with the keyboard alone', async ({ page }) => {
+  await inBreak(page);
+  const heading = card(page).getByRole('heading');
+  const reach = async (target: Locator) => {
+    for (let i = 0; i < 40; i++) {
+      if (await target.evaluate((e) => e === document.activeElement)) return;
+      await page.keyboard.press('Tab');
+    }
+    throw new Error('The Tab key never got there.');
+  };
+  const inCard = (name: string) => card(page).getByRole('button', { name, exact: true });
+  for (const [question, answer] of [
+    ['How anxious do you feel?', '4'],
+    ['How much energy do you have?', '3'],
+    ['How did you sleep last night?', '5'],
+  ] as const) {
+    await expect(heading).toHaveText(question);
+    await reach(inCard(answer));
+    await page.keyboard.press('Enter');
+  }
+  await reach(card(page).getByRole('textbox'));
+  await page.keyboard.type('by keys');
+  await reach(inCard('Done'));
+  await page.keyboard.press('Enter');
+  await expect(card(page)).toHaveCount(0);
 });
 
 test('Support opens over a question, and the question is still there', async ({ page }) => {

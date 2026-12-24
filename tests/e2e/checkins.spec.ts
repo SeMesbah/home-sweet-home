@@ -177,6 +177,19 @@ test('the breathing can be left with one tap, from the start screen too', async 
   await expect(button(page, 'Start focus')).toBeVisible();
 });
 
+test('Support is one click away while breathing, and the breathing is still there afterwards', async ({
+  page,
+}) => {
+  await open(page);
+  await button(page, 'I’m anxious now').click();
+  await expect(main(page).getByText('Breathe in through your nose')).toBeVisible();
+  await button(page, 'Support').click();
+  await expect(page.getByRole('dialog', { name: 'Support' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Support' })).toBeHidden();
+  await expect(button(page, 'I’m done')).toBeVisible();
+});
+
 test('long breaks offer to breathe', async ({ page }) => {
   await begin(page, 1);
   for (let round = 1; round < 4; round++) {
@@ -273,12 +286,29 @@ const small = (page: Page) => page.frameLocator('#floating');
 const floating = (page: Page) => small(page).locator('.floating');
 const tap = (page: Page, name: string) =>
   small(page).getByRole('button', { name, exact: true }).click();
+/** Nothing scrolls, and every button, field and clock lies completely inside the small window. */
 const fits = (page: Page) =>
-  floating(page).evaluate((room) =>
-    [room.ownerDocument.documentElement, room].every(
+  floating(page).evaluate((room) => {
+    const { documentElement, defaultView } = room.ownerDocument;
+    if (!defaultView) return false;
+    const still = [documentElement, room].every(
       (e) => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth,
-    ),
-  );
+    );
+    const controls = [...room.querySelectorAll('button, input, textarea, [role=timer]')];
+    const inside = controls
+      .filter((e) => e.checkVisibility())
+      .every((e) => {
+        const { left, top, right, bottom } = e.getBoundingClientRect();
+        // Half a pixel is rounding.
+        return (
+          left >= -0.5 &&
+          top >= -0.5 &&
+          right <= defaultView.innerWidth + 0.5 &&
+          bottom <= defaultView.innerHeight + 0.5
+        );
+      });
+    return still && inside;
+  });
 
 test('the check-in works in the floating window without scrolling or taking focus', async ({
   page,
@@ -340,6 +370,8 @@ async function pictures(page: Page) {
 
 test('the room stands still until it is told to move', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // A fixed hour, so that no dawn or sunset changes the sky while the pictures are compared.
+  await page.clock.install({ time: new Date(2026, 0, 15, 9) });
   await page.goto('/');
   const menu = await openMenu(page);
   const line = menu.getByText('Your computer asks for less movement');
@@ -363,6 +395,7 @@ test('the floating window offers the same, without scrolling', async ({ page }) 
   await page.goto('/');
   await button(page, 'Start focus').click();
   await expect(floating(page)).toContainText('asks for less movement');
+  await expect(small(page).getByRole('slider')).toBeVisible();
   expect(await fits(page)).toBe(true);
   await tap(page, 'Let it move');
   await expect(floating(page)).not.toContainText('asks for less movement');

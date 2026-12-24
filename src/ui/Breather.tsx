@@ -104,6 +104,7 @@ export function Breather(props: {
   flow: Flow;
   host: Window;
   calm: boolean;
+  onSupport: () => void;
 }) {
   const { nook, state, flow } = props;
   const w = nook.wellbeing;
@@ -146,6 +147,8 @@ export function Breather(props: {
             {flow.logId && <button onClick={w.rateAgain}>{text.log.rerate}</button>}
           </>
         )}
+        {/* MENU is away meanwhile, and whoever breathes because of fear should not have to look for it. */}
+        <button onClick={props.onSupport}>{text.supportShort}</button>
         <button onClick={w.leaveBreather}>{text.breathe.close}</button>
       </div>
     </section>
