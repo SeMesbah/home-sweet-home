@@ -2,7 +2,9 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'dist-public', 'node_modules', 'archive'] },
+  {
+    ignores: ['dist', 'dist-public', 'node_modules', 'archive', 'tools', 'apps/*/{build,bin,obj}'],
+  },
   ...tseslint.configs.strict,
   reactHooks.configs.flat.recommended,
   {
