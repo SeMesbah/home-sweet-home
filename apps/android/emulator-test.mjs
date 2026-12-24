@@ -31,8 +31,9 @@ const say = (text) => note(`ok  ${text}`);
 /** Shown beside the run on GitHub, readable without signing in. */
 const onGitHub = (kind, text) => {
   if (!process.env.GITHUB_ACTIONS) return;
-  const line = text.replaceAll('%', '%25').replaceAll('\r', '').replaceAll('\n', '%0A');
-  console.log(`::${kind} title=Android app::${line}`);
+  // GitHub drops long messages and some with special characters.
+  const plain = text.replace(/[^\w .,:=()/-]+/g, ' ').slice(0, 600);
+  console.log(`\n::${kind} title=Android app::${plain}`);
 };
 
 async function until(what, test, seconds = 30) {
@@ -281,9 +282,12 @@ try {
   const crashes = shell('logcat -d -b crash');
   ok(!crashes.includes(PACKAGE), crashes);
   await device.close();
-  onGitHub('notice', said.join('\n'));
+  for (const line of said.slice(-10)) onGitHub('notice', line);
 } catch (error) {
   picture('failed');
+  for (const line of said.slice(-9)) onGitHub('notice', line);
+  onGitHub('error', `${error.message} ${error.cause?.message ?? ''}`);
+  onGitHub('warning', error.stack.split('\n').slice(-6).join(' '));
   console.log(shell('logcat -d -t 400'));
   throw error;
 }
