@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { inApp, tellApp } from '../../app/host';
 import type { Nook } from '../../app/nook';
 import {
   backupIsDue,
@@ -13,6 +14,7 @@ import { patternsText } from '../strings.patterns';
 const t = patternsText.data;
 
 function download(name: string, type: string, content: string) {
+  if (inApp()) return tellApp({ type: 'save', name, mime: type, content });
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;

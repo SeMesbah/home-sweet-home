@@ -458,6 +458,35 @@ Your wish of 24 December 2026: "make the name home sweet home and make it an off
 - [ ] You have seen it on your own phone and said yes
 - [ ] `docs/development_report.md` updated
 
+### Phase 7c: Apps for Windows, Android and Mac
+
+Your wish of 24 December 2026: "can you make it an app instead?", then both Windows and Android, "make a mac os version", all of it on GitHub.
+
+**Goal:** Home Sweet Home runs as a program of its own on Windows, on an Android phone and on a Mac, without a browser, a server or the internet.
+
+**How:** Each app is a small window written for its system that shows the files of `npm run build:public`. The house itself is written once. `src/app/host.ts` lists everything the page tells an app: what runs now, an alert, a file to save. The tools come from Microsoft, Google and Apple directly, with no app framework.
+
+**Tasks:**
+
+- [x] (S) **The bridge.** `src/app/host.ts`, silent in a browser.
+- [ ] (M) **Windows** in `apps/windows`: .NET and WebView2, icon, alerts, saving a backup, floating window.
+- [ ] (L) **Android** in `apps/android`: Android's WebView. A session keeps sound and timer running with the screen off, shown as a quiet notification. The signing key never goes into git.
+- [ ] (M) **Mac** in `apps/mac`: Swift and WKWebView. It can only be built on a Mac, so GitHub builds it.
+- [ ] (S) **On GitHub**, private, without anybody named as co-author and without private details.
+
+**Security checklist:**
+
+- [ ] The apps ask for no internet permission where the system allows that, and open links in the real browser (A05)
+- [ ] The page keeps its security policy inside the apps (A05)
+- [ ] No key, password or email address in git (A02)
+
+**Known limits:** Without a paid certificate, Windows and macOS warn before the first start. Entries stay in each app, a backup moves them.
+
+**Definition of Done:**
+
+- [ ] One round with sound runs in each app, and its backup opens in another one
+- [ ] You have started each app that you want to use yourself
+
 ### Phase 8: Two weeks of real use
 
 **Goal:** Find out whether Nook really helps you before anyone else gets it.

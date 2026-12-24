@@ -5,6 +5,7 @@ import './game/game.css';
 import './patterns/patterns.css';
 import './game/dialogue.css';
 import { createRoot } from 'react-dom/client';
+import { followSession, inApp } from '../app/host';
 import { createNook } from '../app/nook';
 import { startOffline } from '../app/offline';
 import { App } from './App';
@@ -20,8 +21,10 @@ nook.subscribe(() => {
     timer.phase === 'idle' ? text.appName : `${clock(remainingSeconds)} ${text.phase[timer.phase]}`;
 });
 
-// Only in a build: the development server changes its files all the time.
-if (import.meta.env.PROD) startOffline(nook);
+followSession(nook.subscribe, () => nook.getState().view.timer);
+
+// Only in a build: the development server changes its files all the time. The apps bring all files.
+if (import.meta.env.PROD && !inApp()) startOffline(nook);
 
 const root = document.getElementById('root');
 if (root)

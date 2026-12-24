@@ -10,3 +10,8 @@ listening
 home-sweet-home-backup-*
 home-sweet-home-check-ins-*
 dist-public
+tools
+apps/*/build
+apps/windows/bin
+apps/windows/obj
+*.keystore
