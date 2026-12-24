@@ -53,7 +53,13 @@ jobs:
           adb shell input keyevent 82
       - name: Try the app
         timeout-minutes: 8
-        run: node apps/android/emulator-test.mjs
+        # Lines of the phone's own log begin with a date. The rest then stands beside the run.
+        run: |
+          set -o pipefail
+          node apps/android/emulator-test.mjs 2>&1 | tee "$RUNNER_TEMP/try.log" || {
+            echo "::error title=Output::$(grep -vE '^[0-9]{2}-[0-9]{2} |^::' "$RUNNER_TEMP/try.log" | cut -c1-400 | tail -n 60 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+            exit 1
+          }
       - if: failure()
         run: tail -n 100 "$RUNNER_TEMP/emulator.log" || true
       - if: always()
