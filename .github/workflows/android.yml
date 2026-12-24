@@ -57,7 +57,7 @@ jobs:
         run: |
           set -o pipefail
           node apps/android/emulator-test.mjs 2>&1 | tee "$RUNNER_TEMP/try.log" || {
-            echo "::error title=Output::$(grep -vE '^[0-9]{2}-[0-9]{2} |^::' "$RUNNER_TEMP/try.log" | cut -c1-400 | tail -n 60 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+            bash apps/android/tools/show.sh "$RUNNER_TEMP/try.log"
             exit 1
           }
       - if: failure()

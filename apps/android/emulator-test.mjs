@@ -284,12 +284,6 @@ try {
   onGitHub('notice', said.join('\n'));
 } catch (error) {
   picture('failed');
-  const log = shell('logcat -d -t 400');
-  console.log(log);
-  const ours = log
-    .split('\n')
-    .filter((line) => /homesweethome|chromium|AndroidRuntime/i.test(line));
-  const why = `${error.stack}\n${error.cause ?? ''}`;
-  onGitHub('error', [...said, why, ...ours.slice(-15)].join('\n').slice(0, 6000));
+  console.log(shell('logcat -d -t 400'));
   throw error;
 }
