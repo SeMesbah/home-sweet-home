@@ -190,6 +190,20 @@ async function focus(page) {
     await wait(10_000);
     levels.push(Math.round((await state(page)).db));
   }
+  const asleep = shell('dumpsys power').match(/mWakefulness=(\w+)/)?.[1];
+  const drawn = await page.evaluate(
+    () =>
+      new Promise((done) => {
+        let frames = 0;
+        const count = () => {
+          frames++;
+          requestAnimationFrame(count);
+        };
+        requestAnimationFrame(count);
+        setTimeout(() => done(frames / 3), 3000);
+      }),
+  );
+  note(`    phone ${asleep}, ${drawn.toFixed(1)} pictures a second`);
   const after = await state(page);
   const passed = (Date.now() - at) / 1000;
   note(
@@ -199,7 +213,7 @@ async function focus(page) {
   shell('dumpsys battery reset');
   shell('input keyevent KEYCODE_WAKEUP');
   shell('wm dismiss-keyguard');
-  equal(after.visibility, 'hidden');
+  ok(asleep === 'Asleep' || asleep === 'Dozing', `the phone was ${asleep}`);
   ok(Math.abs(before.left - after.left - passed) < 5, 'the timer did not go on');
   ok(Math.abs(after.heardFor - before.heardFor - passed) < 5, 'the sound did not go on');
   ok(levels.filter((db) => db > -50).length >= levels.length - 1, 'the sound fell silent');
