@@ -65,11 +65,19 @@ const turn = (rotation) => {
 let device;
 async function open() {
   shell(`am start -W -n ${PACKAGE}/.MainActivity`);
-  const view = await device.webView({ pkg: PACKAGE }, { timeout: 60_000 });
-  const page = await view.page();
-  page.setDefaultTimeout(30_000);
-  await page.getByRole('main').waitFor();
-  return page;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const view = await device.webView({ pkg: PACKAGE }, { timeout: 60_000 });
+      const page = await view.page();
+      page.setDefaultTimeout(30_000);
+      await page.getByRole('main').waitFor();
+      return page;
+    } catch (error) {
+      // Playwright offers the window of an app that was stopped for a moment longer.
+      if (attempt === 6 || !error.message.includes('has been closed')) throw error;
+      await wait(2000);
+    }
+  }
 }
 
 /** The same measurement as in tests/e2e/listen.ts. */
@@ -273,9 +281,10 @@ async function comeBack(page) {
   say('end of the session');
 }
 
-const isRoot = /restarting|already/.test(adb('root').toString());
+adb('root');
 await wait(3000);
 adb('wait-for-device');
+const isRoot = shell('id -u') === '0';
 shell('logcat -c');
 adb('install', '-r', apkFile(true));
 shell(`pm clear ${PACKAGE}`);
