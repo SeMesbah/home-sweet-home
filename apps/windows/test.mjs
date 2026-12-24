@@ -276,6 +276,8 @@ try {
   expect(log().some((line) => line.startsWith('outside http:'))).toBe(false);
   expect(browser.contexts()[0].pages()).toHaveLength(1);
   ok('links go to the real browser (https and tel only), the window goes nowhere else');
+  // The refusal is noted before the browser has given the page up, and a reload in between fails.
+  await sleep(1000);
   await page.reload();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Break');
 
