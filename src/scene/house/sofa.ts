@@ -1,4 +1,4 @@
-/** Red sofa and rug. The seat is 11 above the feet line. */
+/** Red sofa and rug. The seat is 13 above the feet line, so feet rest on the back of the rug. */
 
 import type { Picture } from '../pixels/picture';
 import { box, brass, O, pick, ROOMS, rr, shadow, SOFA, wine, type Colours5 } from './base';

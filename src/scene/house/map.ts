@@ -223,7 +223,6 @@ export const PLACES = {
   atticShelf: at('attic', attic.places.shelf.x, 'back'),
   atticBooks: at('attic', 188, 'back'),
   telescope: at('attic', 190, 'right'),
-  besideTelescope: at('attic', 222, 'left'),
   roundWindow: at('attic', attic.places.roundWindow.x, 'back'),
   atticCushion: at('attic', attic.places.readingCushion.x, 'front'),
   // for the cat alone

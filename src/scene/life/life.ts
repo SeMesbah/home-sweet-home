@@ -11,6 +11,7 @@ import {
   isTrip,
   named,
   OLD_GAME,
+  TELESCOPE,
   type Activity,
   type DayPart,
   type Step,
@@ -67,8 +68,7 @@ const KETTLE_PATIENCE = 15;
 const KETTLE_AFTER = 40;
 const CUP_GONE = 900;
 /** A break begins with the next of these, so that all are seen; without the timer they come too. */
-export const FEATURED = ['tea-for-you', 'slow-dance', OLD_GAME, 'telescope-for-two'];
-const GAMES = ACTIVITIES.filter((a) => a.theme === OLD_GAME);
+export const FEATURED = ['tea-for-you', 'slow-dance', OLD_GAME, TELESCOPE];
 /** Where a person would stand over the cat's bowls. */
 const BY_THE_BOWLS = ['counter', 'mugs', 'feeding'];
 
@@ -139,7 +139,8 @@ export function createLife(seed: number): Life {
   let cook: Person | undefined;
   let kettleUntil = 0;
   let featured = Math.floor(random() * FEATURED.length);
-  let lastGame: Activity | undefined;
+  /** The version of a featured scene that came last. */
+  const lastOf = new Map<string, Activity>();
 
   const catBusyAt = (...places: string[]) => uses(scene.cat.plan.steps, ...places);
 
@@ -183,14 +184,18 @@ export function createLife(seed: number): Life {
   };
 
   /** Another one than last time, so that the other is not always at the same thing. */
-  function nextGame(): Activity {
-    const others = GAMES.filter((a) => a !== lastGame);
-    return (lastGame = others[Math.floor(random() * others.length)] as Activity);
+  function nextOf(name: string): Activity {
+    const others = ACTIVITIES.filter(
+      (a) => a.name.startsWith(`${name}-and-`) && a !== lastOf.get(name),
+    );
+    const next = others[Math.floor(random() * others.length)] as Activity;
+    lastOf.set(name, next);
+    return next;
   }
 
   function featuredScene() {
     const name = FEATURED[featured++ % FEATURED.length] as string;
-    const activity = name === OLD_GAME ? nextGame() : named(name);
+    const activity = name === OLD_GAME || name === TELESCOPE ? nextOf(name) : named(name);
     people.note(activity);
     start(activity);
   }

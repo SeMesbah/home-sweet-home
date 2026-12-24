@@ -66,29 +66,27 @@ const HER_LEANS = [
   'oYYhhYyyttttyyyhdoo....',
   'oYyyhYyyttttyyvhdyvo...',
 ];
-const COSY_TOP = 18;
+const COSY_TOP = 19;
+/** It lies on the seat and over the knees. Shins and shoes stay in sight, so that both clearly sit. */
 const REST_COSY = [
-  '...................................oo...',
   '..................................oLMo..',
-  '.....oo..........................oLLLMo.',
   '....oLMo.........................oMLMMo.',
-  '...oLLMMo.......................oMMMMMMo',
   '..oLLMMmMm.........mm...........mmMMMMmo',
   '.oWWWMMmMMmmmmmmmmmTTmmmmmmmmmmmMmMWWWwo',
-  '.oTTTWwWWWWWWWWTTTTtTTTTTWWWWWWWWWwTTTto',
-  'oTTTTTtTTTTTTTTTTTTwwTTTTTTTTTTTTTtTTTtw',
+  'oTTTTWwWWWWWWWWTTTTtTTTTTWWWWWWWWWwTTTto',
   'oWWWWtTTTTTtTTTWWWWMmWWWWTTTtTTTTTTwWWwm',
   '.oMMMWWWWWWwWWWMMMMmmMMMMWWWwWWWWWWMMmmo',
-  '..WMMMMMwoWmMMMMwoWowoWMMMMMwoWMMMMMMmW.',
-  '...owoWo...owoWo.......owoWo...owoWowo..',
+  '..owoWowoWoWowoWowoWowoWowoWowoWowoWowo.',
 ];
+/** The upper rows, which rise with a breath. */
+const COSY_FOLDS = 3;
 export const HIS_REST = [
   ...HIM_SITS.slice(0, 22),
   '.orkkkkkkkKkkkkkkkkko.',
   '..orkkkkkkkkkkkkkkko..',
   '..orkkkkkkkkkkkkkkko..',
-  ...Array<string>(4).fill('.'.repeat(22)),
-  ...HIM_SITS.slice(29),
+  '.'.repeat(22),
+  ...HIM_SITS.slice(26),
 ];
 const HER_MUG = [
   '....oooo....',
@@ -213,7 +211,7 @@ export function layersOf(pose: Pose, frame: Partial<PoseFrame>): PoseLayer[] {
   if (pose === 'rest') {
     add(HIS_REST, HIM, HIS);
     add(
-      HER_SITS.map((row, i) => (i < 26 ? '.'.repeat(20) : row)),
+      HER_SITS.map((row, i) => (i < 22 ? '.'.repeat(20) : row)),
       HER,
       HERS,
     );
@@ -230,7 +228,7 @@ export function layersOf(pose: Pose, frame: Partial<PoseFrame>): PoseLayer[] {
   if (blinkHim) add(EYES_SHUT, HIM, BLINK_HIM);
   if (pose === 'rest') {
     add(REST_COSY, COSY, [0, COSY_TOP]);
-    if (breath) add(REST_COSY.slice(0, 6), COSY, [0, COSY_TOP - 1]);
+    if (breath) add(REST_COSY.slice(0, COSY_FOLDS), COSY, [0, COSY_TOP - 1]);
     add(sipHer ? HER_MUG_UP : HER_MUG, COSY, sipHer ? [8, 17] : [8, 20]);
     add(sipHim ? HIS_MUG_UP : HIS_MUG, COSY, sipHim ? [23, 14] : [23, 19]);
   }

@@ -207,6 +207,28 @@ const GAMES: Activity[] = [
   game('sky', [step('railRight', 'lean', [50, 90])]),
 ];
 
+/**
+ * One looks through the telescope, the other is busy elsewhere and never waits for a turn. Then
+ * both look at the sky from the round window.
+ */
+export const TELESCOPE = 'telescope';
+const together = step('roundWindow', 'stand', [30, 50], { pair: 'stargaze' });
+const stars = (name: string, meanwhile: Step[]) =>
+  both(
+    `${TELESCOPE}-and-${name}`,
+    [step('telescope', 'telescope', [30, 45]), together],
+    [...meanwhile, together],
+    { weight: 0.75, swap: true, theme: 'stars' },
+  );
+const STARS: Activity[] = [
+  stars('a-book', [step('atticCushion', 'sitFloor', [30, 45], { carry: 'book', hold: 'book' })]),
+  stars('flowers', [
+    step('flowers', 'water', [12, 18], { carry: 'wateringCan', hold: 'wateringCan' }),
+  ]),
+  stars('soup', [step('counter', 'pour', [15, 25])]),
+  stars('the-fire', [step('fire', 'crouch', [6, 10], { carry: 'log', hold: 'log' })]),
+];
+
 /** Together. The last step of each is where they stay for a while. */
 const TOGETHER: Activity[] = [
   // she pours: coming from the kitchen she reaches her side of the two without walking past him
@@ -273,20 +295,7 @@ const TOGETHER: Activity[] = [
     { weight: 3 },
   ),
   ...GAMES,
-  both(
-    'telescope-for-two',
-    [
-      step('telescope', 'telescope', [18, 25], { meet: true }),
-      step('besideTelescope', 'wave', 4, { meet: true }),
-      step('roundWindow', 'stand', [25, 40], { pair: 'stargaze' }),
-    ],
-    [
-      step('besideTelescope', 'stand', [18, 25], { meet: true }),
-      step('telescope', 'telescope', 4, { meet: true }),
-      step('roundWindow', 'stand', [25, 40], { pair: 'stargaze' }),
-    ],
-    { weight: 3, swap: true, theme: 'stars' },
-  ),
+  ...STARS,
   both(
     'stars-from-the-balcony',
     [step('railMiddle', 'lean', [45, 80], { pair: 'stargaze' })],

@@ -94,7 +94,7 @@ export const wingTop = (x: number): number =>
 
 /** Fire, flue and chimney share one middle line. */
 export const FIRE_X = 162;
-export const SOFA = { x: 216, w: 68, seat: 197 };
+export const SOFA = { x: 216, w: 68, seat: 195 };
 /** Beside the sofa's right arm, so that the legs of the readers stay free. The cat has a cushion on it. */
 export const COFFEE_TABLE = { x: 253, w: 43, top: 192, cushion: { x: 281, top: 190 } };
 

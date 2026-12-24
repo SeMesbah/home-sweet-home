@@ -387,18 +387,23 @@ for (const [preset, turns] of [
       .toBeGreaterThan(200);
     await button(page, 'Start focus').click();
     await button(page, 'Rest now').click();
-    // The light takes a moment to change. Soon after, somebody may walk up to the gramophone.
+    // The light takes a moment to change.
     await page.waitForTimeout(2500);
-    const first = await record(page);
-    let most = 0;
-    for (let i = 0; i < 8; i++) {
-      await page.waitForTimeout(250);
-      const now = await record(page);
-      most = Math.max(most, ...now.map((v, j) => Math.abs(v - (first[j] ?? 0))));
-    }
+    /** How far a colour moves within two seconds. */
+    const moves = async () => {
+      const first = await record(page);
+      let most = 0;
+      for (let i = 0; i < 8; i++) {
+        await page.waitForTimeout(250);
+        const now = await record(page);
+        most = Math.max(most, ...now.map((v, j) => Math.abs(v - (first[j] ?? 0))));
+      }
+      return most;
+    };
     // The flickering light moves a colour by a step or two; the gleams on the record far more.
-    if (turns) expect(most).toBeGreaterThan(20);
-    else expect(most).toBeLessThan(10);
+    if (turns) expect(await moves()).toBeGreaterThan(20);
+    // Somebody may walk past in front of it. A record that turns would never be still this long.
+    else await expect.poll(moves, { timeout: 18_000 }).toBeLessThan(10);
   });
 }
 

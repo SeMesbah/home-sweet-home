@@ -77,6 +77,11 @@ function faults({ her, him, cups, pair }: LifePicture): string[] {
   const other = player === her ? him : her;
   if (player && !['walk', 'climb'].includes(other.pose) && other.feetY === player.feetY)
     if (Math.abs(other.x - player.x) < 30) found.push(`${other.pose} beside the one who plays`);
+  // nobody waits for a turn at the telescope
+  const gazer = [her, him].find((one) => one.pose === 'telescope');
+  const idler = gazer === her ? him : her;
+  if (gazer && !['walk', 'climb'].includes(idler.pose) && idler.feetY === gazer.feetY)
+    if (Math.abs(idler.x - gazer.x) < 40) found.push(`${idler.pose} beside the telescope`);
   if (new Set(cups.map((c) => c.who)).size !== cups.length) found.push('two cups in one hand');
   for (const cup of cups) {
     if (cup.where === 'hand' && !pair && (cup.who === 'her' ? her : him).hold !== 'mug')
@@ -129,7 +134,8 @@ function simulate(seed: number, startHour: number, hours = 8): Seen {
         walking[id] = pose === 'walk' || pose === 'climb' ? walking[id] + 1 : 0;
         if (walking[id] === 90) say(`${id} walks for ever`);
 
-        const here = (feetY === 208 || feetY === 205 || feetY === 197) && x >= 131 && x < 349;
+        const here =
+          (feetY === 208 || feetY === 205 || feetY === PLACES.sofaHer.seat) && x >= 131 && x < 349;
         // The cat on the table or the keyboard is still where it was.
         const hall = id === 'cat' ? here || (x >= 131 && x < 349 && feetY > 150) : here;
         if (mood === 'focus' && inHall[id] && !hall && pose !== 'jump' && name !== 'kettle') {

@@ -116,9 +116,9 @@ export function drawHotSteam(
 export const STEAM_AT = {
   tableHis: { x: 257, y: 187, lean: 0 },
   tableHers: { x: 266, y: 187, lean: 0 },
-  restHer: { x: 210, y: 197, lean: -5 },
-  restHis: { x: 225, y: 196, lean: 6 },
-  idleHer: { x: 206, y: 198, lean: -6 },
+  restHer: { x: 210, y: 195, lean: -5 },
+  restHis: { x: 225, y: 194, lean: 6 },
+  idleHer: { x: 206, y: 196, lean: -6 },
   kettle: { x: 81, y: 125, lean: 0 },
 };
 
