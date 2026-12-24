@@ -31,11 +31,14 @@ const mix = <P extends string>(presets: readonly [P, ...P[]]) =>
     levels: z.object({
       noise: level,
       rain: level,
+      // New sounds are off in settings from before.
+      snow: level.catch(0),
       fire: level,
       stream: level,
       birds: level,
       music: level,
       beats: level.catch(0),
+      jazz: level.catch(0),
     }),
     pulse: z.boolean(),
   });

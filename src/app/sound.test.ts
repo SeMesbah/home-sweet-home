@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PRESETS, IDLE, pause, start } from '../core/timer/timer';
 import { REST_PRESETS, type RestPreset } from '../audio/mix';
 import { DEFAULT_SETTINGS, type Settings } from '../data/db';
-import { lateNightHeard, mixFor, musicHeard, rainHeard, soundNow } from './sound';
+import { lateNightHeard, mixFor, musicHeard, soundNow, weatherHeard } from './sound';
 
 describe('which sound plays', () => {
   const focus = start(PRESETS.classic, 0).state;
@@ -34,11 +34,15 @@ describe('which sound plays', () => {
       ...DEFAULT_SETTINGS,
       breakMix: { preset: 'lateNight', ...REST_PRESETS.lateNight },
     };
-    for (const heard of [lateNightHeard, musicHeard, rainHeard]) {
+    for (const heard of [lateNightHeard, musicHeard]) {
       expect(heard(night, 'rest', false)).toBe(true);
       expect(heard(night, 'rest', true)).toBe(false);
       expect(heard(night, null, false)).toBe(false);
     }
+    expect(weatherHeard(night, 'rest', false)).toBe('rain');
+    expect(weatherHeard(night, 'rest', true)).toBe(null);
+    expect(weatherHeard(night, 'focus', false, 'quietSnow')).toBe('snow');
+    expect(weatherHeard(night, 'focus', false, 'quietHum')).toBe(null);
     expect(lateNightHeard(night, 'focus', false)).toBe(false);
     expect(lateNightHeard(night, 'focus', false, 'lateNight')).toBe(true);
     // A mix of one's own is not the preset, however alike they are.

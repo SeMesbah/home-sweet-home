@@ -29,6 +29,7 @@ export const INSTRUMENTS: Record<Instrument, Voice> = {
   bass: { low: 35, high: 55, every: 4, touches: 1, seconds: 2.6 },
   pad: { low: 46, high: 76, every: 6, touches: 1, seconds: 8, held: true },
   strings: { low: 38, high: 68, every: 6, touches: 1, seconds: 8, held: true },
+  upright: { low: 28, high: 52, every: 4, touches: 3, seconds: 2.4 },
 };
 
 /** The sounds of one instrument, first by touch and then by pitch. */
@@ -47,7 +48,13 @@ export function soundFor({ instrument, midi, touch }: Pick<Note, 'instrument' | 
 }
 
 /** Adds a sine that dies away, by recurrence: many times faster than sin and exp for each sample. */
-function ring(out: Samples, hertz: number, level: number, seconds: number, sampleRate: number) {
+export function ring(
+  out: Samples,
+  hertz: number,
+  level: number,
+  seconds: number,
+  sampleRate: number,
+) {
   const step = (2 * Math.PI * hertz) / sampleRate;
   const shrink = Math.exp(-1 / (seconds * sampleRate));
   const turn = 2 * shrink * Math.cos(step);
@@ -154,6 +161,22 @@ const STRIKES: Record<Exclude<Instrument, 'pad' | 'strings'>, Strike> = {
     ring(out, hertz * 2, 0.34, 0.6, sampleRate);
     ring(out, hertz * 3, 0.09, 0.28, sampleRate);
     return 0.016;
+  },
+  /** A double bass, plucked with the side of the finger. */
+  upright(out, hertz, touch, sampleRate, seed) {
+    const random = seededRandom(seed);
+    for (let n = 1; n <= 12 && hertz * n < 1500; n++) {
+      const plucked = Math.abs(Math.sin(Math.PI * n * (0.23 - 0.05 * touch))) + 0.04;
+      const wood = 1 + 0.9 * Math.exp(-(((hertz * n - 105) / 45) ** 2));
+      const level = (plucked * wood * (0.85 + 0.3 * random())) / n ** (1.35 - 0.3 * touch);
+      const decay = (0.7 * (60 / hertz) ** 0.25) / n ** 0.55;
+      const stretched = hertz * n * Math.sqrt(1 + 0.00012 * n * n);
+      ring(out, stretched, level, decay, sampleRate);
+      // The overtones open up a moment after the pluck, which makes the tone speak.
+      if (n > 2) ring(out, stretched, -0.5 * level, 0.03, sampleRate);
+    }
+    knock(out, sampleRate, seed, 0.1 + 0.12 * touch, 420);
+    return 0.013 - 0.004 * touch;
   },
 };
 

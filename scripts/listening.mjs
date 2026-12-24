@@ -22,7 +22,17 @@ const BEFORE = 'dd6db2c';
 const BEFORE_SECONDS = 60;
 const AFTER_SECONDS = 180;
 
-const nothing = { noise: 0, rain: 0, fire: 0, stream: 0, birds: 0, music: 0, beats: 0 };
+const nothing = {
+  noise: 0,
+  rain: 0,
+  snow: 0,
+  fire: 0,
+  stream: 0,
+  birds: 0,
+  music: 0,
+  beats: 0,
+  jazz: 0,
+};
 const alone = (levels, { rainKind = 'rainRoof', fireKind = 'fire' } = {}) => ({
   noise: 'brown',
   rainKind,
@@ -167,6 +177,8 @@ try {
           sound: { mood, mix },
         });
   files.push(
+    { name: 'alone-jazz', sound: { mood: 'focus', mix: alone({ jazz: 1 }) } },
+    { name: 'alone-snow', sound: { mood: 'focus', mix: alone({ snow: 1 }) } },
     { name: 'alone-beats', sound: { mood: 'focus', mix: alone({ beats: 1 }) } },
     { name: 'alone-fire-small-hearth', sound: { mood: 'focus', mix: alone({ fire: 1 }) } },
     {

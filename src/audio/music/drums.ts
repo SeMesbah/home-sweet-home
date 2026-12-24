@@ -4,15 +4,19 @@ import { highpass, lowpass } from '../filters';
 import type { StereoLoops } from '../noise';
 import { envelope, filtered, whiteNoise, type Samples } from './grain';
 import { between, type Random } from './harmony';
+import { ring } from './instruments';
 
 export const DRUMS = ['kick', 'brush', 'swish', 'hat', 'tick'] as const;
 export type Drum = (typeof DRUMS)[number];
+/** What the light jazz plays instead: a kit of its own, so that nobody else has to load it. */
+export const BRUSHES = ['stir', 'tap', 'ride'] as const;
+export type Brush = (typeof BRUSHES)[number];
 /** So many slightly different strokes are prepared of each drum. */
 export const TAKES = 8;
-export type DrumKit = Record<Drum, Samples[]>;
+export type DrumKit = Partial<Record<Drum | Brush, Samples[]>>;
 
 export interface Hit {
-  drum: Drum;
+  drum: Drum | Brush;
   take: number;
   /** Seconds after the start of the bar. */
   offset: number;
@@ -104,6 +108,62 @@ const STROKES: Record<Drum, (sampleRate: number, random: Random) => Samples> = {
     }),
 };
 
+const BRUSH_STROKES: Record<Brush, (sampleRate: number, random: Random) => Samples> = {
+  /** Half a circle on the skin. Each runs into the next, so the swish never quite stops. */
+  stir: (sampleRate, random) =>
+    puff(sampleRate, random, {
+      seconds: between(random, 1.35, 1.6),
+      low: between(random, 450, 700),
+      high: between(random, 2000, 2700),
+      attack: between(random, 0.42, 0.6),
+      fall: between(random, 0.24, 0.34),
+    }),
+  /** The wires of a brush do not land all at once. */
+  tap(sampleRate, random) {
+    const out = new Float32Array(Math.round(0.26 * sampleRate));
+    for (let wires = 0; wires < 3; wires++) {
+      const part = puff(sampleRate, random, {
+        seconds: 0.2,
+        low: between(random, 600, 1000),
+        high: between(random, 2600, 3600),
+        attack: 0.008,
+        fall: between(random, 0.022, 0.045),
+      });
+      const start = Math.round(wires * between(random, 0.004, 0.011) * sampleRate);
+      part.forEach((v, i) => (out[start + i] = (out[start + i] as number) + v * 0.5 ** wires));
+    }
+    const skin = new Float32Array(out.length);
+    ring(skin, between(random, 165, 195), 0.1, 0.05, sampleRate);
+    return out.map((v, i) => v + (skin[i] as number) * Math.min(1, i / (0.008 * sampleRate)));
+  },
+  /** A cymbal touched by a brush: a crowd of high tones that belong to no key. */
+  ride(sampleRate, random) {
+    const out = new Float32Array(Math.round(1.5 * sampleRate));
+    for (let tone = 0; tone < 40; tone++)
+      ring(out, 900 * 5.5 ** random(), 0.3 + random(), between(random, 0.08, 0.36), sampleRate);
+    const wires = puff(sampleRate, random, { seconds: 0.12, low: 2500, high: 4500, attack: 0.006, fall: 0.02 }); // prettier-ignore
+    wires.forEach((v, i) => (out[i] = (out[i] as number) + 5 * v));
+    const rise = 0.007 * sampleRate;
+    let most = 0;
+    for (let i = 0; i < out.length; i++) {
+      out[i] = (out[i] as number) * envelope(i, out.length, rise, sampleRate);
+      most = Math.max(most, Math.abs(out[i] as number));
+    }
+    return out.map((v) => v / most);
+  },
+};
+
+export function brushKit(sampleRate: number): DrumKit {
+  return Object.fromEntries(
+    BRUSHES.map((brush, b) => [
+      brush,
+      Array.from({ length: TAKES }, (_, take) =>
+        BRUSH_STROKES[brush](sampleRate, seededRandom(1000 + b * 100 + take + 1)),
+      ),
+    ]),
+  );
+}
+
 export function drumKit(sampleRate: number): DrumKit {
   return Object.fromEntries(
     DRUMS.map((drum, d) => [
@@ -112,16 +172,15 @@ export function drumKit(sampleRate: number): DrumKit {
         STROKES[drum](sampleRate, seededRandom(d * 100 + take + 1)),
       ),
     ]),
-  ) as DrumKit;
+  );
 }
 
 /** One bar of drums as a single sound, so that a whole bar costs no more than one note. */
 export function drumBar(kit: DrumKit, { hits }: DrumBar, sampleRate: number): StereoLoops {
-  const strokes = hits.map((hit) => ({
-    ...hit,
-    sound: kit[hit.drum][hit.take] as Samples,
-    start: Math.round(hit.offset * sampleRate),
-  }));
+  const strokes = hits.flatMap((hit) => {
+    const sound = kit[hit.drum]?.[hit.take];
+    return sound ? [{ ...hit, sound, start: Math.round(hit.offset * sampleRate) }] : [];
+  });
   const length = 1 + strokes.reduce((most, s) => Math.max(most, s.start + s.sound.length), 0);
   const left = new Float32Array(length);
   const right = new Float32Array(length);

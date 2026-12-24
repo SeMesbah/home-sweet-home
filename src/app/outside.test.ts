@@ -11,7 +11,7 @@ function hoursOf(month: number) {
   for (let year = 2026; year < 2030; year++)
     for (let day = 1; day <= 28; day++)
       for (let hour = 0; hour < 24; hour++)
-        seen.push(outsideAt(auto, new Date(year, month - 1, day, hour), false).weather);
+        seen.push(outsideAt(auto, new Date(year, month - 1, day, hour), null).weather);
   return seen;
 }
 const share = (seen: string[], weather: string) =>
@@ -29,13 +29,13 @@ describe('the time of day', () => {
     [at(6, 21, 30), 'sunset'],
     [at(6, 23), 'night'],
   ])('follows the clock: %s is %s', (now, time) => {
-    expect(outsideAt(auto, now, false).time).toBe(time);
+    expect(outsideAt(auto, now, null).time).toBe(time);
   });
 
   it('has shorter days in winter', () => {
     const daylight = (month: number) =>
       Array.from({ length: 24 * 4 }, (_, quarter) => at(month, 0, quarter * 15)).filter(
-        (now) => outsideAt(auto, now, false).time === 'day',
+        (now) => outsideAt(auto, now, null).time === 'day',
       ).length;
     expect(daylight(12)).toBeLessThan(daylight(3));
     expect(daylight(3)).toBeLessThan(daylight(6));
@@ -43,19 +43,19 @@ describe('the time of day', () => {
 
   it('is what was chosen, at any hour', () => {
     for (const timeOfDay of ['day', 'sunset', 'night'] as const)
-      expect(outsideAt({ ...auto, timeOfDay }, at(1, 3), false).time).toBe(timeOfDay);
+      expect(outsideAt({ ...auto, timeOfDay }, at(1, 3), null).time).toBe(timeOfDay);
   });
 });
 
 describe('the weather', () => {
   it('is the same for the same moment', () => {
-    expect(outsideAt(auto, at(5, 11, 20), false)).toEqual(outsideAt(auto, at(5, 11, 20), false));
+    expect(outsideAt(auto, at(5, 11, 20), null)).toEqual(outsideAt(auto, at(5, 11, 20), null));
   });
 
   it('stays for at least the 2 to 3 hours of its stretch', () => {
     for (let day = 1; day <= 28; day++) {
       const hours = Array.from({ length: 24 }, (_, h) => at(1, h, 30, day));
-      const weather = hours.map((now) => outsideAt(auto, now, false).weather);
+      const weather = hours.map((now) => outsideAt(auto, now, null).weather);
       for (const [from, to] of [
         [0, 3],
         [3, 5],
@@ -79,13 +79,15 @@ describe('the weather', () => {
     }
   });
 
-  it('rains while the rain sound is heard, also in snow months', () => {
-    for (let day = 1; day <= 28; day++)
-      expect(outsideAt(auto, at(1, 12, 0, day), true).weather).toBe('rain');
+  it('rains or snows along with the sound that is heard, in any month', () => {
+    for (let day = 1; day <= 28; day++) {
+      expect(outsideAt(auto, at(1, 12, 0, day), 'rain').weather).toBe('rain');
+      expect(outsideAt(auto, at(7, 12, 0, day), 'snow').weather).toBe('snow');
+    }
   });
 
   it('is what was chosen, whatever can be heard', () => {
     for (const weather of ['clear', 'rain', 'snow'] as const)
-      expect(outsideAt({ ...auto, weather }, at(7, 12), true).weather).toBe(weather);
+      expect(outsideAt({ ...auto, weather }, at(7, 12), 'rain').weather).toBe(weather);
   });
 });

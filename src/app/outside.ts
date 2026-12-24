@@ -49,14 +49,14 @@ function changingWeather(now: Date): Weather {
   return drawn < odds.snow + odds.rain ? 'rain' : 'clear';
 }
 
-/** A chosen time or weather always wins. Changing weather follows the rain sound while it plays. */
+/** A chosen time or weather always wins. Changing weather follows the sound of rain or snow while it plays. */
 export function outsideAt(
   { timeOfDay, weather }: Pick<Settings, 'timeOfDay' | 'weather'>,
   now: Date,
-  rainHeard: boolean,
+  heard: 'rain' | 'snow' | null,
 ): Outside {
   return {
     time: timeOfDay === 'clock' ? timeByClock(now) : timeOfDay,
-    weather: weather !== 'changing' ? weather : rainHeard ? 'rain' : changingWeather(now),
+    weather: weather !== 'changing' ? weather : (heard ?? changingWeather(now)),
   };
 }

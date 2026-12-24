@@ -188,6 +188,7 @@ const SOUNDS: [string, { mood: Mood; mix: Mix }][] = [
       ] as const,
   ),
   ['beats alone', { mood: 'focus', mix: mixOf({ beats: 1 }) }],
+  ['snow alone', { mood: 'focus', mix: mixOf({ snow: 1 }) }],
   [
     'music with the focus pulse',
     { mood: 'focus', mix: { ...FOCUS_PRESETS.musicOnly, pulse: true } },
@@ -195,13 +196,15 @@ const SOUNDS: [string, { mood: Mood; mix: Mix }][] = [
 ].map(([name, sound]) => [name, sound] as [string, { mood: Mood; mix: Mix }]);
 
 for (const [name, sound] of SOUNDS) {
-  test(`${name}: -23 LUFS, safe peaks and no clicks`, async ({ page }) => {
+  // Only the quiet snow is meant to be softer than everything else.
+  const target = name.startsWith('quietSnow') ? -28 : -23;
+  test(`${name}: ${target} LUFS, safe peaks and no clicks`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('/spike.html');
     const result = await page.evaluate((s) => window.measureSound(s, 150), sound);
     test.info().annotations.push({ type: 'measured', description: JSON.stringify(result) });
     console.log(name, result.lufs.toFixed(2), result.peakDb.toFixed(1), result.clicks);
-    expect(Math.abs(result.lufs + 23)).toBeLessThan(1);
+    expect(Math.abs(result.lufs - target)).toBeLessThan(1);
     expect(result.peakDb).toBeLessThan(-3);
     // Sharp drops of rain look like clicks to the counter: up to 6 a minute on each side, in 150 s.
     // Where two pieces meet, nature.test.ts allows none.
@@ -213,6 +216,7 @@ const PIECES = [
   ['focus', { mood: 'focus', mix: mixOf({ music: 1 }) }],
   ['rest', { mood: 'rest', mix: mixOf({ music: 1 }) }],
   ['beats', { mood: 'rest', mix: mixOf({ beats: 1 }) }],
+  ['jazz', { mood: 'rest', mix: mixOf({ jazz: 1 }) }],
 ] as const satisfies [string, { mood: Mood; mix: Mix }][];
 
 for (const [name, sound] of PIECES) {

@@ -1,4 +1,5 @@
-export type Instrument = 'piano' | 'guitar' | 'vibes' | 'keys' | 'bass' | 'pad' | 'strings';
+export type Instrument =
+  'piano' | 'guitar' | 'vibes' | 'keys' | 'bass' | 'pad' | 'strings' | 'upright';
 
 export interface Note {
   /** Seconds on the music clock. */

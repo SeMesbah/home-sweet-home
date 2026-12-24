@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FOCUS_PRESETS, layerGains, mixOf, REST_PRESETS, type Mix, type Mood } from './mix';
 import { createMixer } from './mixer';
-import { DRUMS, TAKES } from './music/drums';
+import { BRUSHES, DRUMS, TAKES } from './music/drums';
 import { INSTRUMENT_RATE, INSTRUMENTS } from './music/instruments';
 import { PIECE, rateOf } from './nature';
 import { NOISE_PIECE } from './noise';
@@ -78,7 +78,12 @@ const make = <T extends SynthResult>(request: SynthRequest): Promise<T> => {
     if (request.make === 'nature') return [silent(PIECE.hop + PIECE.overlap, rateOf(request.kind))];
     if (request.make === 'room') return silent(2.6, request.sampleRate);
     if (request.make === 'drums')
-      return Object.fromEntries(DRUMS.map((d) => [d, Array(TAKES).fill(new Float32Array(8))]));
+      return Object.fromEntries(
+        (request.kit === 'brushes' ? BRUSHES : DRUMS).map((d) => [
+          d,
+          Array(TAKES).fill(new Float32Array(8)),
+        ]),
+      );
     const { low, high, every, touches, seconds } = INSTRUMENTS[request.instrument];
     const note = silent(seconds, INSTRUMENT_RATE).left;
     return Array.from({ length: touches }, () => Array((high - low) / every + 1).fill(note));
@@ -109,7 +114,16 @@ describe('a long day', () => {
     const mixer = createMixer(audio, new FakeNode() as unknown as AudioNode, { seed: 1, make });
     // Everything at once, which only a mix of one's own can ask for.
     const busy: Mix = {
-      ...mixOf({ noise: 0.5, rain: 0.5, fire: 0.5, stream: 0.5, birds: 0.5, music: 1, beats: 1 }),
+      ...mixOf({
+        noise: 0.5,
+        rain: 0.5,
+        fire: 0.5,
+        stream: 0.5,
+        birds: 0.5,
+        music: 1,
+        beats: 1,
+        jazz: 1,
+      }),
       pulse: true,
     };
     const rounds: [Mood, Mix, number][] = [
@@ -145,7 +159,8 @@ describe('a long day', () => {
     });
     expect(startsOf(INSTRUMENTS.piano.seconds)).toBeGreaterThan(2000);
     expect(startsOf(PIECE.hop + PIECE.overlap)).toBeGreaterThan(500);
-    expect(Math.max(...most)).toBeLessThan(250);
+    // Music, beats and jazz all at once, which no preset does.
+    expect(Math.max(...most)).toBeLessThan(300);
     expect(most[3]).toBeLessThanOrEqual((most[0] ?? 0) * 1.3);
 
     await mixer.set(layerGains(null, 'focus'), false, 1);

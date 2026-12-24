@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useRef, useState, useSyncExternalStore } f
 import { createPortal } from 'react-dom';
 import type { Nook, NookState } from '../app/nook';
 import { outsideAt } from '../app/outside';
-import { lateNightHeard, musicHeard, rainHeard, soundNow } from '../app/sound';
+import { lateNightHeard, musicHeard, soundNow, weatherHeard } from '../app/sound';
 import { breathAt } from '../checkins/breathing';
 import type { Mood } from '../scene/mood';
 import type { View } from '../scene/view';
@@ -185,7 +185,7 @@ export function App({ nook }: { nook: Nook }) {
     outside: outsideAt(
       state.settings,
       new Date(),
-      rainHeard(state.settings, playing, state.soundWaiting, state.testRound?.preset),
+      weatherHeard(state.settings, playing, state.soundWaiting, state.testRound?.preset),
     ),
     music: musicHeard(state.settings, playing, state.soundWaiting, state.testRound?.preset),
     lateNight: lateNightHeard(state.settings, playing, state.soundWaiting, state.testRound?.preset),

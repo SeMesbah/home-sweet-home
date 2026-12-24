@@ -34,9 +34,13 @@ function heard(...channels: Channel[]) {
 }
 
 /** Whether music can be heard: the gramophone plays along only then. */
-export const musicHeard = heard('music', 'beats');
-/** Whether the rain can be heard: with changing weather it then rains around the house too. */
-export const rainHeard = heard('rain');
+export const musicHeard = heard('music', 'beats', 'jazz');
+const rainHeard = heard('rain');
+const snowHeard = heard('snow');
+
+/** The weather that can be heard: with changing weather it is like that around the house too. */
+export const weatherHeard = (...now: Parameters<typeof rainHeard>): 'rain' | 'snow' | null =>
+  rainHeard(...now) ? 'rain' : snowHeard(...now) ? 'snow' : null;
 
 /** Whether the preset "Late night" can be heard: the house is then darker and the couple sleepier. */
 export function lateNightHeard(

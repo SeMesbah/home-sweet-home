@@ -6,11 +6,12 @@ const power = (gains: ReturnType<typeof layerGains>) =>
   LAYERS.reduce((sum, id) => sum + gains[id] ** 2, 0);
 
 describe('mix', () => {
-  it('gives every preset but silence the same total power', () => {
+  it('gives every preset the same total power, but for silence and the quiet snow', () => {
+    const quiet: Record<string, number> = { silence: 0, quietSnow: 0.75 ** 4 };
     for (const [name, mix] of Object.entries(FOCUS_PRESETS))
-      expect(power(layerGains(mix, 'focus'))).toBeCloseTo(name === 'silence' ? 0 : 1, 6);
+      expect(power(layerGains(mix, 'focus'))).toBeCloseTo(quiet[name] ?? 1, 6);
     for (const [name, mix] of Object.entries(REST_PRESETS))
-      expect(power(layerGains(mix, 'rest'))).toBeCloseTo(name === 'silence' ? 0 : 1, 6);
+      expect(power(layerGains(mix, 'rest'))).toBeCloseTo(quiet[name] ?? 1, 6);
   });
 
   it('never gets louder than one layer, and a low mix stays low', () => {

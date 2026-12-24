@@ -3,6 +3,7 @@ import { createPlayer } from './music/player';
 import { focusComposer } from './music/focus';
 import { INSTRUMENT_RATE, type Bank } from './music/instruments';
 import type { DrumKit } from './music/drums';
+import { jazzComposer } from './music/jazz';
 import { beatComposer } from './music/lofi';
 import type { Instrument } from './music/note';
 import type { Score } from './music/player';
@@ -14,12 +15,12 @@ import { LAYERS, type LayerGains, type LayerId } from './mix';
 import { NOISE_PIECE, type StereoLoops } from './noise';
 import { synthesizeInWorker, type SynthRequest, type SynthResult } from './synth';
 
-type MusicId = 'focusMusic' | 'restMusic' | 'beats';
+type MusicId = 'focusMusic' | 'restMusic' | 'beats' | 'jazz';
 
 interface Music {
   score: (seed: number) => Score;
   instruments: readonly Instrument[];
-  drums?: true;
+  drums?: 'sticks' | 'brushes';
   /** Brings it up or down to the loudness of the other layers. Set by measurement. */
   trim: number;
   /** Focus music is kept dullest, so that nothing in it calls for attention. */
@@ -49,10 +50,19 @@ const MUSIC: Record<MusicId, Music> = {
   beats: {
     score: beatComposer,
     instruments: ['keys', 'guitar', 'vibes', 'bass', 'pad'],
-    drums: true,
+    drums: 'sticks',
     trim: 0.935,
     ceiling: 4500,
     room: 0.22,
+    ahead: 3,
+  },
+  jazz: {
+    score: jazzComposer,
+    instruments: ['piano', 'vibes', 'guitar', 'upright'],
+    drums: 'brushes',
+    trim: 0.967,
+    ceiling: 4800,
+    room: 0.28,
     ahead: 3,
   },
 };
@@ -103,7 +113,8 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
         pitches.map((samples) => toBuffer(context, [samples], INSTRUMENT_RATE)),
       ),
     );
-  const drums = () => once('drums', () => make<DrumKit>({ make: 'drums' }));
+  const drums = (kit: NonNullable<Music['drums']>) =>
+    once(kit, () => make<DrumKit>({ make: 'drums', kit }));
   const roomSound = () =>
     once('room', async () => {
       const { sampleRate } = context;
@@ -115,7 +126,7 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
     const { score, instruments, trim, ceiling, room: roomLevel, drums: drummed, ahead } = MUSIC[id];
     const [echo, kit, ...banks] = await Promise.all([
       roomSound(),
-      drummed && drums(),
+      drummed && drums(drummed),
       ...instruments.map(instrument),
     ]);
     const notes = Object.fromEntries(instruments.map((name, i) => [name, banks[i]]));
@@ -188,7 +199,7 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
   }
 
   const build = (id: LayerId) =>
-    id === 'focusMusic' || id === 'restMusic' || id === 'beats' ? music(id) : loops(id);
+    id in MUSIC ? music(id as MusicId) : loops(id as Exclude<LayerId, MusicId>);
 
   function ramp(voice: Voice, level: number, seconds: number) {
     const now = context.currentTime;

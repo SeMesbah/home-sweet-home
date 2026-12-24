@@ -1,7 +1,17 @@
 /** What a mix is made of, the ready-made presets, and how slider levels become gains. */
 import type { NoiseKind } from './noise';
 
-export const CHANNELS = ['noise', 'rain', 'fire', 'stream', 'birds', 'music', 'beats'] as const;
+export const CHANNELS = [
+  'noise',
+  'rain',
+  'snow',
+  'fire',
+  'stream',
+  'birds',
+  'music',
+  'beats',
+  'jazz',
+] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /** The kinds of rain. Each is a layer of its own, like the kinds of noise. */
@@ -35,14 +45,18 @@ export const FOCUS_PRESET_IDS = [
   'quietHum',
   'musicOnly',
   'lofiBeats',
+  'lightJazz',
   'lateNight',
+  'quietSnow',
   'silence',
 ] as const;
 export const REST_PRESET_IDS = [
   'birdsStream',
   'firesideMusic',
   'lofiBeats',
+  'lightJazz',
   'lateNight',
+  'quietSnow',
   'silence',
 ] as const;
 export type FocusPreset = (typeof FOCUS_PRESET_IDS)[number];
@@ -61,10 +75,24 @@ export function mixOf(
     noise,
     rainKind,
     fireKind,
-    levels: { noise: 0, rain: 0, fire: 0, stream: 0, birds: 0, music: 0, beats: 0, ...levels },
+    levels: {
+      noise: 0,
+      rain: 0,
+      snow: 0,
+      fire: 0,
+      stream: 0,
+      birds: 0,
+      music: 0,
+      beats: 0,
+      jazz: 0,
+      ...levels,
+    },
     pulse: false,
   };
 }
+
+/** Quieter than every other preset, because stillness is what falling snow sounds like. */
+const QUIET_SNOW = mixOf({ snow: 0.75 });
 
 export const FOCUS_PRESETS: Record<FocusPreset, Mix> = {
   rainyLibrary: mixOf({ rain: 0.9, fire: 0.45, music: 0.75 }),
@@ -72,11 +100,13 @@ export const FOCUS_PRESETS: Record<FocusPreset, Mix> = {
   quietHum: mixOf({ noise: 1 }),
   musicOnly: mixOf({ music: 1 }),
   lofiBeats: mixOf({ beats: 1 }),
+  lightJazz: mixOf({ jazz: 1 }),
   // Beats in front, soft rain and embers behind them.
   lateNight: mixOf(
     { beats: 1, rain: 0.5, fire: 0.6 },
     { rainKind: 'rainSteady', fireKind: 'embers' },
   ),
+  quietSnow: QUIET_SNOW,
   silence: mixOf({}),
 };
 
@@ -84,10 +114,12 @@ export const REST_PRESETS: Record<RestPreset, Mix> = {
   birdsStream: mixOf({ stream: 1, birds: 0.65 }),
   firesideMusic: mixOf({ fire: 0.75, music: 0.92 }),
   lofiBeats: mixOf({ beats: 1 }),
+  lightJazz: mixOf({ jazz: 1 }),
   lateNight: mixOf(
     { beats: 0.95, rain: 0.5, fire: 0.75 },
     { rainKind: 'rainSteady', fireKind: 'embers' },
   ),
+  quietSnow: QUIET_SNOW,
   silence: mixOf({}),
 };
 
@@ -98,6 +130,7 @@ export const LAYERS = [
   'rainRoof',
   'rainGarden',
   'rainSteady',
+  'snow',
   'fire',
   'fireBig',
   'embers',
@@ -106,6 +139,7 @@ export const LAYERS = [
   'focusMusic',
   'restMusic',
   'beats',
+  'jazz',
 ] as const;
 export type LayerId = (typeof LAYERS)[number];
 export type LayerGains = Record<LayerId, number>;
@@ -120,11 +154,13 @@ export function layerGains(mix: Mix | null, mood: Mood): LayerGains {
   const { levels } = mix;
   gains[mix.noise] = levels.noise ** 2;
   gains[mix.rainKind] = levels.rain ** 2;
+  gains.snow = levels.snow ** 2;
   gains[mix.fireKind] = levels.fire ** 2;
   gains.stream = levels.stream ** 2;
   gains.birds = levels.birds ** 2;
   gains[mood === 'focus' ? 'focusMusic' : 'restMusic'] = levels.music ** 2;
   gains.beats = levels.beats ** 2;
+  gains.jazz = levels.jazz ** 2;
   const power = LAYERS.reduce((sum, id) => sum + gains[id] ** 2, 0);
   if (power > 1) for (const id of LAYERS) gains[id] /= Math.sqrt(power);
   return gains;

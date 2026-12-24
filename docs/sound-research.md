@@ -33,3 +33,22 @@ The first endless rain followed the row about ringing bubbles too closely. Every
 The new rain has no tones at all. A drop is a very short, uneven burst of noise. Faint drops far away are many and dull, clear ones nearby are few. Three kinds: on the roof, in the garden, and steady far away. The user heard one minute of each and kept all three.
 
 Learned: numbers can show that tones are gone, but only listening shows whether it sounds like rain. Let the user hear a short sample before a sound is built in.
+
+## Falling snow
+
+Wish of 24 December 2026: "that quietness and peacefulness of it". Falling snow itself is hardly heard, so the sound is mostly what the snow leaves over: still, muffled air.
+
+- Almost everything lies below 850 Hz. Hardly anything is bright, because fresh snow swallows sound.
+- A breath of wind swells by about 5 dB over many seconds and moves between bands of noise. It has no tone, so it cannot whistle.
+- Flakes are soft puffs far below the wind. Every minute or two a branch lets go of its snow.
+- The ready-made "Quiet snow" plays 5 dB below the other sounds on purpose.
+
+## Light jazz
+
+Wish of 24 December 2026: "also add a light jazz". A quiet evening trio of piano, double bass and brushes, 92 to 100 beats a minute, swinging about two to one.
+
+- `changes.ts` writes songs: a key, a form such as AABA, chords, and an idea for each part. Every chorus gets slightly different harmony, and the last bars lead into the next song.
+- `walking.ts` thinks of a few ways through each bar and takes the smoothest one that has been played least.
+- `jazz.ts` holds the melody, the left hand and the brushes. In one hour a figure of four notes returns 4 to 7 times.
+- The brushes are a kit of their own, so nobody else has to load them.
+- No study is known to us that says anything about light jazz and focus, so the app claims nothing.

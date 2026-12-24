@@ -47,7 +47,9 @@ export const text = {
     quietHum: 'Quiet hum',
     musicOnly: 'Music only',
     lofiBeats: 'Lo-fi beats',
+    lightJazz: 'Light jazz',
     lateNight: 'Late night',
+    quietSnow: 'Quiet snow',
     birdsStream: 'Birds and stream',
     firesideMusic: 'Fireside music',
     silence: 'Silence',
@@ -59,7 +61,9 @@ export const text = {
     quietHum: 'Deep brown noise. Popular, but not yet tested in studies.',
     musicOnly: 'Sparse, wordless music with nothing under it.',
     lofiBeats: 'Slow, mellow beats with warm chords, and nothing under them.',
+    lightJazz: 'A quiet evening trio: soft piano, double bass and brushes.',
     lateNight: 'Mellow beats, with faraway rain and glowing embers behind them.',
+    quietSnow: 'Falling snow, muffled and very still. Softer than the other sounds on purpose.',
     birdsStream: 'Studies have linked birdsong to feeling calmer.',
     firesideMusic:
       'Slow, warm music by the fire. Studies have linked calm music to feeling calmer.',
@@ -70,11 +74,13 @@ export const text = {
   channels: {
     noise: 'Noise',
     rain: 'Rain',
+    snow: 'Snow',
     fire: 'Fireplace',
     stream: 'Stream',
     birds: 'Birds',
     music: 'Music',
     beats: 'Beats',
+    jazz: 'Jazz',
   },
   rainKind: 'Kind of rain',
   rainKinds: {
@@ -133,7 +139,7 @@ export const text = {
   weather: 'Weather',
   weathers: { changing: 'Changes by itself', clear: 'Sunny', rain: 'Rain', snow: 'Snow' },
   weatherNote:
-    'Made up on this device, not fetched from the internet. With “Changes by itself” it rains while the rain sound plays.',
+    'Made up on this device, not fetched from the internet. With “Changes by itself” it rains or snows along with the rain or snow sound.',
   anxiousNow: 'I’m anxious now',
   things: {
     gramophone: 'Gramophone: sound',
