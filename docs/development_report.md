@@ -264,6 +264,22 @@ Drawing is close to the plan's limit of 5 to 8. A run with a visible window fail
 
 **Not checked yet:** a real phone (above all iPhone: keyboard, sliders, notch), a really installed window, trademarks and web addresses for the name. Nothing is online.
 
+## 24 December 2026: Phase 7c, apps for Windows, Android and Mac
+
+**What works**
+
+- All three show the public build in a window of their own, without a browser, a server or the internet. `src/app/host.ts` is the only link between page and app.
+- Windows: `node apps/windows/build.mjs` and `test.mjs`, 16 checks on this computer, among them a round of two minutes with the window minimised, the floating window, a backup and a restart.
+- Mac: built and tested by GitHub (`mac.yml`), for Apple and Intel processors, from macOS 13.3. No floating window, because Apple's web view has none.
+- Android: tested by GitHub on an emulated phone (`android.yml`). 90 seconds in the deepest sleep with the screen off: timer exact, sound even, nothing drawn. Also unplugged headphones, a phone call, and Android closing the app in the middle of a session.
+- The project is public at github.com/SeMesbah/home-sweet-home.
+
+**Must never change:** the addresses inside the apps (`https://homesweethome.example`, `https://home-sweet-home.invalid`, `homesweethome://localhost`), because entries belong to them, and the Android key in `tools/signing`, because without it no update can be installed. The key is not on GitHub.
+
+**Also fixed:** choosing a noise, rain or fire far down the sound list pulled the whole layer over the house upward. The invisible radio buttons lay far below the panel, and the browser scrolled to them.
+
+**Not checked yet:** a real phone, a real Mac with a person in front of it, the save window on Windows, 30 minutes of Late night, Edge and Firefox.
+
 The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.
 
 Still open from earlier phases: the listening check (now Phase 7), a full workday, Windows Do Not Disturb and the two-week trial (now Phase 8).

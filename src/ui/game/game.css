@@ -2,7 +2,8 @@
 .home {
   position: relative;
   height: 100%;
-  overflow: hidden;
+  /* Not `hidden`: that can still be scrolled, by a browser that brings a focused control into view. */
+  overflow: clip;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -545,8 +546,14 @@
   align-items: center;
   gap: 8px;
 }
+.choices label {
+  position: relative;
+}
+/* Right behind its label, so that the browser scrolls to the label when it gets the focus. */
 .choices input {
   position: absolute;
+  inset: 0;
+  margin: 0;
   opacity: 0;
   pointer-events: none;
 }

@@ -469,16 +469,16 @@ Your wish of 24 December 2026: "can you make it an app instead?", then both Wind
 **Tasks:**
 
 - [x] (S) **The bridge.** `src/app/host.ts`, silent in a browser.
-- [ ] (M) **Windows** in `apps/windows`: .NET and WebView2, icon, alerts, saving a backup, floating window.
-- [ ] (L) **Android** in `apps/android`: Android's WebView. A session keeps sound and timer running with the screen off, shown as a quiet notification. The signing key never goes into git.
-- [ ] (M) **Mac** in `apps/mac`: Swift and WKWebView. It can only be built on a Mac, so GitHub builds it.
-- [ ] (S) **On GitHub**, private, without anybody named as co-author and without private details.
+- [x] (M) **Windows** in `apps/windows`: .NET and WebView2, icon, alerts, saving a backup, floating window. A fresh copy of the project needs Microsoft's package `microsoft.web.webview2.1.0.4443.33.nupkg` in `tools/nuget/`.
+- [x] (L) **Android** in `apps/android`: Android's WebView. A session keeps sound and timer running with the screen off, shown as a quiet notification. The signing key never goes into git.
+- [x] (M) **Mac** in `apps/mac`: Swift and WKWebView. It can only be built on a Mac, so GitHub builds it.
+- [x] (S) **On GitHub**, public by your decision, without `CLAUDE.md`, without anybody named as co-author and without private details.
 
 **Security checklist:**
 
-- [ ] The apps ask for no internet permission where the system allows that, and open links in the real browser (A05)
-- [ ] The page keeps its security policy inside the apps (A05)
-- [ ] No key, password or email address in git (A02)
+- [x] The apps ask for no internet permission where the system allows that, and open links in the real browser (A05)
+- [x] The page keeps its security policy inside the apps (A05)
+- [x] No key, password or email address in git (A02)
 
 **Known limits:** Without a paid certificate, Windows and macOS warn before the first start. Entries stay in each app, a backup moves them.
 

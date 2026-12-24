@@ -308,3 +308,22 @@ test('a change that cannot be saved is said, and stays said until OK', async ({ 
   await message.getByRole('button', { name: 'OK' }).click();
   await expect(message).toHaveCount(0);
 });
+
+test('choosing a sound far down the list leaves everything in its place', async ({ page }) => {
+  await page.goto('/');
+  const settings = await openSettings(page, 'Sound');
+  for (const mix of await settings.getByText('Adjust the mix').all()) await mix.click();
+  const rest = settings.getByRole('group', { name: 'Sound while you rest' });
+  const home = page.getByRole('main');
+  for (const name of ['White', 'Pink', 'In the garden', 'Big crackling fire']) {
+    const choice = rest.getByRole('radio', { name, exact: true });
+    await rest.getByText(name, { exact: true }).click();
+    await expect(choice).toBeChecked();
+    await expect(choice).toBeInViewport();
+    expect(await home.evaluate((e) => e.scrollTop)).toBe(0);
+  }
+  await page.keyboard.press('ArrowRight');
+  await expect(rest.getByRole('radio', { name: 'Glowing embers' })).toBeChecked();
+  expect(await home.evaluate((e) => e.scrollTop)).toBe(0);
+  await expect(settings.getByRole('button', { name: 'Close' })).toBeInViewport();
+});
