@@ -59,9 +59,12 @@ jobs:
           nohup "$ANDROID_HOME/emulator/emulator" -avd home -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -camera-back none -memory 4096 \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 420 adb wait-for-device shell \
-            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
-          sleep 15
+          # The newest versions drop the connection once while they start, so ask again and again.
+          for i in $(seq 200); do
+            [ "$(timeout 10 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && break
+            sleep 2
+          done
+          sleep 20
           adb shell input keyevent 82
       - name: Open the app as on a phone
         timeout-minutes: 6

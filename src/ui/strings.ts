@@ -25,6 +25,8 @@ export const text = {
   lookingBack: 'Looking back',
   fullScreen: 'Full screen',
   leaveFullScreen: 'Leave full screen',
+  minimise: 'Minimise',
+  closeApp: 'Close the app',
   settings: 'Settings',
   tabs: {
     sound: 'Sound',

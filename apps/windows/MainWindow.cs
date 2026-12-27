@@ -20,7 +20,10 @@ sealed class MainWindow : Form
     readonly bool test;
     readonly WebView2 view = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Night, AllowExternalDrop = false };
     readonly string placeFile;
-    (FormWindowState State, Rectangle Bounds)? beforeFullScreen;
+    /// The house covers the whole screen, title bar and taskbar included. Then these say what it was before.
+    bool full;
+    Rectangle small;
+    FormWindowState smallState;
     FloatingWindow? floating;
 
     /// <summary>Of the window when it is not maximised.</summary>
@@ -40,6 +43,18 @@ sealed class MainWindow : Form
 
     protected override bool ShowWithoutActivation => test;
 
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            const int systemMenu = 0x80000, minimiseBox = 0x20000;
+            var window = base.CreateParams;
+            // Without a title bar WinForms drops these, and a click on the taskbar could not minimise.
+            if (full) window.Style |= systemMenu | minimiseBox;
+            return window;
+        }
+    }
+
     void Note(string line)
     {
         if (test) File.AppendAllText(Path.Combine(data, "log.txt"), line + "\n");
@@ -52,33 +67,27 @@ sealed class MainWindow : Form
         MinimumSize = new Size((int)(420 * scale), (int)(480 * scale));
         Size = new Size(
             Math.Min((int)(1200 * scale), screen.Width), Math.Min((int)(800 * scale), screen.Height));
-        StartPosition = FormStartPosition.CenterScreen;
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(screen.X + (screen.Width - Width) / 2, screen.Y + (screen.Height - Height) / 2);
         try
         {
             var place = JsonSerializer.Deserialize<Place>(File.ReadAllText(placeFile))!;
             var bounds = new Rectangle(place.X, place.Y, place.Width, place.Height);
             Size = bounds.Size;
             // Not where a screen used to be.
-            if (Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(bounds)))
-            {
-                StartPosition = FormStartPosition.Manual;
-                Location = bounds.Location;
-            }
+            if (Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(bounds))) Location = bounds.Location;
         }
         catch (Exception e) when (e is IOException or JsonException) { }
 
-        if (test)
-        {
-            StartPosition = FormStartPosition.Manual;
-            Location = new Point(-20000, -20000);
-        }
-        // The house always opens as big as the screen allows, and the taskbar stays within reach.
-        else WindowState = FormWindowState.Maximized;
+        if (test) Location = new Point(-20000, -20000);
+        // The house always opens on the whole screen. F or the menu bring the title bar back.
+        FillScreen(true);
+        if (!test) smallState = FormWindowState.Maximized;
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        var bounds = beforeFullScreen?.Bounds ?? (WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+        var bounds = full ? small : WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         File.WriteAllText(placeFile, JsonSerializer.Serialize(
             new Place(bounds.X, bounds.Y, bounds.Width, bounds.Height)));
         Native.CloseNotice(Handle);
@@ -107,6 +116,13 @@ sealed class MainWindow : Form
             }
         }
         base.WndProc(ref m);
+        if (m.Msg == Native.DisplayChange) CoverSoon();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        CoverSoon();
     }
 
     protected override async void OnLoad(EventArgs e)
@@ -140,7 +156,7 @@ sealed class MainWindow : Form
         Restrict(web);
         web.WebMessageReceived += (_, e) => Hear(e);
         web.DocumentTitleChanged += (_, _) => Text = web.DocumentTitle;
-        web.ContainsFullScreenElementChanged += (_, _) => FillScreen(web.ContainsFullScreenElement);
+        web.DOMContentLoaded += (_, _) => TellScreen();
         // A page that loads again knows nothing of the old floating window.
         web.ContentLoading += (_, _) => floating?.Close();
         web.NewWindowRequested += async (_, e) =>
@@ -172,7 +188,7 @@ sealed class MainWindow : Form
 
         await web.AddScriptToExecuteOnDocumentCreatedAsync(
             "Object.defineProperty(window, 'sweetHome', { value: Object.freeze({ " +
-            "post: (message) => window.chrome.webview.postMessage(String(message)) }) });");
+            "holdsWindow: true, post: (message) => window.chrome.webview.postMessage(String(message)) }) });");
         web.Navigate(Pages.Origin + "/index.html");
     }
 
@@ -262,24 +278,48 @@ sealed class MainWindow : Form
         }
     }
 
-    void FillScreen(bool full)
+    void FillScreen(bool fill)
     {
-        if (full && beforeFullScreen is null)
+        if (fill == full) return;
+        if (fill)
         {
-            beforeFullScreen = (WindowState, WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
-            var screen = Screen.FromControl(this).Bounds;
+            var screen = WholeScreen();
+            small = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            smallState = WindowState;
+            full = true;
             WindowState = FormWindowState.Normal;
             FormBorderStyle = FormBorderStyle.None;
-            Bounds = test ? new Rectangle(Location, screen.Size) : screen;
+            Bounds = screen;
         }
-        else if (!full && beforeFullScreen is var (state, bounds))
+        else
         {
-            beforeFullScreen = null;
+            full = false;
             FormBorderStyle = FormBorderStyle.Sizable;
-            Bounds = bounds;
-            WindowState = state;
+            Bounds = small;
+            WindowState = smallState;
         }
+        TellScreen();
     }
+
+    Rectangle WholeScreen()
+    {
+        var screen = Screen.FromRectangle(Bounds).Bounds;
+        return test ? new Rectangle(Location, screen.Size) : screen;
+    }
+
+    /// Another screen, another resolution: the house grows or shrinks with it.
+    void CoverSoon()
+    {
+        if (!full || !IsHandleCreated || WindowState != FormWindowState.Normal || Bounds == WholeScreen()) return;
+        BeginInvoke(() =>
+        {
+            if (full && WindowState == FormWindowState.Normal) Bounds = WholeScreen();
+        });
+    }
+
+    /// The page cannot see what the window does, so it hears of it.
+    void TellScreen() => _ = view.CoreWebView2?.ExecuteScriptAsync(
+        $"dispatchEvent(new CustomEvent('sweethome:screen', {{ detail: {(full ? "true" : "false")} }}))");
 
     void Hear(CoreWebView2WebMessageReceivedEventArgs e)
     {
@@ -302,6 +342,16 @@ sealed class MainWindow : Form
                 case "closeAlert":
                     Native.CloseNotice(Handle);
                     Note("closeAlert");
+                    break;
+                case "window":
+                    var change = Get("change");
+                    // Not from inside the event, which a closing window would cut off.
+                    BeginInvoke(() =>
+                    {
+                        if (change == "fullScreen") FillScreen(!full);
+                        else if (change == "minimise") WindowState = FormWindowState.Minimized;
+                        else if (change == "close") Close();
+                    });
                     break;
                 case "save":
                     var name = PlainName(Get("name"));

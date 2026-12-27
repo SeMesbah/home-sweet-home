@@ -127,6 +127,9 @@ async function backup(page) {
     .slice(6);
   return { name, file: JSON.parse(readFileSync(join(data, name), 'utf8')) };
 }
+/** No title bar and no taskbar: the page is as big as the screen. */
+const filled = (page) =>
+  page.evaluate(() => innerWidth === screen.width && innerHeight === screen.height);
 const usage = async (what, seconds = 20) => {
   const before = windows('usage');
   const began = Date.now();
@@ -239,18 +242,23 @@ try {
   await usage('open, room moving, sound on');
   await page.emulateMedia({ reducedMotion: null });
 
-  const screen = () =>
-    page.evaluate(() => ({
-      full: !!document.fullscreenElement,
-      filled: innerWidth === window.screen.width && innerHeight === window.screen.height,
-    }));
-  // Chromium fills the screen only for the window in use.
-  await page.bringToFront();
+  await expect.poll(() => filled(page)).toBe(true);
   await page.keyboard.press('f');
-  await expect.poll(screen).toEqual({ full: true, filled: true });
+  await expect.poll(() => filled(page)).toBe(false);
   await page.keyboard.press('f');
-  await expect.poll(screen).toEqual({ full: false, filled: false });
-  ok('F fills the whole screen without a title bar, and leaves again');
+  await expect.poll(() => filled(page)).toBe(true);
+  await panelButton(page, 'Menu', 'Leave full screen');
+  await expect.poll(() => filled(page)).toBe(false);
+  await panelButton(page, 'Menu', 'Full screen');
+  await expect.poll(() => filled(page)).toBe(true);
+  // Esc belongs to the menu alone.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await closePanel(page);
+  await panelButton(page, 'Menu', 'Minimise');
+  await expect.poll(() => windows('list').find((w) => !w.tool).minimised).toBe(true);
+  windows('restore');
+  await expect.poll(() => filled(page)).toBe(true);
+  ok('opens on the whole screen; F and the menu leave it, fill it and minimise');
 
   await panelButton(page, 'Menu', 'Support');
   await page.getByRole('dialog').locator('a[href^="https://"]').first().click();
@@ -306,15 +314,25 @@ try {
     const { width, height } = windows('list').find((w) => !w.tool);
     return `${width}x${height}`;
   };
+  await page.keyboard.press('f');
+  await expect.poll(() => filled(page)).toBe(false);
   windows('resize');
   await close(browser);
 
   ({ page, browser } = await start());
-  expect(size()).toBe('1000x700');
+  await expect.poll(() => filled(page)).toBe(true);
+  await page.keyboard.press('f');
+  await expect.poll(size).toBe('1000x700');
   const again = await backup(page);
   expect(again.file.sessions.map((s) => s.id)).toEqual(first.file.sessions.map((s) => s.id));
-  ok('after a restart the entries and the window size are still there');
-  await close(browser);
+  ok('after a restart it fills the screen again; the entries and the small size are still there');
+  await page.keyboard.press('f');
+  await expect.poll(() => filled(page)).toBe(true);
+  const gone = exitOf(app);
+  await panelButton(page, 'Menu', 'Close the app').catch(() => undefined);
+  expect(await gone).toBe(0);
+  await browser.close().catch(() => undefined);
+  ok('"Close the app" in the menu closes it');
   console.log('All checks passed.');
 } catch (error) {
   console.error(error);

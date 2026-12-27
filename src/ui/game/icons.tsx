@@ -107,6 +107,18 @@ const PICTURES = {
     'gggg....gggg',
     'gggg....gggg',
   ],
+  shelf: [
+    '.....gg.....',
+    '.....gg.....',
+    '.....gg.....',
+    '..gg.gg.gg..',
+    '...gggggg...',
+    '....gggg....',
+    '.....gg.....',
+    '............',
+    'bbbbbbbbbbbb',
+    'bbbbbbbbbbbb',
+  ],
   lantern: [
     '.....bb.....',
     '....b..b....',

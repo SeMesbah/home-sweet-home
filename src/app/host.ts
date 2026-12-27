@@ -11,16 +11,27 @@ type Message =
   | { type: 'session'; session: { title: string; endsAt: number | null } | null }
   | { type: 'alert'; title: string; body: string }
   | { type: 'closeAlert' }
+  /** Only to an app that holds its window itself. `fullScreen` fills the screen or leaves it. */
+  | { type: 'window'; change: 'fullScreen' | 'minimise' | 'close' }
   /** A file the user asked for. The app asks where to put it. */
   | { type: 'save'; name: string; mime: string; content: string };
 
 declare global {
   interface Window {
-    sweetHome?: { post(message: string): void };
+    sweetHome?: {
+      post(message: string): void;
+      /**
+       * The Windows app opens on the whole screen, which no page may do by itself. It tells the
+       * page with the event `sweethome:screen` whether the screen is filled.
+       */
+      holdsWindow?: boolean;
+    };
   }
 }
 
 export const inApp = (): boolean => 'window' in globalThis && window.sweetHome !== undefined;
+
+export const appHoldsWindow = (): boolean => inApp() && window.sweetHome?.holdsWindow === true;
 
 export const tellApp = (message: Message): void => window.sweetHome?.post(JSON.stringify(message));
 

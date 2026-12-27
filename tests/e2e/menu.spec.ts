@@ -143,6 +143,44 @@ test('the F key fills the screen, but not while typing or with other keys', asyn
   await expect.poll(full).toBe(true);
 });
 
+test('an app that holds its window is told what to do with it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const told: string[] = [];
+    Object.assign(window, { told });
+    window.sweetHome = { holdsWindow: true, post: (message) => told.push(message) };
+  });
+  await page.goto('/');
+  await expect(button(page, 'Start focus')).toBeVisible();
+  const told = () =>
+    page.evaluate(() =>
+      (window as unknown as { told: string[] }).told
+        .splice(0)
+        .map((message) => (JSON.parse(message) as { change?: string }).change),
+    );
+  const fills = (detail: boolean) =>
+    page.evaluate((d) => dispatchEvent(new CustomEvent('sweethome:screen', { detail: d })), detail);
+
+  await fills(true);
+  let menu = await openMenu(page);
+  await expect(menu.getByRole('button', { name: 'Leave full screen' })).toBeVisible();
+  // Esc is only for the menu here, and never brings the title bar back.
+  await page.keyboard.press('Escape');
+  await expect(panels(page)).toHaveCount(0);
+  expect(await told()).toEqual([]);
+  await choose(page, 'Minimise');
+  await choose(page, 'Close the app');
+  await page.keyboard.press('f');
+  expect(await told()).toEqual(['minimise', 'close', 'fullScreen']);
+  expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+
+  // With a title bar its own buttons are enough.
+  await fills(false);
+  menu = await openMenu(page);
+  await expect(menu.getByRole('button', { name: 'Full screen', exact: true })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Minimise' })).toHaveCount(0);
+  await expect(menu.getByRole('button', { name: 'Close the app' })).toHaveCount(0);
+});
+
 test('without full screen in the browser there is no entry for it', async ({ page }) => {
   await page.addInitScript(() =>
     Object.defineProperty(document, 'fullscreenEnabled', { get: () => false }),

@@ -1,13 +1,22 @@
 /** Full screen, and the buttons that step back while you work. */
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { appHoldsWindow, tellApp } from '../../app/host';
 
 const STILL_MS = 4000;
 const BUTTONS = ':is(.corner, .side) button';
 const TYPING = 'input, textarea, select, [contenteditable]';
 
-export const canFillScreen = (): boolean => document.fullscreenEnabled;
+let appFills = false;
+// From the start on, because the app speaks once when the page has loaded.
+if (appHoldsWindow())
+  window.addEventListener('sweethome:screen', (e) => {
+    appFills = (e as CustomEvent<boolean>).detail;
+  });
+
+export const canFillScreen = (): boolean => appHoldsWindow() || document.fullscreenEnabled;
 
 export function toggleFullScreen() {
+  if (appHoldsWindow()) return tellApp({ type: 'window', change: 'fullScreen' });
   const change = document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
@@ -17,11 +26,15 @@ export function toggleFullScreen() {
 
 function onScreenChange(changed: () => void) {
   document.addEventListener('fullscreenchange', changed);
-  return () => document.removeEventListener('fullscreenchange', changed);
+  window.addEventListener('sweethome:screen', changed);
+  return () => {
+    document.removeEventListener('fullscreenchange', changed);
+    window.removeEventListener('sweethome:screen', changed);
+  };
 }
 
 export const useFullScreen = (): boolean =>
-  useSyncExternalStore(onScreenChange, () => document.fullscreenElement !== null);
+  useSyncExternalStore(onScreenChange, () => appFills || document.fullscreenElement !== null);
 
 /** F by its letter, or by its place on keyboards that write no Latin letters. */
 const isF = ({ key, code }: KeyboardEvent) =>

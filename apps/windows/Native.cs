@@ -6,6 +6,7 @@ static class Native
 {
     public const int AnyProcess = -1;
     public const int TrayMessage = 0x8000 + 1; // WM_APP + 1
+    public const int DisplayChange = 0x7e;
     public const int LeftButtonUp = 0x202;
     public const int BalloonClicked = 0x405;
 

@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { Nook, NookState } from '../../app/nook';
 import { canFloat } from '../../pip/floatingWindow';
+import { appHoldsWindow, tellApp } from '../../app/host';
 import { MovementLine } from '../Movement';
 import { text } from '../strings';
 import { Frame } from './Frame';
@@ -165,6 +166,20 @@ export function GameMenu({
           <Entry icon="moon" onChoose={then(nook.stop)}>
             {text.stop}
           </Entry>
+        )}
+        {/* Without a title bar, these are the only buttons for it. */}
+        {fullScreen && appHoldsWindow() && (
+          <>
+            <Entry
+              icon="shelf"
+              onChoose={then(() => tellApp({ type: 'window', change: 'minimise' }))}
+            >
+              {text.minimise}
+            </Entry>
+            <Entry icon="cross" onChoose={then(() => tellApp({ type: 'window', change: 'close' }))}>
+              {text.closeApp}
+            </Entry>
+          </>
         )}
       </Entries>
       <div className="menu-foot">

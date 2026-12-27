@@ -280,7 +280,7 @@ Drawing is close to the plan's limit of 5 to 8. A run with a visible window fail
 
 **New sounds, by wish:** "Quiet snow" and "Light jazz", each with a slider and a ready-made sound for focus and for breaks. With changing weather it snows while the snow is heard. Settings from before have both switched off. How they are made: `docs/sound-research.md`. The user got a sample of each on 24 December.
 
-**After the user's first look:** the Windows app opens maximised every time, and the choice "Same as my device" for movement is gone. Until "On" or "Still" is chosen, the room still follows the device. "The rest is great."
+**After the user's first look:** the Windows app opens on the whole screen every time, without title bar and taskbar (wish of 27 December). The program holds the screen itself (`holdsWindow` in `src/app/host.ts`), so Esc only closes menus. F leaves and fills the screen, and MENU has "Minimise" and "Close the app" while there is no title bar. Also, the choice "Same as my device" for movement is gone. Until "On" or "Still" is chosen, the room still follows the device. "The rest is great."
 
 **Not checked yet:** a real phone, a real Mac with a person in front of it, the save window on Windows, 30 minutes of Late night, Edge and Firefox.
 
