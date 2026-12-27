@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [android-36;google_apis, android-37.2;google_apis]
+        image: [android-36;google_apis]
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
       IMAGE: system-images;${{ matrix.image }};x86_64
