@@ -82,7 +82,16 @@ const webView = /versionName=(\S+)/.exec(
     `dumpsys package $(dumpsys webviewupdate | grep 'Current WebView package' | sed 's/.*(\\([^,]*\\),.*/\\1/')`,
   ),
 )?.[1];
-adb('install', '-r', apkFile(false));
+/** Right after its start a phone is not always ready to install. */
+for (let attempt = 1; ; attempt++) {
+  try {
+    adb('install', '-r', apkFile(false));
+    break;
+  } catch (error) {
+    if (attempt === 6) throw error;
+    await wait(10_000);
+  }
+}
 shell('logcat -b all -c');
 open();
 await wait(3000);
@@ -93,7 +102,11 @@ picture('opened');
 alive('opening');
 
 const started = await tap(/^Start focus$/);
-if (!started) tell('warning', `On the screen: ${onScreen}`);
+if (!started)
+  tell(
+    'warning',
+    `On the screen: ${onScreen}, ${shell('dumpsys window | grep -m1 mCurrentFocus')}`,
+  );
 if (started) {
   await wait(4000);
   await tap(/^(Allow|ALLOW)$/, 2);
@@ -125,17 +138,29 @@ picture('back');
 alive('Back and opening again');
 
 // Stopped on purpose: the next start says why, and the house can still be opened.
+const place = () =>
+  `focus ${shell('dumpsys window | grep -m1 mCurrentFocus')}, ${shell('dumpsys power | grep -m1 mWakefulness=')}`;
+console.log(place());
+shell('settings put global hide_error_dialogs 1');
+shell('logcat -b crash -c');
 shell(`am crash ${PACKAGE}`);
 await wait(4000);
-open();
+const first = crash();
+shell('logcat -b crash -c');
+const answer = open();
 await wait(4000);
 picture('told');
 const told = await tap(/^open the house$/i);
-if (!told) tell('error', 'After a crash the app does not say why it stopped.');
-await wait(8000);
+await wait(10_000);
 picture('after');
-if (!pid()) tell('error', 'After a crash the house cannot be opened again.');
-if (!told || !pid()) process.exit(1);
+if (!told || !pid() || crash().includes(PACKAGE)) {
+  tell('error', `After a crash: told ${told}, process ${pid() || 'none'}, ${place()}`);
+  tell('error', `On the screen: ${onScreen}`);
+  tell('error', `Start said: ${answer}`);
+  tell('error', `First crash: ${first.slice(0, 700)}`);
+  tell('error', `Second crash: ${crash().slice(0, 800) || 'none'}`);
+  process.exit(1);
+}
 
 tell(
   started ? 'notice' : 'warning',

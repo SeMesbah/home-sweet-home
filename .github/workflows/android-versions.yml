@@ -65,7 +65,7 @@ jobs:
             sleep 2
           done
           sleep 20
-          adb shell input keyevent 82
+          adb shell input keyevent 82 || true
       - name: Open the app as on a phone
         timeout-minutes: 6
         run: node apps/android/versions-test.mjs

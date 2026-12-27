@@ -290,7 +290,18 @@ await wait(3000);
 adb('wait-for-device');
 const isRoot = shell('id -u') === '0';
 shell('logcat -c');
-adb('install', '-r', apkFile(true));
+// Right after its start a phone is not always ready to install.
+await until(
+  'the app is installed',
+  () => {
+    try {
+      return adb('install', '-r', apkFile(true)).includes('Success');
+    } catch (error) {
+      throw new Error(String(error.stderr).slice(0, 800));
+    }
+  },
+  90,
+);
 shell(`pm clear ${PACKAGE}`);
 shell(`pm grant ${PACKAGE} android.permission.POST_NOTIFICATIONS`);
 shell('input keyevent KEYCODE_WAKEUP');

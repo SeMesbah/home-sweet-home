@@ -75,6 +75,13 @@ public final class MainActivity extends Activity implements HouseView.Owner, Sou
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Stops.listen(this);
+        // Before every other step, because any of them may be what stops the app.
+        String stopped = Stops.last(this);
+        if (stopped == null) begin();
+        else tellStop(stopped);
+    }
+
+    private void begin() {
         root = new FrameLayout(this);
         setContentView(root);
         fillWindow();
@@ -87,19 +94,13 @@ public final class MainActivity extends Activity implements HouseView.Owner, Sou
             tell(R.string.old_webview);
             return;
         }
-        String stopped = Stops.last(this);
-        if (stopped == null) begin();
-        else tellStop(stopped, webView.versionName);
-    }
-
-    private void begin() {
         sound = new Sound(this, this);
         SessionService.onSoundOn(this::turnSoundOn);
         openHouse();
     }
 
     /** What happened, for a photo, and a way on into the house. */
-    private void tellStop(String why, String webView) {
+    private void tellStop(String why) {
         int margin = Math.round(24 * getResources().getDisplayMetrics().density);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -113,19 +114,27 @@ public final class MainActivity extends Activity implements HouseView.Owner, Sou
         details.setTextSize(11);
         details.setTextIsSelectable(true);
         details.setText(getString(R.string.stopped_details, Build.MANUFACTURER + " " + Build.MODEL,
-                Build.VERSION.RELEASE, webView, why));
+                Build.VERSION.RELEASE, webViewName(), why));
         page.addView(text);
         page.addView(open);
         page.addView(details);
         ScrollView all = new ScrollView(this);
         all.setFitsSystemWindows(true);
         all.addView(page);
-        root.addView(all);
+        setContentView(all);
         open.setOnClickListener(pressed -> {
-            root.removeView(all);
             begin();
-            settle();
+            if (sound != null) settle();
         });
+    }
+
+    private static String webViewName() {
+        try {
+            PackageInfo webView = WebView.getCurrentWebViewPackage();
+            return webView == null ? "none" : webView.packageName + " " + webView.versionName;
+        } catch (RuntimeException broken) {
+            return broken.toString();
+        }
     }
 
     private void openHouse() {

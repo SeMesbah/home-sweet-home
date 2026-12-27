@@ -58,7 +58,7 @@ jobs:
             sleep 2
           done
           sleep 10
-          adb shell input keyevent 82
+          adb shell input keyevent 82 || true
       - name: Try the app
         timeout-minutes: 8
         # Lines of the phone's own log begin with a date. The rest then stands beside the run.
