@@ -282,6 +282,8 @@ Drawing is close to the plan's limit of 5 to 8. A run with a visible window fail
 
 **After the user's first look:** the Windows app opens on the whole screen every time, without title bar and taskbar (wish of 27 December). The program holds the screen itself (`holdsWindow` in `src/app/host.ts`), so Esc only closes menus. F leaves and fills the screen, and MENU has "Minimise" and "Close the app" while there is no title bar. Also, the choice "Same as my device" for movement is gone. Until "On" or "Still" is chosen, the room still follows the device. "The rest is great."
 
+**Open: the Android app stops on the user's phone** (told on 27 December, cause not known yet). It stays open on emulators of Android 10 to 16, but those of 10 to 13 have a WebView too old for the house, and those of 16.1 and 17 break down by themselves. Three rare ways to stop are closed. After a stop, the next start now shows the reason before anything else (`Stops.java`); it never leaves the phone. `versions-test.mjs` opens the real app on six Android versions and crashes it on purpose.
+
 **Not checked yet:** a real phone, a real Mac with a person in front of it, the save window on Windows, 30 minutes of Late night, Edge and Firefox.
 
 The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.

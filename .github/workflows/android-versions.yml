@@ -16,7 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest one the app allows up to the newest, some with the Play Store's newer WebView.
+        # Android 16 has a test of its own (android.yml). The emulators of 16.1 and 17 break down by
+        # themselves on GitHub's computers (surfaceflinger), whatever -gpu or -feature says.
         image:
           - android-29;google_apis
           - android-30;google_apis
@@ -24,13 +25,6 @@ jobs:
           - android-33;google_apis
           - android-34;google_apis
           - android-35;google_apis
-        features: ['']
-        # The screen of the newest emulators breaks down with their usual graphics.
-        include:
-          - { image: android-36.1;google_apis_playstore, features: '-feature -Vulkan' }
-          - { image: android-37.2;google_apis, features: '-feature -Vulkan' }
-          - { image: android-37.2;google_apis, features: '-feature -GuestAngle' }
-          - { image: android-37.2;google_apis, features: '-feature -Vulkan,-GuestAngle -cores 4' }
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
       IMAGE: system-images;${{ matrix.image }};x86_64
@@ -62,7 +56,7 @@ jobs:
           echo no | avdmanager create avd --name home --package "$IMAGE" --device pixel_6
           echo 'disk.dataPartition.size=6442450944' >> "$ANDROID_AVD_HOME/home.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd home -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect ${{ matrix.features }} -camera-back none -memory 4096 \
+            -no-snapshot -gpu swiftshader_indirect -camera-back none -memory 4096 \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           # The newest versions drop the connection once while they start, so ask again and again.
           for i in $(seq 200); do
