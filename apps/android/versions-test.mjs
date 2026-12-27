@@ -30,6 +30,11 @@ const tell = (kind, text) => {
   console.log(`::${kind} title=Android ${release} (API ${api})::${plain}`);
 };
 
+process.on('uncaughtException', (error) => {
+  tell('error', `The test itself failed: ${error.message} ${error.stderr ?? ''}`);
+  process.exit(1);
+});
+
 const pid = () => shell(`pidof ${PACKAGE}`);
 const crash = () => shell('logcat -b crash -d -v brief').trim();
 
@@ -53,9 +58,13 @@ function alive(after) {
 }
 
 /** The page's buttons as the phone's screen reader finds them. */
+let onScreen = '';
 async function tap(name, tries = 6) {
   for (let i = 0; i < tries; i++) {
-    const tree = shell('uiautomator dump /sdcard/tree.xml > /dev/null 2>&1; cat /sdcard/tree.xml');
+    const answer = shell('rm -f /sdcard/tree.xml; uiautomator dump /sdcard/tree.xml 2>&1');
+    const tree = shell('cat /sdcard/tree.xml 2> /dev/null');
+    const texts = [...tree.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map(([, text]) => text);
+    onScreen = tree ? `${texts.length} texts: ${texts.join(', ')}` : answer;
     for (const [node] of tree.matchAll(/<node [^>]*>/g)) {
       if (!name.test(/ text="([^"]*)"/.exec(node)?.[1] ?? '')) continue;
       const [, x1, y1, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).map(Number);
@@ -84,6 +93,7 @@ picture('opened');
 alive('opening');
 
 const started = await tap(/^Start focus$/);
+if (!started) tell('warning', `On the screen: ${onScreen}`);
 if (started) {
   await wait(4000);
   await tap(/^(Allow|ALLOW)$/, 2);
@@ -113,6 +123,20 @@ open();
 await wait(5000);
 picture('back');
 alive('Back and opening again');
+
+// Stopped on purpose: the next start says why, and the house can still be opened.
+shell(`am crash ${PACKAGE}`);
+await wait(4000);
+open();
+await wait(4000);
+picture('told');
+const told = await tap(/^open the house$/i);
+if (!told) tell('error', 'After a crash the app does not say why it stopped.');
+await wait(8000);
+picture('after');
+if (!pid()) tell('error', 'After a crash the house cannot be opened again.');
+if (!told || !pid()) process.exit(1);
+
 tell(
   started ? 'notice' : 'warning',
   `Stays open. WebView ${webView}. ${started ? 'A round was started.' : 'No round: Start focus was not on the screen.'}`,

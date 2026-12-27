@@ -27,7 +27,10 @@ import android.view.WindowManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
@@ -71,6 +74,7 @@ public final class MainActivity extends Activity implements HouseView.Owner, Sou
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Stops.listen(this);
         root = new FrameLayout(this);
         setContentView(root);
         fillWindow();
@@ -83,9 +87,45 @@ public final class MainActivity extends Activity implements HouseView.Owner, Sou
             tell(R.string.old_webview);
             return;
         }
+        String stopped = Stops.last(this);
+        if (stopped == null) begin();
+        else tellStop(stopped, webView.versionName);
+    }
+
+    private void begin() {
         sound = new Sound(this, this);
         SessionService.onSoundOn(this::turnSoundOn);
         openHouse();
+    }
+
+    /** What happened, for a photo, and a way on into the house. */
+    private void tellStop(String why, String webView) {
+        int margin = Math.round(24 * getResources().getDisplayMetrics().density);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(margin, margin, margin, margin);
+        TextView text = new TextView(this);
+        text.setTextSize(18);
+        text.setText(R.string.stopped);
+        Button open = new Button(this);
+        open.setText(R.string.open_house);
+        TextView details = new TextView(this);
+        details.setTextSize(11);
+        details.setTextIsSelectable(true);
+        details.setText(getString(R.string.stopped_details, Build.MANUFACTURER + " " + Build.MODEL,
+                Build.VERSION.RELEASE, webView, why));
+        page.addView(text);
+        page.addView(open);
+        page.addView(details);
+        ScrollView all = new ScrollView(this);
+        all.setFitsSystemWindows(true);
+        all.addView(page);
+        root.addView(all);
+        open.setOnClickListener(pressed -> {
+            root.removeView(all);
+            begin();
+            settle();
+        });
     }
 
     private void openHouse() {
@@ -232,6 +272,7 @@ public final class MainActivity extends Activity implements HouseView.Owner, Sou
 
     @Override
     public void onCrashed() {
+        if (house == null) return;
         onFullScreenLeft();
         root.removeView(house);
         house.destroy();

@@ -44,6 +44,13 @@ const PERMISSIONS = [
 
 /** Newer than the oldest Android the app runs on, and only called behind a look at the version. */
 const GUARDED = new Set([
+  'android/app/ActivityManager.getHistoricalProcessExitReasons',
+  'android/app/ApplicationExitInfo.getProcessName',
+  'android/app/ApplicationExitInfo.getTimestamp',
+  'android/app/ApplicationExitInfo.getReason',
+  'android/app/ApplicationExitInfo.getStatus',
+  'android/app/ApplicationExitInfo.getPss',
+  'android/app/ApplicationExitInfo.getDescription',
   'android/app/Activity.getOnBackInvokedDispatcher',
   'android/app/Notification$Builder.setForegroundServiceBehavior',
   'android/view/Window.setDecorFitsSystemWindows',

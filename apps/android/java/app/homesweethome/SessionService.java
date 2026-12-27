@@ -26,6 +26,7 @@ public final class SessionService extends Service {
     private static SessionService running;
 
     private PowerManager.WakeLock awake;
+    private int lastStart;
 
     static void show(Context context, String newTitle, long newEndsAt) {
         title = newTitle;
@@ -79,6 +80,7 @@ public final class SessionService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
         if (intent != null && SOUND_ON.equals(intent.getAction())) {
             if (onSoundOn != null) onSoundOn.run();
             if (running == null) stopSelf(startId);
@@ -118,7 +120,8 @@ public final class SessionService extends Service {
         running = null;
         letSleep();
         stopForeground(STOP_FOREGROUND_REMOVE);
-        stopSelf();
+        // Not while another start is on its way: Android ends an app whose service never answers one.
+        stopSelf(lastStart);
     }
 
     /** Swiped away: the page is gone, and brings its session back when the app is opened again. */

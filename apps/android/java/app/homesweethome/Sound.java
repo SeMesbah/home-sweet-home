@@ -24,6 +24,8 @@ final class Sound extends BroadcastReceiver implements AudioManager.OnAudioFocus
     private final AudioFocusRequest request;
     private boolean hasFocus;
     private boolean held;
+    /** What Android still had on its way when the app closed must find nothing to do. */
+    private boolean closed;
 
     Sound(Context context, Page page) {
         this.context = context;
@@ -42,6 +44,7 @@ final class Sound extends BroadcastReceiver implements AudioManager.OnAudioFocus
 
     /** Call after every change of the rules. */
     void settle() {
+        if (closed) return;
         if (rules.wantsFocus() && !hasFocus) {
             int answer = manager.requestAudioFocus(request);
             hasFocus = answer != AudioManager.AUDIOFOCUS_REQUEST_FAILED;
@@ -82,6 +85,7 @@ final class Sound extends BroadcastReceiver implements AudioManager.OnAudioFocus
     }
 
     void close() {
+        closed = true;
         context.unregisterReceiver(this);
         manager.abandonAudioFocusRequest(request);
     }
