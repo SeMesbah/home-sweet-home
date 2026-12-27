@@ -37,10 +37,18 @@ process.on('uncaughtException', (error) => {
 
 const pid = () => shell(`pidof ${PACKAGE}`);
 const crash = () => shell('logcat -b crash -d -v brief').trim();
+/** An emulator that breaks down by itself says nothing about the app. */
+function phoneHolds() {
+  const broken = /name: \S+ +>*\s*(\/system\/bin\/surfaceflinger|system_server)/.exec(crash())?.[1];
+  if (!broken) return;
+  tell('warning', `No answer: the emulator itself broke down (${broken}).`);
+  process.exit(1);
+}
 
 let opened = '';
 /** The app must still be the same process, and nothing may stand in the list of crashes. */
 function alive(after) {
+  phoneHolds();
   const words = crash();
   const now = pid();
   if (words.includes(PACKAGE) || now !== opened) {
@@ -143,7 +151,8 @@ const place = () =>
 console.log(place());
 shell('settings put global hide_error_dialogs 1');
 shell('logcat -b crash -c');
-shell(`am crash ${PACKAGE}`);
+// By its number, because the name also fits the process of the page.
+shell(`am crash ${opened}`);
 await wait(4000);
 const first = crash();
 shell('logcat -b crash -c');
@@ -153,6 +162,7 @@ picture('told');
 const told = await tap(/^open the house$/i);
 await wait(10_000);
 picture('after');
+phoneHolds();
 if (!told || !pid() || crash().includes(PACKAGE)) {
   tell('error', `After a crash: told ${told}, process ${pid() || 'none'}, ${place()}`);
   tell('error', `On the screen: ${onScreen}`);

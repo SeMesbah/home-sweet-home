@@ -24,9 +24,15 @@ jobs:
           - android-33;google_apis
           - android-34;google_apis
           - android-35;google_apis
-          - android-36.1;google_apis_playstore
-          - android-37.0;google_apis_playstore
-          - android-37.2;google_apis_playstore
+        gpu: [swiftshader_indirect]
+        # The screen of the newest emulators breaks down with some of these.
+        include:
+          - { image: android-36.1;google_apis_playstore, gpu: swangle_indirect }
+          - { image: android-36.1;google_apis_playstore, gpu: lavapipe }
+          - { image: android-37.2;google_apis_playstore, gpu: swangle_indirect }
+          - { image: android-37.2;google_apis_playstore, gpu: lavapipe }
+          - { image: android-37.2;google_apis_playstore, gpu: auto }
+          - { image: android-37.2;google_apis, gpu: swiftshader_indirect }
     env:
       ANDROID_AVD_HOME: /home/runner/.android/avd
       IMAGE: system-images;${{ matrix.image }};x86_64
@@ -56,8 +62,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | avdmanager create avd --name home --package "$IMAGE" --device pixel_6
+          echo 'disk.dataPartition.size=6442450944' >> "$ANDROID_AVD_HOME/home.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd home -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect -camera-back none -memory 4096 \
+            -no-snapshot -gpu ${{ matrix.gpu }} -camera-back none -memory 4096 \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           # The newest versions drop the connection once while they start, so ask again and again.
           for i in $(seq 200); do
