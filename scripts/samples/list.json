@@ -1,0 +1,304 @@
+{
+  "libraries": [
+    {
+      "repo": "sgossner/VSCO-2-CE",
+      "commit": "52ceb8232052f43e60090dbdccc6eff7d0252ac2",
+      "licence": "CC0-1.0",
+      "instruments": {
+        "piano": [
+          {
+            "path": "Keys/Upright Nr1/UR1_C1_pp_RR1.wav",
+            "size": 1331494
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C2_mf_RR1.wav",
+            "size": 2384234
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C2_pp_RR1.wav",
+            "size": 1866674
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C3_mf_RR1.wav",
+            "size": 2150126
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C3_pp_RR1.wav",
+            "size": 1252962
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C4_mf_RR1.wav",
+            "size": 2495426
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C4_pp_RR1.wav",
+            "size": 1948154
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C5_mf_RR1.wav",
+            "size": 1905930
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C5_pp_RR1.wav",
+            "size": 1573878
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C6_mf_RR1.wav",
+            "size": 1018802
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C6_pp_RR1.wav",
+            "size": 1019544
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C7_mf_RR1.wav",
+            "size": 469466
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_C7_pp_RR1.wav",
+            "size": 502340
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G1_mf_RR1.wav",
+            "size": 3191510
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G1_pp_RR1.wav",
+            "size": 1363468
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G2_mf_RR1.wav",
+            "size": 2429878
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G2_pp_RR1.wav",
+            "size": 2302416
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G3_mf_RR1.wav",
+            "size": 2602206
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G3_pp_RR1.wav",
+            "size": 1805230
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G4_mf_RR1.wav",
+            "size": 2240934
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G4_pp_RR1.wav",
+            "size": 1840722
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G5_mf_RR1.wav",
+            "size": 1665486
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G5_pp_RR1.wav",
+            "size": 1531990
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G6_mf_RR1.wav",
+            "size": 860698
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G6_pp_RR1.wav",
+            "size": 623248
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G7_mf_RR1.wav",
+            "size": 369990
+          },
+          {
+            "path": "Keys/Upright Nr1/UR1_G7_pp_RR1.wav",
+            "size": 297872
+          }
+        ],
+        "contrabass": [
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v1_rr1.wav",
+            "size": 344328
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A1_v1_rr1.wav",
+            "size": 623260
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_B2_v1_rr1.wav",
+            "size": 417472
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C#2_v1_rr1.wav",
+            "size": 513824
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C1_v1_rr1.wav",
+            "size": 270720
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_D1_v1_rr1.wav",
+            "size": 856252
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E0_v1_rr1.wav",
+            "size": 423964
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v1_rr1.wav",
+            "size": 294356
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E2_v1_rr1.wav",
+            "size": 438040
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_F#0_v1_rr1.wav",
+            "size": 256360
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_F#1_v1_rr1.wav",
+            "size": 868632
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G#1_v1_rr1.wav",
+            "size": 601752
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G#2_v1_rr1.wav",
+            "size": 376048
+          },
+          {
+            "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G0_v1_rr1.wav",
+            "size": 169640
+          }
+        ]
+      }
+    },
+    {
+      "repo": "sgossner/VCSL",
+      "commit": "7f9e4b50cf48d03092cbcb8091c77bc67cd81409",
+      "licence": "CC0-1.0",
+      "instruments": {
+        "harp": [
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#1_v2_RR1.wav",
+            "size": 1418986
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#2_v2_RR1.wav",
+            "size": 1109786
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#3_v2_RR1.wav",
+            "size": 691094
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#4_v2_RR1.wav",
+            "size": 339042
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C1_v2_RR1.wav",
+            "size": 3515478
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C2_v2_RR1.wav",
+            "size": 1807522
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C3_v2_RR1.wav",
+            "size": 1382798
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C4_v2_RR1.wav",
+            "size": 775134
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C5_v2_RR1.wav",
+            "size": 366550
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D1_v2_RR1.wav",
+            "size": 3182430
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D2_v2_RR1.wav",
+            "size": 1177714
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D3_v2_RR1.wav",
+            "size": 1008386
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D4_v2_RR1.wav",
+            "size": 955322
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D5_v2_RR1.wav",
+            "size": 460266
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E1_v2_RR1.wav",
+            "size": 2516318
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E2_v2_RR1.wav",
+            "size": 1371190
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E3_v2_RR1.wav",
+            "size": 1177490
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E4_v2_RR1.wav",
+            "size": 723350
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E5_v2_RR1.wav",
+            "size": 284994
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#1_v2_RR1.wav",
+            "size": 1473982
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#2_v2_RR1.wav",
+            "size": 1587074
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#3_v2_RR1.wav",
+            "size": 1166902
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#4_v2_RR1.wav",
+            "size": 517414
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#5_v2_RR1.wav",
+            "size": 276122
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#1_v2_RR1.wav",
+            "size": 3231918
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#2_v2_RR1.wav",
+            "size": 1327638
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#3_v2_RR1.wav",
+            "size": 718130
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#4_v2_RR1.wav",
+            "size": 348666
+          },
+          {
+            "path": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#5_v2_RR1.wav",
+            "size": 222890
+          }
+        ]
+      }
+    }
+  ]
+}
