@@ -1,6 +1,6 @@
 # Development Plan: Nook
 
-**Status: tested with a wargame, waiting for your OK (23 December 2026).** Phases 0 to 4 are built. Phases 5 to 8 turn the app into the storybook house you chose. Phases 9 and 10 are the public release and the AI reflection, which were called 5 and 6 before. Every open phase ends with a "Risk Audit"; tasks that came out of it are marked `[WARGAME]`. The earlier plan is kept in `archive/plan-before-storybook.md`.
+**Status (30 December 2026):** Phases 0 to 7c are built, their open points are named in each phase. **Phases 7d and 7e, better music, are new and wait for your OK.** Phases 8 to 10 are the trial, the public release and the AI reflection. Every open phase ends with a "Risk Audit"; tasks that came out of it are marked `[WARGAME]`. The earlier plan is kept in `archive/plan-before-storybook.md`.
 
 ## 1. Project Overview & Current State
 
@@ -25,6 +25,7 @@ Nook is a cozy focus timer that runs in the browser. A couple and their cat live
 | More fire sounds, free and generated lo-fi, mellow beats for all-nighters    | Phase 7                                   |
 | 24 Dec: cat ladder, coffee table, one at the computer, shorter arms          | Phase 6, part "Your corrections"          |
 | Two weeks of use before anything goes public                                 | Phase 8                                   |
+| 30 Dec: music like your six examples, and one made purely after science      | Phase 7d, then 7e                         |
 
 ### What works today
 
@@ -62,15 +63,15 @@ Nook is a cozy focus timer that runs in the browser. A couple and their cat live
                  small server endpoint --> Claude
 ```
 
-| Part             | Choice                                                             | Why                                                                                                |
-| ---------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| App              | TypeScript 6.0.x, Vite 8, React 19 for menus and boxes             | Works today                                                                                        |
-| House            | Flat pixel art drawn by code on a Canvas 2D, without a game engine | The chosen picture was already drawn by code, so it can move into the app unchanged. three.js goes |
-| Sound            | Web Audio, all sounds made by code                                 | Can be measured in tests                                                                           |
-| Data             | IndexedDB through Dexie 4, checked with Zod 4                      | Stays on your computer                                                                             |
-| Beside your work | Document Picture-in-Picture                                        | Small always-on-top window                                                                         |
-| Hosting          | Cloudflare static hosting (Phase 9), one endpoint (Phase 10)       | No server until AI is added                                                                        |
-| Tests            | Vitest and Playwright with the installed Chrome                    | Logic, sound, pictures and full flows                                                              |
+| Part             | Choice                                                                                     | Why                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| App              | TypeScript 6.0.x, Vite 8, React 19 for menus and boxes                                     | Works today                                                                                        |
+| House            | Flat pixel art drawn by code on a Canvas 2D, without a game engine                         | The chosen picture was already drawn by code, so it can move into the app unchanged. three.js goes |
+| Sound            | Web Audio. The app composes everything; from Phase 7d single notes may be recordings (CC0) | Can be measured in tests                                                                           |
+| Data             | IndexedDB through Dexie 4, checked with Zod 4                                              | Stays on your computer                                                                             |
+| Beside your work | Document Picture-in-Picture                                                                | Small always-on-top window                                                                         |
+| Hosting          | Cloudflare static hosting (Phase 9), one endpoint (Phase 10)                               | No server until AI is added                                                                        |
+| Tests            | Vitest and Playwright with the installed Chrome                                            | Logic, sound, pictures and full flows                                                              |
 
 **Rules for every phase**
 
@@ -156,7 +157,7 @@ The dim rooms also solve this look's weak point: it has the most small details, 
 
 **Sizes:** S = one task for one agent. M = a few rounds of build and fix.
 
-**Order:** 5 → 6 → 7 → 8 → 9 → 10. Two tasks of Phase 7, "Lo-fi beats" and "Fire sounds", only create sound and can run beside Phase 6. All other tasks of Phase 7 wait until Phase 6 is tagged, because they change the house or the saved settings. A phase is only tagged when no other phase has unfinished changes in the folder.
+**Order:** 5 → 6 → 7 → 7b → 7c → 7d → 7e → 8 → 9 → 10. The new music comes before the trial, because no sound may change during it. Two tasks of Phase 7, "Lo-fi beats" and "Fire sounds", only create sound and can run beside Phase 6. All other tasks of Phase 7 wait until Phase 6 is tagged, because they change the house or the saved settings. A phase is only tagged when no other phase has unfinished changes in the folder.
 
 ### Phases 0 to 4: done
 
@@ -487,6 +488,167 @@ Your wish of 24 December 2026: "can you make it an app instead?", then both Wind
 - [ ] One round with sound runs in each app, and its backup opens in another one
 - [ ] You have started each app that you want to use yourself
 
+### Phase 7d: Real instruments, real melodies
+
+Your wish of 30 December 2026: "i love the app, but the music is just okey". You sent six videos of music you like to study with. Asked what is missing, you said: it sounds artificial, it has no real melody, it has not enough feeling. You want one anti-stress music based purely on science, and each style of your examples as an option of its own (Phase 7e).
+
+**Goal:** Music that sounds played by people and has a tune you recognise, proved first on the anti-stress music "Steady calm".
+
+**MVP definition:** "Steady calm" can be chosen for focus and for breaks, plays recorded instruments and returning melodies without end, and works without internet in the page and in all three apps.
+
+**Why the music is only okay today (found in the code)**
+
+| You said             | Cause                                                                                                                                                                                      | Answer                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| It sounds artificial | Every note is a sum of sine waves at 24 kHz (`src/audio/music/instruments.ts`), cut dull above 3200 to 5000 Hz                                                                             | Single recorded notes of real instruments at 32 kHz                             |
+| No real melody       | `tuneMemory` in `src/audio/music/motif.ts` forbids any figure of four notes to come back. It was built on 24 December against repetition, and it also forbids a tune that you can remember | Songs with a theme that returns on purpose, and a new song every 4 to 6 minutes |
+| Not enough feeling   | Chords wander by chance (`chordWalk` in `harmony.ts`), so there is no tension and no homecoming                                                                                            | Written chord progressions with a direction, phrases that swell and breathe     |
+
+**What the app composes and what is recorded.** Recorded are only single notes: one piano key, one plucked string. Every melody, chord and rhythm is still made by the app from a seed. No melody of your examples is copied: one of those channels had to take down its first "Gole Sangam" because of the melody's copyright. No name from the examples appears in the app.
+
+**The recipe of "Steady calm" and how sure it is**
+
+| Rule                                                                                                                        | Reason                                                                                                                                                                | How sure                                               |
+| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| No voices                                                                                                                   | Lyrics hurt memory and reading, instrumental lo-fi did not [4]                                                                                                        | good                                                   |
+| 72 beats a minute in three-four time. Four bars last exactly 10 seconds and are one phrase, so there are 6 phrases a minute | Heart and breathing followed phrases of about 10 seconds [17], best when all phrases are equally long and shaped by loudness [18]                                     | medium: small groups, listening at rest, not at work   |
+| Each phrase swells by 2 to 3 dB and eases, never more                                                                       | Large swells raise blood pressure, even music lowers it [17]                                                                                                          | medium                                                 |
+| It begins at 78 beats and slows to 72 in the first five minutes                                                             | Slowing music calmed more than quickening music in one study named in [20]. Several reviews favour slow music, but the newest numbers do not separate the speeds [20] | weak                                                   |
+| About every 9 minutes the music steps back for two minutes and only soft water stays                                        | A pause of two minutes lowered heart rate and blood pressure below the start [19]                                                                                     | medium: 24 people                                      |
+| Soft water below the music                                                                                                  | Natural sounds lower stress, water had the best health effect [8]                                                                                                     | good for the sound itself, unknown together with music |
+| Piano, harp, low strings, flute. Few notes, dull above 4000 Hz, no drums, no sudden sound                                   | Music that people choose for sleep and rest is acoustic, slow, soft and dull [21][22]                                                                                 | describes habits, proves no effect                     |
+| The theme returns                                                                                                           | You asked for it. Research on known against unknown music disagrees                                                                                                   | taste                                                  |
+
+**What must be said honestly.** Across 104 trials music lowered stress (d = 0.38 to 0.55) [5]. A stricter look at 14 experiments with healthy people after a stressful task found no reliable effect (g = 0.15, from −0.21 to 0.52) [20]. So there is no proven recipe. The app says "slow and even, made after what studies found", never "reduces stress". Your own sound test decides whether it helps you.
+
+**Test plan:**
+
+1. You hear the two-minute piece of the first task beside the same piece on today's calculated instruments. You say that it no longer sounds like a computer.
+2. Rendered without playing it, 150 seconds: −23 ± 1 LUFS, peaks under −3 dBFS, no clicks, the same seed gives the same result. The limits stay as they are.
+3. One simulated hour of "Steady calm": phrases last 10.0 ± 0.1 s after the first five minutes, the loudness of a phrase moves by 2 to 3 dB, every theme is heard at least 3 times inside its song, no theme appears in two songs of that hour, and there are 5 or 6 water pauses.
+4. Four simulated hours: under 250 audio nodes. `npm run check`, `npm run build`, `npm run test:e2e`: no failure.
+5. Internet off after the first visit: "Steady calm" plays. The same in the Windows, Android and Mac app.
+6. You work with it for 30 minutes and want to leave it on.
+
+**Tasks:**
+
+- [ ] (M) **First: one piece to decide by.** Write `scripts/samples/fetch.mjs`. It reads a list of files in `scripts/samples/list.json` and downloads them from `raw.githubusercontent.com` out of two libraries under CC0 1.0: `sgossner/VCSL` and `sgossner/VSCO-2-CE`, pinned to the commits `7f9e4b50cf48d03092cbcb8091c77bc67cd81409` and `52ceb8232052f43e60090dbdccc6eff7d0252ac2`. File names hold `#`, which must be written as `%23` in the address. They land in the git-ignored folder `tools/samples`. Total at most 300 MB (293 MB with the list of Phase 7e), checked before the first byte from the sizes GitHub reports. For this piece take only `Keys/Upright Nr1` (the `pp` and `mf` notes) and `Strings/Solo Contrabass/Pizz` from VSCO-2-CE and `Folk Harp` (the `v2` notes) from VCSL, 85 MB by the sizes read on 30 December. Then render two minutes of one written theme with chords in a script, once with these notes and once with the calculated instruments, both at −23 LUFS, as WAV files in `listening/`. Nothing in the app changes. _You approved the download on 30 December 2026._
+- [ ] (S) **You listen and decide.** Send both files to the user. Nothing below starts before the answer.
+- [ ] (M) **From recording to small file.** Write `scripts/samples/pack.mjs`: read a WAV file with our own reader (PCM, 16 or 24 bit, 1 or 2 channels, everything else is refused), cut the silence at the start, measure the real pitch, resample to 32 kHz mono, cut and fade the end (piano and harp 5 s, bass 2.5 s, drums 1 s, flute and strings their full length up to 7 s), bring each note to the same loudness as `level()` in `src/audio/music/instruments.ts`, compress to IMA ADPCM with 4 bits per sample, and write one file per instrument to `src/audio/sounds/<instrument>.bin` with a small header (version, sample rate, and for each note its pitch, touch and length). Write the reader in `src/audio/music/recorded.ts` without any browser code, so that Vitest can test it. Test: pack and unpack a sine and a decaying note, the error stays at least 30 dB below the sound.
+- [ ] (S) **Where they come from.** `assets-src/LICENSES.md`: library, address, commit id, licence, every original file name and what was changed. The credits in the app name both libraries. CC0 does not demand it, but it is fair.
+- [ ] (M) **Recorded instruments in the player.** In `src/audio/music/note.ts` and `instruments.ts` add the instruments `grand`, `harp`, `contrabass`, `flute`, `cellos`, `violins`, `chimes`, `felt` and `epiano` for Phase 7e as far as their files exist. Each instrument has its own sample rate and its own list of pitches instead of a fixed distance. The files are imported with `?url`, so that the build gives them a name with a hash under `/assets/`. `src/audio/mixer.ts` loads a file only when a music that needs it is chosen, and keeps the calculated instruments as they are. The pitch of a note may be a fraction, which Phase 7e needs. No note is moved by more than 3 half tones.
+- [ ] (M) **Songs with a theme.** Write `src/audio/music/theme.ts`. A theme has 8 bars: a question of 4 and an answer of 4. Make 200 candidates from the seed and keep the best by these rules: at least 60% steps, range at most a tenth, exactly one highest note, strong beats on notes of the chord, the question ends open and the answer at home, rests for breathing. A song is intro, A, A with small ornaments, B, A, outro, and lasts 4 to 6 minutes. Each return keeps the pitches on strong beats, so it is recognised, and changes ornaments, touch and accompaniment. A theme never returns in another song of the same day. Chords come from `src/audio/music/progressions.ts`, a list of at least 24 written progressions with a mood each, not from `chordWalk`. Existing music keeps `tuneMemory`.
+- [ ] (M) **"Steady calm".** Write `src/audio/music/steady.ts` after the recipe above. One function `phraseAt(time)` gives the start, length and swell of each phrase, so that a test can check it. The stream from `src/audio/nature/stream.ts` plays under it through the preset, not inside the music.
+- [ ] (S) **One slider for all new music.** In `src/audio/mix.ts` add one channel `songs` with a kind, like `rain` with `rainKind`: `songKind` is `steadyCalm` now, and `lofiCafe`, `teaHouse`, `magicLibrary`, `flute` later. Each kind is a layer of its own. In `src/data/db.ts` the level falls back to 0 and the kind to `steadyCalm`. Add the preset `steadyCalm` for focus and break (songs 1, stream 0.35), texts in `src/ui/strings.ts`, a fixture `src/data/fixtures/phase-7d.json`. `SOUND_VERSION` stays 3, because no existing sound changes.
+- [ ] (S) **[WARGAME] The file name is not the pitch.** Libraries count octaves differently. `pack.mjs` measures the pitch of every note and stops when it differs from the name by anything but whole octaves plus at most 40 cents. The measured pitch is stored.
+- [ ] (S) **[WARGAME] The files reach every app.** Check that the `.bin` files under `/assets/` are in the list of `config/offline.ts` and in the folders of `apps/windows`, `apps/android` and `apps/mac`, and that each app hands it out with status 200 and type `application/octet-stream`. Each app's own test chooses "Steady calm" and finds that sound was really made.
+- [ ] (S) **[WARGAME] A missing file is not silence.** When a sound file cannot be loaded or has another version, the player uses the calculated instrument (`grand` and `felt` become `piano`, `contrabass` becomes `upright`, `cellos` and `violins` become `strings`, all others `vibes`) and tries again when the music is next started. Vitest: the loader fails, music is still planned.
+- [ ] (S) **[WARGAME] First visit stays quick.** `install` in `src/offline/sw.js` stores all files or none. Give the sound files a list of their own that is stored after the page, one by one, and a failure there does not stop the page from being stored. Because their names carry a hash, a new version of the app takes unchanged sounds from the old store instead of loading 8 MB again. Playwright: one blocked sound file, and the page still opens without internet; a second version loads no sound file twice.
+
+**If it goes wrong**
+
+- The recorded piece sounds no better to you: stop before packing anything. Ask what bothers you, change the melody and chords first, then render once more. After two rounds without a yes, look for free finished tracks, each with your yes (the open task in Phase 7).
+- The compressed notes hiss: store that instrument with 16 bits at 24 kHz and drop every second pitch.
+- One instrument sounds bad: leave it out. The recipe works with piano, harp and bass alone.
+
+**Scalability notes:** A new instrument is one line in `list.json` and one file. All sound files together stay under 8 MB, one music needs at most 3 MB. Files are loaded only when they are needed. ⚠️ DEBT: the small sound files lie in git, so each new version of them makes the history bigger. Fine for a few versions. Future fix: Git LFS or a release download when the folder has changed more than ten times.
+
+**Security checklist:**
+
+- [ ] Downloads come only from the two named libraries at a pinned commit, their size is checked, and nothing from them is executed (A08)
+- [ ] The reader of the sound files refuses wrong lengths and unknown versions instead of reading past the end (A03)
+- [ ] The security policy stays unchanged, sounds come from our own address (A05)
+- [ ] No sound file holds names, places or other hidden notes of the original recording
+- [ ] No text promises an effect on health
+
+**Definition of Done:**
+
+- [ ] All tasks checked
+- [ ] Test plan passes
+- [ ] You said yes to the piece and to "Steady calm"
+- [ ] `docs/development_report.md` and `docs/sound-research.md` updated, version tagged `phase-7d`
+
+#### Risk Audit
+
+| Move/Task                 | Expected Observation                                    | Likely Failure                                                                                   | Causal Action                                                   | Counter-Move                               | Prevention (added to plan)                           |
+| ------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
+| First piece               | You prefer the recorded version                         | [HIGH] Real notes, but the music is still dull, because melody and touch were the bigger problem | Instruments are judged with a poor tune                         | Change the tune and render again           | The piece uses a written theme, and you decide first |
+| From recording to file    | Every note is in tune with every other                  | [HIGH] The bass plays an octave too high or one note is off, because names are trusted           | Octaves are counted differently in the libraries                | Correct that note by hand                  | [WARGAME] The file name is not the pitch             |
+| Sound files in the apps   | "Steady calm" sounds the same everywhere                | [HIGH] Works in Chrome, silent in an app, because the app does not hand out `.bin` files         | Each app has its own small file server                          | Add the type there                         | [WARGAME] The files reach every app                  |
+| Loading                   | Music starts within two seconds                         | [MED] One failed file gives silence without a message                                            | Loading was never able to fail before, all sound was calculated | Start the music again                      | [WARGAME] A missing file is not silence              |
+| Offline worker            | The first visit is as fast as today                     | [MED] 8 MB must be stored before the page works offline, and one broken file cancels everything  | All files are stored in one step                                | Leave the sounds out of the first step     | [WARGAME] First visit stays quick                    |
+| Songs with a theme        | You can hum it, and it does not annoy you after an hour | [HIGH] The complaint of 24 December comes back: "repetetive"                                     | The theme returns too often or for too long                     | More songs, shorter ones, one return fewer | Test 3 sets a lower and an upper limit               |
+| "Steady calm" and wording | People know what it is                                  | [MED] A text or a shop page says "anti-stress" as a promise                                      | The wish is copied into the app                                 | Change the text                            | The wording is fixed above                           |
+
+**Fork trigger:** if you prefer the calculated version in the first task, keep today's instruments, skip the packing and go on with "Songs with a theme".
+
+### Phase 7e: Four kinds of music from your examples
+
+**Goal:** Four more kinds of music, each made after what you like in your examples and none of it copied.
+
+**MVP definition:** "Lo-fi café", "Persian tea house", "Magical library" and "Brown noise and flute" can each be chosen and play without end.
+
+| Option                | From your examples      | How it is made                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lo-fi café            | Lofi Girl, seijuslog    | 70 to 84 beats, late swing, recorded soft piano or electric piano, contrabass, soft kick, snare and hat. A short theme on piano, vibes or flute. The tape sways a little, some crackle                                                                                                                                                                                                        |
+| Persian tea house     | We Are Jazz, Farsi Jazz | Slow six-eight time, 50 to 60 big beats. Soft piano and contrabass, a calculated setar with doubled strings and short tremolo, quiet frame drum. Two families of scale: Esfahan, close to harmonic minor, and Shur with its quarter tones. Shur counted from its home note: 0, 135, 295, 495, 700, 790, 995 cents, and the fifth may sink to 630 on the way down, after measured playing [23] |
+| Magical library       | Your library ambience   | Slow three-four time, 60 to 72 beats. Harp, chimes, soft strings, flute, a little piano, no drums. Major chords with a borrowed minor one for wonder                                                                                                                                                                                                                                          |
+| Brown noise and flute | Faye Can Focus          | Focus: brown noise and nothing else. Break: a flute over water, slow and free, as a small reward                                                                                                                                                                                                                                                                                              |
+
+**Test plan:**
+
+1. For each music the checks 2 to 4 of Phase 7d, with its own tempo.
+2. Shur: no chord on piano or strings ever holds a quarter tone. Only the setar and the flute may play one, and never at the same moment as a piano note less than 80 cents away.
+3. You hear two minutes of each before it is built in, then ten minutes while working. You say yes to each on its own.
+4. Checks 1 to 9 under "Verification Runs", plus the tests of all three apps.
+
+**Tasks:**
+
+- [ ] (S) **The other recordings.** With `fetch.mjs`, inside the same 300 MB: from VCSL `TX81Z/FM Piano`, `Vibraphone/Soft Mallets`, `Hand Chimes`, `Frame Drum`, `Bass Drum 1`, `Snare Drum, Modern 1`, `Hi-Hat Cymbal`; from VSCO-2-CE `Woodwinds/Flute/susvib` and the `v1` notes of `Strings/Cello Section/susvib` and `Strings/Violin Section/susVib`. Pack them with `pack.mjs`.
+- [ ] (M) **Lo-fi café** in `src/audio/music/cafe.ts`, after the table. Drums are recorded hits played into one-bar pieces by `drums.ts`. The tape sway is a slow change of pitch by at most 6 cents. Render two minutes, let the user listen, then build it in.
+- [ ] (M) **The setar** in `src/audio/music/setar.ts`: a plucked string after Karplus and Strong, two strings a few cents apart, a small bright body, single strokes and a soft tremolo. Render ten single notes and one short phrase and let the user judge these first. The free libraries hold no setar, tar or santur.
+- [ ] (M) **Persian tea house** in `src/audio/music/teahouse.ts`, after the table. Chords use only notes of the scale without quarter tones. In Shur the piano leaves the place of the quarter tone empty, usually as an open fifth. Render two minutes in each scale and let the user listen.
+- [ ] (M) **Magical library** in `src/audio/music/library.ts`, after the table. Its melodies must not remind anyone of a known film or game: leave out themes with three or more half-tone steps in a row, render two minutes and ask the user whether a known tune comes to mind. If yes, that seed is dropped.
+- [ ] (S) **Brown noise and flute** in `src/audio/music/flute.ts` for the break. The focus preset is brown noise alone and is labelled "popular, untested", because no study of it is known.
+- [ ] (S) **Options, texts, data.** Add the four kinds to `songKind`, the presets `lofiCafe`, `teaHouse`, `magicLibrary`, `brownFlute` for focus and break, texts, a fixture `phase-7e.json`. "Brown noise and flute" sets both lists when it is chosen for focus, and says so.
+- [ ] (S) **The old music with the new instruments.** Render two minutes each of today's focus music, break music, "Lo-fi beats" and "Light jazz" with recorded instead of calculated instruments. The user decides for each: change, keep or remove. A changed one raises `SOUND_VERSION` to 4, which ends a running sound test with a friendly sentence.
+- [ ] (S) **Into all apps.** Build Windows and Android, raise the version of the Mac app so that GitHub builds it, run each app's tests, and give the user the new files.
+- [ ] (S) **[WARGAME] The list of sounds stays short to read.** With all presets there are about 14. Show them in two groups, "Music" and "Nature and noise", without a new page. Playwright: every option can be reached with the keyboard and on a phone.
+- [ ] (S) **[WARGAME] One at a time.** Each music is its own commit with its own samples heard. If the user says no to one after two rounds, it is left out and the others go on.
+
+**If it goes wrong**
+
+- The setar sounds like a computer after two rounds: the flute or the harp plays its melody, and the scale and the rhythm carry the Persian colour.
+- Quarter tones beside the piano sound out of tune to you: use only Esfahan.
+
+**Scalability notes:** A new kind of music is one file with a composer, one entry in `mixer.ts` and one in `mix.ts`.
+
+**Security checklist:**
+
+- [ ] The same points as in Phase 7d for every new file
+- [ ] No name of an artist, a channel, a film or a game in the app, the code or the file names
+- [ ] No theme was written down from a recording or from sheet music
+
+**Definition of Done:**
+
+- [ ] All tasks checked
+- [ ] Test plan passes
+- [ ] You have said yes or no to each music
+- [ ] `docs/development_report.md` updated, version tagged `phase-7e`
+
+#### Risk Audit
+
+| Move/Task                   | Expected Observation                       | Likely Failure                                                                                           | Causal Action                                      | Counter-Move                       | Prevention (added to plan)                                |
+| --------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---------------------------------- | --------------------------------------------------------- |
+| Persian tea house           | It feels like home to someone who knows it | [HIGH] A cliché: "oriental" notes over jazz chords. Numbers cannot show it                               | Written from tables, by someone who cannot hear it | Ask the user what is wrong, change | You judge the setar first, then two minutes in each scale |
+| Quarter tones               | The setar sings, the piano supports        | [HIGH] They rub against the piano and sound like a mistake                                               | The piano plays the neighbouring half tone         | Take the scale without them        | Test 2, and the fork to Esfahan                           |
+| Magical library, Lo-fi café | Original music in a familiar mood          | [HIGH] A theme comes too close to a known one, and the app is public                                     | Too much imitation of an example                   | Remove that seed or theme          | No theme is taken from a recording, you listen for it     |
+| Four new musics at once     | Each one is good                           | [MED] Four half-finished ones, and none that you love                                                    | All are started at the same time                   | Finish one, leave the others out   | [WARGAME] One at a time                                   |
+| Processor and memory        | As quiet a computer as today               | [MED] Changing often between musics keeps every instrument in memory, about 8 times the size of its file | Loaded sounds are never let go                     | Reload the page                    | Test: after changing through all, under 80 MB of sounds   |
+| Settings of older versions  | An older copy of the app still opens       | [MED] It does not know the new option and falls back to the usual sound                                  | The three apps are updated by hand                 | Update that app                    | Fixture and "Step back" in the Verification Runs          |
+
+**Checked on 30 December:** by their file names, the pitches of all chosen instruments lie at most 7 half tones apart, so no note is moved by more than 3. `pack.mjs` prints the measured gaps and stops if that turns out wrong.
+
 ### Phase 8: Two weeks of real use
 
 **Goal:** Find out whether Nook really helps you before anyone else gets it.
@@ -758,20 +920,22 @@ Copy this for each phase into `docs/development_report.md`.
 | The redesign breaks something that works      | version history first, all 64 browser tests carried over                                  |
 | The browser delays or hides break alerts      | proved in Phase 0, three separate cues, checked again in Phase 8                          |
 | The sound doesn't help, or noise hurts focus  | personal sound test, silence is a full option                                             |
+| New music still sounds made by a computer     | one short piece decides first, before anything is built in                                |
 | AI answers badly in a crisis                  | last phase, opt-in, tested, with a stop condition                                         |
 
 ## Appendix B: What the sound research says
 
-| Sound                                                 | Evidence                                                                                                                                                      | What the app does                               |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| White or pink noise                                   | Small benefit for people with ADHD or strong ADHD symptoms (g = 0.25). Slightly **harmful** for people without (g = −0.21). [1]                               | Offered, never forced. You test it on yourself. |
-| Brown noise                                           | Popular, but the same review found **no studies**. [1]                                                                                                        | Offered and labelled "popular, untested".       |
-| Music with a fast, subtle pulse (about 16 per second) | Helped sustained attention in people with attention difficulties. The authors have ties to Brain.fm, which made the music. [2][3]                             | Optional "Focus pulse" switch, off by default.  |
-| Music with lyrics                                     | Hurts memory and reading (d ≈ −0.3). [4]                                                                                                                      | No voices, ever.                                |
-| Instrumental lo-fi                                    | No measurable help or harm, though people believe it helps. [4]                                                                                               | Fine as a comfortable default.                  |
-| Calm music for stress and anxiety                     | The strongest evidence here: stress d = 0.38–0.55 across 104 trials [5]; anxiety d = −0.77 across 21 comparisons [6].                                         | Main sound for breaks.                          |
-| Birdsong and water                                    | Six minutes of birdsong lowered anxiety, with no effect on thinking skills. [7] Water had the largest health benefit and birds the largest stress relief. [8] | Break layer, plus rain and fireplace for work.  |
-| Binaural beats                                        | Conflicting results. [9]                                                                                                                                      | Left out.                                       |
+| Sound                                                 | Evidence                                                                                                                                                      | What the app does                                |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| White or pink noise                                   | Small benefit for people with ADHD or strong ADHD symptoms (g = 0.25). Slightly **harmful** for people without (g = −0.21). [1]                               | Offered, never forced. You test it on yourself.  |
+| Brown noise                                           | Popular, but the same review found **no studies**. [1]                                                                                                        | Offered and labelled "popular, untested".        |
+| Music with a fast, subtle pulse (about 16 per second) | Helped sustained attention in people with attention difficulties. The authors have ties to Brain.fm, which made the music. [2][3]                             | Optional "Focus pulse" switch, off by default.   |
+| Music with lyrics                                     | Hurts memory and reading (d ≈ −0.3). [4]                                                                                                                      | No voices, ever.                                 |
+| Instrumental lo-fi                                    | No measurable help or harm, though people believe it helps. [4]                                                                                               | Fine as a comfortable default.                   |
+| Calm music for stress and anxiety                     | The strongest evidence here: stress d = 0.38–0.55 across 104 trials [5]; anxiety d = −0.77 across 21 comparisons [6].                                         | Main sound for breaks.                           |
+| Music after a stressful task, healthy people          | 14 experiments, no reliable effect: g = 0.15, from −0.21 to 0.52 [20].                                                                                        | No promise in any text. You test it on yourself. |
+| Birdsong and water                                    | Six minutes of birdsong lowered anxiety, with no effect on thinking skills. [7] Water had the largest health benefit and birds the largest stress relief. [8] | Break layer, plus rain and fireplace for work.   |
+| Binaural beats                                        | Conflicting results. [9]                                                                                                                                      | Left out.                                        |
 
 **Breaks.** Breaks under 10 minutes give a small lift in energy (d = 0.36) and reduce fatigue (d = 0.35), with no reliable effect on performance [10]. Studies comparing Pomodoro with self-chosen breaks disagree [11], so the intervals are adjustable.
 
@@ -822,6 +986,13 @@ Everything uses the browser's built-in Web Audio, with no audio library. Every r
 14. [Chrome timer throttling](https://developer.chrome.com/blog/timer-throttling-in-chrome-88)
 15. [Document Picture-in-Picture](https://developer.chrome.com/docs/web-platform/document-picture-in-picture)
 16. [Browser storage rules](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)
+17. [Bernardi et al. 2009, phrases of 10 seconds](https://doi.org/10.1161/circulationaha.108.806174) (24 people, summary read)
+18. [Cotic et al. 2025, phrases, heart and breathing](https://doi.org/10.1109/embc58623.2025.11253655) (89 people, summary read)
+19. [Bernardi et al. 2006, the importance of silence](https://pmc.ncbi.nlm.nih.gov/articles/PMC1860846/) (24 people, summary read)
+20. [Adiasto et al. 2022, music after a stressful task](https://pmc.ncbi.nlm.nih.gov/articles/PMC9205498/) (14 experiments, results read)
+21. [Scarratt et al. 2023, what sleep music sounds like](https://pmc.ncbi.nlm.nih.gov/articles/PMC9847986/) (summary read)
+22. [Kirk and Timmers 2025, sleep and relaxation playlists](https://journals.sagepub.com/doi/10.1177/10298649241269011) (search summary read)
+23. [Intervals in Iranian music, measured](https://arxiv.org/abs/2108.01283) (tables read)
 
 Also used: [Minecraft EULA](https://minecraft.net/eula) · [Versilian samples](https://github.com/sgossner/VCSL) · [Freesound licences](https://www.freesound.org/help/faq) · [Claude Haiku 5.5 pricing](https://platform.claude.com/docs/en/models/haiku-5-5/overview) · [US state AI therapy laws tracker](https://library.sentio.org/blogs/blog/state-laws-ai-therapy) · [EU wellness and medical app rules](https://www.ibanet.org/digital-therapeutics-ai-health-apps-regulatory-intellectual-property) · [Mini Cozy Room](https://store.steampowered.com/app/3511030/Mini_Cozy_Room__LoFi/) · [Hocus Focus](https://store.steampowered.com/app/4202710/Hocus_Focus/)
 

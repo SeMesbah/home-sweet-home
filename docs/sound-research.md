@@ -52,3 +52,15 @@ Wish of 24 December 2026: "also add a light jazz". A quiet evening trio of piano
 - `jazz.ts` holds the melody, the left hand and the brushes. In one hour a figure of four notes returns 4 to 7 times.
 - The brushes are a kit of their own, so nobody else has to load them.
 - No study is known to us that says anything about light jazz and focus, so the app claims nothing.
+
+## Why the music is only okay, and what comes next
+
+Answer of the user on 30 December 2026: it sounds artificial, it has no real melody, it has not enough feeling.
+
+- **Artificial:** every instrument is a sum of sine waves. The next music plays single recorded notes from two free libraries (CC0).
+- **No melody:** the rule against repetition of 24 December forbids any four notes to come back. That stops loops, and it also stops a tune. The next music has songs with a theme that returns.
+- **Feeling:** chords wander by chance. The next music uses written progressions with a direction.
+
+**What studies say about calming music.** Across 104 trials music lowered stress, but 14 stricter experiments with healthy people found no reliable effect. Phrases of about 10 seconds, a pause of two minutes and small swells have some support from small groups at rest. Nothing is proven for music while working. No recipe is proven, and the app promises nothing.
+
+The recipe, the sources and the tasks are in Phases 7d and 7e of `docs/plan.md`.
