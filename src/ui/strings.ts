@@ -60,7 +60,7 @@ export const text = {
   },
   presetNotes: {
     rainyLibrary: 'Rain on the roof and windows, a little fire and sparse music.',
-    steadyCalm: 'Slow and even, made after what studies found, with quiet pauses.',
+    steadyCalm: 'Slow, even, with pauses. Made after what studies found.',
     fireside: 'A crackling fire with sparse music.',
     quietHum: 'Deep brown noise. Popular, but not yet tested in studies.',
     musicOnly: 'Sparse, wordless music with nothing under it.',

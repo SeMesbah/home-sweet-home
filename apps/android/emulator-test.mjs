@@ -56,6 +56,8 @@ const inFront = () =>
   shell('dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"').includes(
     PACKAGE,
   );
+/** The window that gets the keys. While the phone turns, it can be none, and a key press is lost. */
+const keysGoTo = () => shell('dumpsys window | grep mCurrentFocus');
 /** Only the locks held now. Android also keeps a log of those that were given back. */
 const holdsWakeLock = () => /_WAKE_LOCK +'HomeSweetHome:session'/.test(shell('dumpsys power'));
 const turn = (rotation) => {
@@ -167,8 +169,13 @@ async function start(page) {
   await until('the page lies turned again', lies);
   say('turning the phone');
 
+  await until('the app gets the keys', () => keysGoTo().includes(PACKAGE));
+  await wait(1000);
   shell('input keyevent KEYCODE_BACK');
-  await until('back leaves the app', () => !inFront());
+  await until('back leaves the app', () => {
+    if (inFront()) throw new Error(`the keys go to ${keysGoTo()}`);
+    return true;
+  });
   shell(`am start -W -n ${PACKAGE}/.MainActivity`);
   await button(page, 'Menu').click();
   await page.getByRole('dialog').waitFor();
