@@ -1,13 +1,12 @@
 /** Turns planned notes into sound, a little ahead of time. */
-import { drumBar, type DrumBar, type DrumKit } from './drums';
-import { INSTRUMENT_RATE } from './instruments';
+import { drumBar, type DrumBar, type Drums } from './drums';
 import type { StereoLoops } from '../noise';
 import type { Composer, Instrument, Note } from './note';
 import { choose, easedIn, mixStrike, type Sounds } from './strike';
 
 export interface MusicSounds {
   notes: Partial<Record<Instrument, Sounds<AudioBuffer>>>;
-  drums?: DrumKit;
+  drums?: Drums;
 }
 
 export interface Score {
@@ -98,8 +97,8 @@ export function createPlayer(
     playStereo(both, begin, rate);
   }
 
-  function playBar(kit: DrumKit, bar: DrumBar) {
-    playStereo(drumBar(kit, bar, INSTRUMENT_RATE), bar.time, INSTRUMENT_RATE);
+  function playBar({ kit, rate }: Drums, bar: DrumBar) {
+    playStereo(drumBar(kit, bar, rate), bar.time, rate);
   }
 
   function playStereo({ left, right }: StereoLoops, at: number, rate: number) {

@@ -202,9 +202,15 @@ export function wavOf(channels, rate, random) {
 
 /**
  * One struck or plucked note as the app will have it: one microphone, no rumble, no silence before
- * it, cut, faded and as loud as every other note.
+ * it, cut, faded and as loud as every other note. The fade takes the given share of its length.
  */
-export function struckNote({ midi, onset, seconds: whole }, { rate, channels }, most, app) {
+export function struckNote(
+  { midi, onset, seconds: whole },
+  { rate, channels },
+  most,
+  app,
+  fading = 0.4,
+) {
   const { loudness, TARGET_LUFS, applyBiquad, highpass } = app;
   let mono = fuller(channels, rate, midi);
   // What lies well below the tone is only the rumble of the room.
@@ -231,7 +237,7 @@ export function struckNote({ midi, onset, seconds: whole }, { rate, channels }, 
   const samples = resampled(mono, step, Math.floor(seconds * NOTE_RATE), begin * rate, bell(0.95 / step)); // prettier-ignore
   // Some files begin in the middle of a wave.
   const rise = 0.003 * NOTE_RATE;
-  const fade = 0.4 * samples.length;
+  const fade = fading * samples.length;
   for (let i = 0; i < rise; i++) samples[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / rise);
   for (let i = 0; i < fade; i++) samples[samples.length - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade); // prettier-ignore
   // Some keys and strings were struck harder than their neighbours. Where the start stands out by

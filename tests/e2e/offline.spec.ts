@@ -86,9 +86,22 @@ const worker = (page: Page) =>
 const lookForUpdate = (page: Page) =>
   page.evaluate(async () => void (await (await navigator.serviceWorker.ready).update()));
 
+/** Asks once more if the page was just then loading itself again, to change to a new version. */
+async function afterReload<T>(page: Page, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (!String(error).includes('context was destroyed')) throw error;
+    await page.waitForLoadState();
+    return read();
+  }
+}
+
 const versions = (page: Page) =>
-  page.evaluate(async () =>
-    (await caches.keys()).filter((name) => name !== 'home-sweet-home-active'),
+  afterReload(page, () =>
+    page.evaluate(async () =>
+      (await caches.keys()).filter((name) => name !== 'home-sweet-home-active'),
+    ),
   );
 
 /** Publishes a new version: the page asks for a file that no earlier version has stored. */
@@ -288,14 +301,16 @@ function publishSounds(...names: string[]) {
 
 /** The made-up sounds in the newest store. */
 const storedSounds = (page: Page) =>
-  page.evaluate(async () => {
-    const names = (await caches.keys()).filter((name) => name !== 'home-sweet-home-active');
-    const requests = await (await caches.open(names.at(-1) ?? '')).keys();
-    return requests
-      .map((request) => /\/(test-.+)\.bin$/.exec(request.url)?.[1])
-      .filter(Boolean)
-      .sort();
-  });
+  afterReload(page, () =>
+    page.evaluate(async () => {
+      const names = (await caches.keys()).filter((name) => name !== 'home-sweet-home-active');
+      const requests = await (await caches.open(names.at(-1) ?? '')).keys();
+      return requests
+        .map((request) => /\/(test-.+)\.bin$/.exec(request.url)?.[1])
+        .filter(Boolean)
+        .sort();
+    }),
+  );
 
 const sound = (page: Page, name: string) =>
   page.evaluate(async (name) => (await fetch(`/assets/${name}.bin`)).text(), name);

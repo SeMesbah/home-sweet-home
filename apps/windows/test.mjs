@@ -68,13 +68,15 @@ function listenIn() {
   const load = window.fetch;
   window.fetch = async (...args) => {
     const answer = await load(...args);
-    const name = /([a-z]+)-[^/]*\.bin$/.exec(answer.url)?.[1];
+    const name = /([a-zA-Z]+)-[^/]*\.bin$/.exec(answer.url)?.[1];
     if (name) window.recorded.push(`${name} ${answer.status}`);
     return answer;
   };
   window.blocked = [];
   addEventListener('securitypolicyviolation', (e) => window.blocked.push(e.violatedDirective));
 }
+/** The files of recorded notes so far, each once. */
+const files = (page) => page.evaluate(() => [...new Set(window.recorded)].sort());
 const level = (page) =>
   page.evaluate(() => {
     if (!window.tap) return -Infinity;
@@ -181,10 +183,15 @@ try {
   ok('sweetHome is there, no service worker');
 
   await panelButton(page, 'Settings', 'Sound');
-  await page
-    .getByRole('group', { name: 'Sound while you focus' })
-    .getByText('Steady calm', { exact: true })
-    .click();
+  const sounds = page.getByRole('group', { name: 'Sound while you focus' });
+  await sounds.getByText('Lo-fi café', { exact: true }).first().click();
+  await sounds.getByRole('button', { name: 'Listen' }).click();
+  await expect
+    .poll(() => files(page), { timeout: 15_000 })
+    .toEqual(['cafeKit 200', 'contrabass 200', 'grand 200', 'vibraphone 200']);
+  await expect.poll(() => level(page), { timeout: 15_000 }).toBeGreaterThan(-50);
+  ok(`"Lo-fi café" can be listened to, sound at ${(await level(page)).toFixed(1)} dB`);
+  await sounds.getByText('Steady calm', { exact: true }).first().click();
   await closePanel(page);
   await panelButton(page, 'Settings', 'Rhythm');
   await page.getByRole('dialog').getByText('Custom', { exact: false }).first().click();
@@ -197,8 +204,12 @@ try {
   ok('a round starts and the program hears of it');
 
   await expect
-    .poll(() => page.evaluate(() => window.recorded.toSorted()), { timeout: 15_000 })
-    .toEqual(['cellos 200', 'contrabass 200', 'flute 200', 'grand 200', 'harp 200']);
+    .poll(() => files(page), { timeout: 15_000 })
+    .toEqual(
+      ['cafeKit', 'cellos', 'contrabass', 'flute', 'grand', 'harp', 'vibraphone'].map(
+        (name) => `${name} 200`,
+      ),
+    );
   await expect.poll(() => level(page), { timeout: 15_000 }).toBeGreaterThan(-50);
   ok(`"Steady calm" on recorded instruments, sound at ${(await level(page)).toFixed(1)} dB`);
 

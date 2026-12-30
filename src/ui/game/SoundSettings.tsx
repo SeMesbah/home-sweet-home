@@ -9,6 +9,7 @@ import {
   RAINS,
   REST_PRESET_IDS,
   REST_PRESETS,
+  SONGS,
   type Mix,
   type MixChoice,
   type Mood,
@@ -70,7 +71,19 @@ function SoundPicker<P extends keyof typeof text.presets>(
               value={choice.levels[channel]}
               onChange={(level) => custom({ levels: { ...choice.levels, [channel]: level } })}
             />
-            {channel === 'songs' && <p className="note">{text.songsNote}</p>}
+            {channel === 'songs' && (
+              <>
+                <Choices
+                  legend={text.songKind}
+                  name={`${mood}-songs`}
+                  options={SONGS}
+                  labels={text.songKinds}
+                  value={choice.songKind}
+                  onPick={(songKind) => custom({ songKind })}
+                />
+                <p className="note">{text.songsNote}</p>
+              </>
+            )}
             {channel === 'rain' && (
               <Choices
                 legend={text.rainKind}

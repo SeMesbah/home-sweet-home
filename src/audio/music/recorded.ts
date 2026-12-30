@@ -11,17 +11,21 @@
 import type { Samples } from './grain';
 import type { Recorded } from './note';
 
+const GRAND = { low: 40, high: 88 };
+
 /**
  * The lowest and the highest pitch that each instrument may play. No whole pitch between them is
  * moved by more than 3.5 half tones. The bass goes no lower, because the recordings of its lowest
  * strings drown in the noise of the room.
  */
 export const RECORDED_RANGE: Record<Recorded, { low: number; high: number }> = {
-  grand: { low: 40, high: 88 },
+  grand: GRAND,
   harp: { low: 41, high: 86 },
   contrabass: { low: 35, high: 57 },
   cellos: { low: 36, high: 64 },
   flute: { low: 60, high: 86 },
+  felt: GRAND,
+  vibraphone: { low: 57, high: 88 },
 };
 
 export const isRecorded = (instrument: string): instrument is Recorded =>

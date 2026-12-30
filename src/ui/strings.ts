@@ -46,6 +46,7 @@ export const text = {
   presets: {
     rainyLibrary: 'Rainy library',
     steadyCalm: 'Steady calm',
+    lofiCafe: 'Lo-fi café',
     fireside: 'Fireside',
     quietHum: 'Quiet hum',
     musicOnly: 'Music only',
@@ -61,6 +62,7 @@ export const text = {
   presetNotes: {
     rainyLibrary: 'Rain on the roof and windows, a little fire and sparse music.',
     steadyCalm: 'Slow, even, with pauses. Made after what studies found.',
+    lofiCafe: 'Soft piano, vibraphone, bass and slow drums. Short tunes that return.',
     fireside: 'A crackling fire with sparse music.',
     quietHum: 'Deep brown noise. Popular, but not yet tested in studies.',
     musicOnly: 'Sparse, wordless music with nothing under it.',
@@ -87,6 +89,8 @@ export const text = {
     jazz: 'Jazz',
     songs: 'Songs',
   },
+  songKind: 'Kind of song',
+  songKinds: { steadyCalm: 'Steady calm', lofiCafe: 'Lo-fi café' },
   songsNote:
     'Composed by the app, played on recorded notes from VSCO 2 CE and VCSL by Versilian Studios (CC0).',
   rainKind: 'Kind of rain',

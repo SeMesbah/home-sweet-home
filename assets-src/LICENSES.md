@@ -24,10 +24,22 @@ The files in `src/audio/sounds/` are made from single notes of two free librarie
 **`harp.bin`**, from VCSL, folder `Chordophones/Composite Chordophones/Folk Harp`:
 `EWHarp_Normal_E1_v2_RR1.wav`, `EWHarp_Normal_A#1_v2_RR1.wav`, `EWHarp_Normal_E2_v2_RR1.wav`, `EWHarp_Normal_A#2_v2_RR1.wav`, `EWHarp_Normal_E3_v2_RR1.wav`, `EWHarp_Normal_A#3_v2_RR1.wav`, `EWHarp_Normal_E4_v2_RR1.wav`, `EWHarp_Normal_A#4_v2_RR1.wav`, `EWHarp_Normal_E5_v2_RR1.wav`
 
+**`vibraphone.bin`**, from VCSL, folder `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets`:
+`Vibes_soft_A4_v2_rr1_Main.wav`, `Vibes_soft_C3_v2_rr1_Main.wav`, `Vibes_soft_D4_v2_rr1_Main.wav`, `Vibes_soft_E5_v2_rr1_Main.wav`, `Vibes_soft_G3_v2_rr1_Main.wav`
+
+**`cafeKit.bin`**, from VCSL, three folders:
+
+- `Membranophones/Struck Membranophones/Bass Drum 1`: `BDrumNew_hit_v2_rr1_Sum.wav`, `BDrumNew_hit_v2_rr2_Sum.wav`, `BDrumNew_hit_v3_rr1_Sum.wav`, `BDrumNew_hit_v3_rr2_Sum.wav`, `BDrumNew_hit_v5_rr1_Sum.wav`, `BDrumNew_hit_v5_rr2_Sum.wav`
+- `Membranophones/Struck Membranophones/Snare Drum, Modern 1`: `Snare2_HitSN_v3_rr1_Mid.wav`, `Snare2_HitSN_v3_rr2_Mid.wav`, `Snare2_HitSN_v5_rr1_Mid.wav`, `Snare2_HitSN_v5_rr2_Mid.wav`, `Snare2_HitSN_v6_rr1_Mid.wav`, `Snare2_HitSN_v6_rr2_Mid.wav`, `Snare2_stick_v1_rr1_Mid.wav`, `Snare2_stick_v1_rr2_Mid.wav`
+- `Idiophones/Struck Idiophones/Hi-Hat Cymbal`: `HiHat_HitC_v1_rr1_Mid.wav`, `HiHat_HitC_v1_rr2_Mid.wav`, `HiHat_HitC_v2_rr1_Mid.wav`, `HiHat_HitC_v2_rr2_Mid.wav`, `HiHat_HitC_v3_rr1_Mid.wav`, `HiHat_HitC_v3_rr2_Mid.wav`, `HiHat_HitLoose_rr1_Mid.wav`, `HiHat_HitLoose_rr2_Mid.wav`, `HiHat_HitO_rr1_Mid.wav`, `HiHat_HitO_rr2_Mid.wav`
+
 ## What was changed
 
 By `scripts/samples/pack.mjs`, for every note: one of the two microphones, no rumble below the tone, no silence before it, cut and faded, 32 kHz, equally loud, compressed to IMA ADPCM. Only the pitch, the length and the sound are kept, no other text of the original files.
 
 - Piano: hard starts eased, moved by a few cents to the pitch of its key, soft and firm recordings blended and dulled into three touches.
+- The felt piano of the café has no file: the app makes it from `grand.bin` by taking away its high sounds.
 - Harp and bass: hard starts eased. The harp is dulled.
 - Cellos and flute: the slow swelling within a held note is evened out.
+- Vibraphone: dulled. The discs did not turn in the recordings, so it has no tremolo.
+- Drums of the café: the highest and the lowest sounds taken away, hard starts eased, cut short. The takes of one stroke are equally loud, the strokes are not.

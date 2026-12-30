@@ -2,8 +2,11 @@
 export type Calculated =
   'piano' | 'guitar' | 'vibes' | 'keys' | 'bass' | 'pad' | 'strings' | 'upright';
 
-/** Played from recorded single notes. Their ranges are in recorded.ts. */
-export type Recorded = 'grand' | 'harp' | 'contrabass' | 'cellos' | 'flute';
+/**
+ * Played from recorded single notes. Their ranges are in recorded.ts. The felt piano is the grand
+ * with something soft in front of its strings.
+ */
+export type Recorded = 'grand' | 'harp' | 'contrabass' | 'cellos' | 'flute' | 'felt' | 'vibraphone';
 
 export type Instrument = Calculated | Recorded;
 

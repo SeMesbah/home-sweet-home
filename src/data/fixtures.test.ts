@@ -9,7 +9,7 @@ const folder = new URL('./fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(name, folder), 'utf8')) as Backup;
 
-const latest = fixture('phase-7d.json');
+const latest = fixture('phase-7e.json');
 const record = latest.settings[0];
 if (!record) throw new Error('no settings in the fixture');
 const keys = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
@@ -91,6 +91,14 @@ describe('settings from another build', () => {
     }
     await store({ focusMix: { ...mine, rainKind: 'rainSteady' } });
     expect((await db.loadSettings()).focusMix.rainKind).toBe('rainSteady');
+  });
+
+  it('gives a mix with an unknown kind of song the first one', async () => {
+    const mine = { ...changed.focusMix, preset: 'custom' as const };
+    await store({ focusMix: { ...mine, songKind: 'opera' } });
+    expect((await db.loadSettings()).focusMix).toEqual({ ...mine, songKind: 'steadyCalm' });
+    await store({ focusMix: mine });
+    expect((await db.loadSettings()).focusMix.songKind).toBe('lofiCafe');
   });
 
   it('gives a missing field its default', async () => {

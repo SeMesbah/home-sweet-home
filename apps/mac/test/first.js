@@ -6,7 +6,7 @@ const recorded = [];
 const load = window.fetch;
 window.fetch = async (...args) => {
   const answer = await load(...args);
-  const name = /([a-z]+)-[^/]*\.bin$/.exec(answer.url)?.[1];
+  const name = /([a-zA-Z]+)-[^/]*\.bin$/.exec(answer.url)?.[1];
   if (name) recorded.push(`${name} ${answer.status}`);
   return answer;
 };
@@ -126,6 +126,10 @@ run({
     await wait(1);
     await snapshot('3 settings');
     // The first of the two lists is the sound for focus.
+    await tap('Lo-fi café', '.choices label');
+    await tap('Listen', '.listen');
+    await until('the four files of the café', () => new Set(recorded).size >= 4, 40);
+    await wait(2);
     await tap('Steady calm', '.choices label');
     await wait(0.5);
     await tap('Rhythm', '[role="tab"]');
@@ -151,9 +155,9 @@ run({
     await snapshot('5 focus');
   },
   async 'The files of the recorded instruments arrive'() {
-    await until('five files', () => recorded.length >= 5, 40);
-    const names = ['cellos', 'contrabass', 'flute', 'grand', 'harp'];
-    const found = recorded.toSorted().join(', ');
+    await until('seven files', () => new Set(recorded).size >= 7, 40);
+    const names = ['cafeKit', 'cellos', 'contrabass', 'flute', 'grand', 'harp', 'vibraphone'];
+    const found = [...new Set(recorded)].sort().join(', ');
     expect(found === names.map((name) => `${name} 200`).join(', '), found);
     return found;
   },

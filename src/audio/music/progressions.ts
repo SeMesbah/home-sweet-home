@@ -94,6 +94,17 @@ const QUALITIES: Record<string, { tones: readonly number[]; face: readonly numbe
   m6: { tones: [0, 3, 7, 9], face: [3, 9] },
   m7: { tones: [0, 3, 7, 10], face: [3, 10] },
   m9: { tones: [0, 3, 7, 10, 2], face: [3, 10] },
+  // The colours of jazz, for the lo-fi café.
+  '69': { tones: [0, 4, 7, 9, 2], face: [4, 9] },
+  '9': { tones: [0, 4, 7, 10, 2], face: [4, 10] },
+  '13': { tones: [0, 4, 7, 10, 2, 9], face: [4, 10] },
+  '13sus': { tones: [0, 5, 7, 10, 2, 9], face: [5, 10] },
+  '7b9': { tones: [0, 4, 7, 10, 1], face: [4, 10] },
+  '9#11': { tones: [0, 4, 7, 10, 2, 6], face: [4, 10] },
+  m69: { tones: [0, 3, 7, 9, 2], face: [3, 9] },
+  m11: { tones: [0, 3, 7, 10, 2, 5], face: [3, 10] },
+  m7b5: { tones: [0, 3, 6, 10], face: [3, 6, 10] },
+  dim7: { tones: [0, 3, 6, 9], face: [3, 6, 9] },
 };
 
 export interface Harmony {
@@ -125,10 +136,12 @@ function readChord(name: string): Omit<Harmony, 'beat' | 'end'> {
   const above = (steps: readonly number[]) => steps.map((step) => (root + step) % 12);
   const tones = above(made.tones);
   const bent = tones.filter((pc) => !WHITE.includes(pc));
-  // C sharp, F sharp and G sharp lead up in chords with a major third. In the others the black
-  // keys are flats that lead down.
-  const down = (pc: number) => pc === 10 || pc === 3 || (pc === 8 && root !== 4) || (pc === 1 && root !== 9); // prettier-ignore
-  const replaced = bent.map((pc) => (pc + (down(pc) ? 1 : 11)) % 12);
+  // C sharp, F sharp and G sharp lead up in chords with a major third, and so does every root that
+  // is written with a sharp. In the others the black keys are flats that lead down.
+  const down = (pc: number) => pc === 10 || (pc === 3 && root !== 11) || (pc === 8 && root !== 4) || (pc === 1 && root !== 9); // prettier-ignore
+  const replaced = bent.map(
+    (pc) => (pc + (down(pc) && !(sign === '#' && pc === root) ? 1 : 11)) % 12,
+  );
   return {
     name,
     root,
@@ -139,16 +152,16 @@ function readChord(name: string): Omit<Harmony, 'beat' | 'end'> {
   };
 }
 
-/** The chords of a progression with their beats. */
-export function harmonyOf({ bars }: Pick<Progression, 'bars'>): Harmony[] {
+/** The chords of a progression with their beats. A second chord always comes on the third beat. */
+export function harmonyOf({ bars }: Pick<Progression, 'bars'>, beats = BEATS): Harmony[] {
   const found: Harmony[] = [];
   bars.split(' | ').forEach((bar, b) => {
-    const beat = b * BEATS;
+    const beat = b * beats;
     const [first, second] = bar.split(' ') as [string, string?];
     const last = found.at(-1);
-    if (first === '=' && last) last.end = beat + BEATS;
-    else found.push({ ...readChord(first), beat, end: beat + (second ? 2 : BEATS) });
-    if (second) found.push({ ...readChord(second), beat: beat + 2, end: beat + BEATS });
+    if (first === '=' && last) last.end = beat + beats;
+    else found.push({ ...readChord(first), beat, end: beat + (second ? 2 : beats) });
+    if (second) found.push({ ...readChord(second), beat: beat + 2, end: beat + beats });
   });
   return found;
 }

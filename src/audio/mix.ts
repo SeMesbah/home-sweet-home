@@ -24,7 +24,7 @@ export const FIRES = ['fire', 'fireBig', 'embers'] as const;
 export type FireKind = (typeof FIRES)[number];
 
 /** The kinds of songs, played on recorded instruments. Each is a layer of its own. */
-export const SONGS = ['steadyCalm'] as const;
+export const SONGS = ['steadyCalm', 'lofiCafe'] as const;
 export type SongKind = (typeof SONGS)[number];
 
 /**
@@ -48,6 +48,7 @@ export type Mood = 'focus' | 'rest';
 export const FOCUS_PRESET_IDS = [
   'rainyLibrary',
   'steadyCalm',
+  'lofiCafe',
   'fireside',
   'quietHum',
   'lightJazz',
@@ -60,6 +61,7 @@ export const FOCUS_PRESET_IDS = [
 export const REST_PRESET_IDS = [
   'birdsStream',
   'steadyCalm',
+  'lofiCafe',
   'firesideMusic',
   'lofiBeats',
   'lightJazz',
@@ -112,9 +114,13 @@ const QUIET_SNOW = mixOf({ snow: 0.75 });
 /** The water goes on while the songs rest for two minutes. */
 const STEADY_CALM = mixOf({ songs: 1, stream: 0.45 });
 
+/** Nothing under it: the crackle of the record belongs to the music. */
+const LOFI_CAFE = mixOf({ songs: 1 }, { songKind: 'lofiCafe' });
+
 export const FOCUS_PRESETS: Record<FocusPreset, Mix> = {
   rainyLibrary: mixOf({ rain: 0.9, fire: 0.45, music: 0.75 }),
   steadyCalm: STEADY_CALM,
+  lofiCafe: LOFI_CAFE,
   fireside: mixOf({ fire: 1, music: 0.65 }),
   quietHum: mixOf({ noise: 1 }),
   musicOnly: mixOf({ music: 1 }),
@@ -132,6 +138,7 @@ export const FOCUS_PRESETS: Record<FocusPreset, Mix> = {
 export const REST_PRESETS: Record<RestPreset, Mix> = {
   birdsStream: mixOf({ stream: 1, birds: 0.65 }),
   steadyCalm: STEADY_CALM,
+  lofiCafe: LOFI_CAFE,
   firesideMusic: mixOf({ fire: 0.75, music: 0.92 }),
   lofiBeats: mixOf({ beats: 1 }),
   lightJazz: mixOf({ jazz: 1 }),

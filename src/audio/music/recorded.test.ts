@@ -1,11 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { loudness } from '../loudness';
+import { applyBiquad, highpass } from '../filters';
+import { headShelf, loudness, rumbleCut } from '../loudness';
 import { TARGET_LUFS } from '../noise';
+import { CAFE, CAFE_STAND_IN, cafeKit, drumKit } from './drums';
 import type { Samples } from './grain';
-import { INSTRUMENTS, soundFor } from './instruments';
+import { INSTRUMENT_RATE, INSTRUMENTS, soundFor } from './instruments';
 import type { Recorded } from './note';
-import { packRecorded, readRecorded, RECORDED_RANGE, type RecordedNote } from './recorded';
+import {
+  packRecorded,
+  readRecorded,
+  RECORDED_RANGE,
+  type RecordedBank,
+  type RecordedNote,
+} from './recorded';
+import { prepareMusic } from './samples';
+import { fileFor, type SoundFile } from './sounds';
 
 const RATE = 32_000;
 
@@ -73,16 +83,23 @@ describe('a file of recorded notes', () => {
 });
 
 const names = Object.keys(RECORDED_RANGE) as Recorded[];
-const fileOf = (name: Recorded) =>
+const fileOf = (name: SoundFile) =>
   Uint8Array.from(readFileSync(new URL(`../sounds/${name}.bin`, import.meta.url)));
+/** As the app prepares it. */
+const bankOf = (name: Recorded) =>
+  prepareMusic({ make: 'recorded', file: fileOf(fileFor(name)).buffer, felt: name === 'felt' }) as RecordedBank; // prettier-ignore
 
 describe('the recorded instruments', () => {
+  const together = (files: SoundFile[]) => files.reduce((sum, f) => sum + fileOf(f).length, 0);
   it('fit into 4 MB together', () => {
-    expect(names.reduce((sum, name) => sum + fileOf(name).length, 0)).toBeLessThan(4_000_000);
+    expect(together(['grand', 'harp', 'contrabass', 'cellos', 'flute'])).toBeLessThan(4_000_000);
+  });
+  it('and those of the café with its drums into 0.5 MB', () => {
+    expect(together(['vibraphone', 'cafeKit'])).toBeLessThan(500_000);
   });
 
   describe.each(names)('%s', (name) => {
-    const { sounds, pitches, rate } = readRecorded(fileOf(name).buffer);
+    const { sounds, pitches, rate } = bankOf(name);
     const { low, high } = RECORDED_RANGE[name];
     const { touches, seconds } = INSTRUMENTS[name];
 
@@ -116,6 +133,21 @@ describe('the recorded instruments', () => {
     });
   });
 
+  it('the felt piano is much duller than the grand it is made from', () => {
+    const [grand, felt] = [bankOf('grand'), bankOf('felt')];
+    expect(felt.pitches).toEqual(grand.pitches);
+    // Up to C5, where the tone itself lies far below what is measured.
+    const above = ({ sounds, pitches, rate }: RecordedBank) => {
+      const high = highpass(2500, rate);
+      const low = sounds.flatMap((row, t) =>
+        row.filter((_, i) => (pitches[t]?.[i] as number) < 73),
+      );
+      return low.map((s) => power(applyBiquad(applyBiquad(s, high), high)) / power(s));
+    };
+    const bright = above(grand);
+    above(felt).forEach((share, i) => expect(share).toBeLessThan((bright[i] as number) / 3));
+  });
+
   it.each(['cellos', 'flute'] as const)('%s can be held for five seconds', (name) => {
     const { sounds, pitches, rate } = readRecorded(fileOf(name).buffer);
     const { low, high } = RECORDED_RANGE[name];
@@ -126,6 +158,44 @@ describe('the recorded instruments', () => {
       // No second of it falls or swells by more than a player's breath.
       const seconds = [1, 2, 3, 4].map((t) => 10 * Math.log10(power(samples.subarray(t * rate, (t + 1) * rate)))); // prettier-ignore
       expect(Math.max(...seconds) - Math.min(...seconds)).toBeLessThan(5);
+    }
+  });
+});
+
+describe('the recorded drums', () => {
+  const { rate, kit } = cafeKit(readRecorded(fileOf('cafeKit').buffer));
+  /** Without the gates of the usual measure, which let some short strokes through and stop others. */
+  const loudnessOf = (samples: Samples, at: number) => {
+    const heard = applyBiquad(applyBiquad(samples, headShelf(at)), rumbleCut(at));
+    return 10 * Math.log10(power(heard) / at);
+  };
+  const takesOf = (stroke: (typeof CAFE)[number]) => kit[stroke] ?? [];
+
+  it.each(CAFE)('hold several takes of %s, all as loud and none like another', (stroke) => {
+    const takes = takesOf(stroke);
+    // There are only two recordings of the rim.
+    expect(takes.length).toBeGreaterThanOrEqual(stroke === 'rim' ? 2 : 4);
+    const louds = takes.map((take) => loudnessOf(take, rate));
+    expect(Math.max(...louds) - Math.min(...louds)).toBeLessThan(0.5);
+    for (const take of takes) {
+      const peak = take.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+      expect(peak).toBeLessThan(1.25);
+      expect(Math.abs(take[0] as number)).toBeLessThan(peak / 100);
+      expect(Math.abs(take.at(-1) as number)).toBeLessThan(peak / 100);
+      expect(take.length / rate).toBeLessThan(0.7);
+      const others = takes.filter((other) => other !== take);
+      for (const other of others) expect(errorDb(take, other)).toBeGreaterThan(-20);
+    }
+  });
+
+  it('are about as loud as the calculated strokes that stand in for them', () => {
+    const sticks = drumKit(INSTRUMENT_RATE);
+    const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
+    for (const stroke of CAFE) {
+      const recorded = mean(takesOf(stroke).map((take) => loudnessOf(take, rate)));
+      const calculated = mean((sticks[CAFE_STAND_IN[stroke]] ?? []).map((take) => loudnessOf(take, INSTRUMENT_RATE))); // prettier-ignore
+      expect(calculated - recorded).toBeGreaterThan(-0.5);
+      expect(calculated - recorded).toBeLessThan(4.5);
     }
   });
 });

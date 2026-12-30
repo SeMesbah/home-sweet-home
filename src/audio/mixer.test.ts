@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FOCUS_PRESETS, layerGains, mixOf, REST_PRESETS, type Mix, type Mood } from './mix';
-import { createMixer } from './mixer';
+import { createMixer, MUSIC } from './mixer';
 import { BRUSHES, DRUMS, TAKES } from './music/drums';
+import { MOST_SWAY, swayAt, swayShape } from './music/sway';
 import { INSTRUMENT_RATE, INSTRUMENTS } from './music/instruments';
 import { PIECE, rateOf } from './nature';
 import { NOISE_PIECE } from './noise';
@@ -24,6 +25,7 @@ const param = () => ({
 
 class FakeNode {
   gain = param();
+  delayTime = param();
   constructor() {
     live.add(this);
   }
@@ -84,7 +86,8 @@ const make = <T extends SynthResult>(request: SynthRequest): Promise<T> => {
           Array(TAKES).fill(new Float32Array(8)),
         ]),
       );
-    if (request.make === 'recorded') throw new Error('No music here plays recorded notes.');
+    if (request.make === 'recorded' || request.make === 'cafeKit')
+      throw new Error('No music here plays recorded notes.');
     const { low, high, every, touches, seconds } = INSTRUMENTS[request.instrument];
     const note = silent(seconds, INSTRUMENT_RATE).left;
     return Array.from({ length: touches }, () => Array((high - low) / every + 1).fill(note));
@@ -93,7 +96,14 @@ const make = <T extends SynthResult>(request: SynthRequest): Promise<T> => {
 };
 
 beforeAll(() => {
-  for (const name of ['Gain', 'ChannelMerger', 'BiquadFilter', 'Convolver', 'StereoPanner'])
+  for (const name of [
+    'Gain',
+    'ChannelMerger',
+    'BiquadFilter',
+    'Convolver',
+    'StereoPanner',
+    'Delay',
+  ])
     vi.stubGlobal(`${name}Node`, FakeNode);
   vi.stubGlobal('AudioBufferSourceNode', FakeSource);
   vi.stubGlobal('OscillatorNode', FakeSource);
@@ -176,25 +186,92 @@ describe('a long day', () => {
 });
 
 describe('songs on recorded instruments', () => {
-  it('keep the number of audio nodes low for two hours', async () => {
-    const audio = context as unknown as BaseAudioContext;
-    const load = vi.fn(() => Promise.reject(new Error('no files here')));
-    const output = new FakeNode() as unknown as AudioNode;
-    const mixer = createMixer(audio, output, { seed: 1, make, load });
-    const before = live.size;
-    await mixer.set(layerGains(FOCUS_PRESETS.steadyCalm, 'focus'), false, 10);
-    expect(load).toHaveBeenCalled();
-    let peak = 0;
-    for (let beat = 0; beat < 2 * HOUR * 4; beat++) {
-      advance(0.25);
-      mixer.tick();
-      await Promise.resolve();
-      peak = Math.max(peak, live.size - before);
+  it.each(['steadyCalm', 'lofiCafe'] as const)(
+    'keep the number of audio nodes low for two hours of %s',
+    async (preset) => {
+      const audio = context as unknown as BaseAudioContext;
+      const load = vi.fn(() => Promise.reject(new Error('no files here')));
+      const output = new FakeNode() as unknown as AudioNode;
+      const mixer = createMixer(audio, output, { seed: 1, make, load });
+      const before = live.size;
+      await mixer.set(layerGains(FOCUS_PRESETS[preset], 'focus'), false, 10);
+      expect(load).toHaveBeenCalled();
+      let peak = 0;
+      for (let beat = 0; beat < 2 * HOUR * 4; beat++) {
+        advance(0.25);
+        mixer.tick();
+        await Promise.resolve();
+        peak = Math.max(peak, live.size - before);
+      }
+      // Without the files the calculated instruments play the same notes.
+      expect(peak).toBeGreaterThan(20);
+      expect(peak).toBeLessThan(150);
+    },
+    30_000,
+  );
+});
+
+describe('the sway of a worn tape', () => {
+  it.each([1, 3.5, MOST_SWAY])('of %f cents never moves the pitch further', (cents) => {
+    const shape = swayShape(cents);
+    const step = 0.001;
+    let most = 0;
+    for (let time = 0; time < 120; time += step) {
+      const speed = (swayAt(shape, time + step) - swayAt(shape, time)) / step;
+      most = Math.max(most, Math.abs(1200 * Math.log2(1 - speed)));
+      expect(swayAt(shape, time)).toBeGreaterThan(0);
     }
-    // Without the files the calculated instruments play the same notes.
-    expect(peak).toBeGreaterThan(20);
-    expect(peak).toBeLessThan(150);
-  }, 30_000);
+    expect(most).toBeLessThan(cents + 0.02);
+    expect(most).toBeGreaterThan(cents * 0.9);
+    // It begins in the middle, where the delay stands before the waves turn.
+    expect(swayAt(shape, 0)).toBe(shape.middle);
+  });
+
+  it('is refused when it would be heard as out of tune', () => {
+    for (const cents of [0, -1, MOST_SWAY + 1, NaN]) expect(() => swayShape(cents)).toThrow();
+  });
+
+  it('costs five nodes, which are gone with the music, and only the café has it', async () => {
+    expect(Object.values(MUSIC).filter((music) => music.sway)).toEqual([MUSIC.lofiCafe]);
+    // The music of the test before still plays.
+    live.clear();
+    sources.clear();
+    const audio = context as unknown as BaseAudioContext;
+    const load = () => Promise.reject(new Error('no files here'));
+    const waves = () =>
+      [...sources].filter((s) => s.constructor === FakeSource && !s.options?.buffer);
+    const play = async () => {
+      const mixer = createMixer(audio, new FakeNode() as unknown as AudioNode, { seed: 1, make, load }); // prettier-ignore
+      const before = live.size;
+      const wavesBefore = waves().length;
+      await mixer.set(layerGains(FOCUS_PRESETS.steadyCalm, 'focus'), false, 1);
+      const used = live.size - before;
+      const turning = waves().length - wavesBefore;
+      await mixer.set(layerGains(null, 'focus'), false, 1);
+      // It still sways while the music fades out.
+      advance(0.9);
+      mixer.tick();
+      expect(waves().length - wavesBefore).toBe(turning);
+      for (let beat = 0; beat < 100; beat++) {
+        advance(0.25);
+        mixer.tick();
+      }
+      expect(live.size).toBe(before);
+      return { used, turning };
+    };
+    const { steadyCalm } = MUSIC;
+    const start = context.currentTime;
+    const plain = await play();
+    try {
+      MUSIC.steadyCalm = { ...steadyCalm, sway: 5 };
+      context.currentTime = start;
+      const swaying = await play();
+      expect(swaying.turning).toBe(plain.turning + 2);
+      expect(swaying.used).toBe(plain.used + 5);
+    } finally {
+      MUSIC.steadyCalm = steadyCalm;
+    }
+  });
 });
 
 const HOUR = 3600;

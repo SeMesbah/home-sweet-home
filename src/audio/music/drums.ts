@@ -1,22 +1,45 @@
-/** Soft drums for the beats, and the dust on the record: all calculated. */
+/** Soft drums for the beats, and the dust on the record: all calculated, but for the café's kit. */
 import { seededRandom } from '../../core/random';
 import { highpass, lowpass } from '../filters';
 import type { StereoLoops } from '../noise';
 import { envelope, filtered, whiteNoise, type Samples } from './grain';
 import { between, type Random } from './harmony';
 import { ring } from './instruments';
+import type { RecordedBank } from './recorded';
 
 export const DRUMS = ['kick', 'brush', 'swish', 'hat', 'tick'] as const;
 export type Drum = (typeof DRUMS)[number];
 /** What the light jazz plays instead: a kit of its own, so that nobody else has to load it. */
 export const BRUSHES = ['stir', 'tap', 'ride'] as const;
 export type Brush = (typeof BRUSHES)[number];
+/**
+ * The kit of the café, played from recordings: a soft kick, a soft snare, a stick across the rim,
+ * and the two cymbals on a stand, closed and a little open. Its bars may hold 'tick' as well.
+ */
+export const CAFE = ['thump', 'snap', 'rim', 'closed', 'open'] as const;
+export type Cafe = (typeof CAFE)[number];
+/** The calculated stroke, about as loud, that is played when the recordings are missing. */
+export const CAFE_STAND_IN: Record<Cafe, Drum> = {
+  thump: 'kick',
+  snap: 'brush',
+  rim: 'brush',
+  closed: 'hat',
+  open: 'hat',
+};
 /** So many slightly different strokes are prepared of each drum. */
 export const TAKES = 8;
-export type DrumKit = Partial<Record<Drum | Brush, Samples[]>>;
+export type DrumKit = Partial<Record<Drum | Brush | Cafe, Samples[]>>;
+/** Everything there is to choose from. */
+export type KitName = 'sticks' | 'brushes' | 'cafe';
+/** A kit and the rate its strokes were made at. */
+export interface Drums {
+  rate: number;
+  kit: DrumKit;
+}
 
 export interface Hit {
-  drum: Drum | Brush;
+  drum: Drum | Brush | Cafe;
+  /** Any whole number from 0. A stroke with fewer takes begins again with its first. */
   take: number;
   /** Seconds after the start of the bar. */
   offset: number;
@@ -164,21 +187,36 @@ export function brushKit(sampleRate: number): DrumKit {
   );
 }
 
-export function drumKit(sampleRate: number): DrumKit {
-  return Object.fromEntries(
-    DRUMS.map((drum, d) => [
-      drum,
-      Array.from({ length: TAKES }, (_, take) =>
-        STROKES[drum](sampleRate, seededRandom(d * 100 + take + 1)),
-      ),
-    ]),
+const takesOf = (drum: Drum, sampleRate: number) =>
+  Array.from({ length: TAKES }, (_, take) =>
+    STROKES[drum](sampleRate, seededRandom(DRUMS.indexOf(drum) * 100 + take + 1)),
   );
+
+export function drumKit(sampleRate: number): DrumKit {
+  return Object.fromEntries(DRUMS.map((drum) => [drum, takesOf(drum, sampleRate)]));
+}
+
+/**
+ * The recorded kit. In its file the touch is the number of the stroke in CAFE, and the pitch only
+ * counts the takes. The dust of the record is calculated at the same rate.
+ */
+export function cafeKit({ rate, sounds }: Pick<RecordedBank, 'rate' | 'sounds'>): Drums {
+  if (sounds.length !== CAFE.length) throw new Error('The file does not hold the strokes of the café.'); // prettier-ignore
+  const strokes = Object.fromEntries(CAFE.map((stroke, s) => [stroke, sounds[s]]));
+  return { rate, kit: { ...strokes, tick: takesOf('tick', rate) } };
+}
+
+/** The calculated sticks under the names of the café's strokes. */
+export function cafeStandIn({ rate, kit }: Drums): Drums {
+  const strokes = CAFE.map((stroke) => [stroke, kit[CAFE_STAND_IN[stroke]]]);
+  return { rate, kit: { ...kit, ...Object.fromEntries(strokes) } };
 }
 
 /** One bar of drums as a single sound, so that a whole bar costs no more than one note. */
 export function drumBar(kit: DrumKit, { hits }: DrumBar, sampleRate: number): StereoLoops {
   const strokes = hits.flatMap((hit) => {
-    const sound = kit[hit.drum]?.[hit.take];
+    const takes = kit[hit.drum] ?? [];
+    const sound = takes[hit.take % takes.length];
     return sound ? [{ ...hit, sound, start: Math.round(hit.offset * sampleRate) }] : [];
   });
   const length = 1 + strokes.reduce((most, s) => Math.max(most, s.start + s.sound.length), 0);

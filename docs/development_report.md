@@ -310,3 +310,21 @@ The user found the music "just okey": artificial, no real melody, not enough fee
 - That no melody resembles a known one cannot be proven. About 30 well-known openings are refused.
 
 **Not checked yet:** 30 minutes of work with it, a real phone.
+
+## 30 December 2026: Phase 7e, first part: "Lo-fi café"
+
+The first of the four kinds of music from the user's examples. They chose a piano behind felt out of three versions, then said that piano and beat sounded "as if its not a song but some random beats" and should be calmer. After it was rebuilt around one loop and one shared rhythm they said "Yes, put it in".
+
+**What works**
+
+- "Lo-fi café" for focus and for breaks: songs of 3 to 5 minutes at 60 to 72 beats, without end. Written by `src/audio/music/cafe.ts` and `cafeProgressions.ts`.
+- Felt piano (made from the grand piano by `felt.ts`), vibraphone, double bass and a small drum kit from single recorded hits. Two new files, 0.45 MB together. The pitch sways by at most 5 cents (`sway.ts`).
+- "Adjust the mix" has a "Kind of song", like the kinds of rain and fire. Settings and backups from before open as they were.
+- The settings are 100 points wider, so that eleven sounds fit without scrolling in a window of 1280 x 620.
+- The other music is unchanged, so `SOUND_VERSION` stays at 3 and a running sound test goes on.
+
+**Measured in the app, ten seeds:** -22.7 to -23.5 LUFS, peaks at most -4.8 dBFS, no clicks.
+
+**Not checked yet:** whether the loop becomes boring in half an hour of work, a real phone.
+
+**Next:** "Persian tea house", samples first. With 14 sounds the list needs its two groups, "Music" and "Nature and noise".

@@ -421,7 +421,7 @@
 }
 
 .settings-menu {
-  width: min(780px, 100% - 56px);
+  width: min(880px, 100% - 56px);
   overflow: hidden;
   display: grid;
   grid-template:

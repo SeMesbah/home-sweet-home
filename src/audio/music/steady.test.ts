@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { soundFor } from './instruments';
-import type { Note, Recorded } from './note';
+import type { Note } from './note';
 import { BEATS } from './progressions';
 import { RECORDED_RANGE, isRecorded, readRecorded } from './recorded';
 import { figuresOf, steadyComposer, type SteadyMusic } from './steady';
@@ -45,7 +45,7 @@ type Song = ReturnType<typeof songsOf>[number];
 const STEP = 0.02;
 /** For every recorded sound its energy from the start up to each step of time. */
 const banks = Object.fromEntries(
-  (Object.keys(RECORDED_RANGE) as Recorded[]).map((name) => {
+  (['grand', 'harp', 'contrabass', 'cellos', 'flute'] as const).map((name) => {
     const file = Uint8Array.from(readFileSync(new URL(`../sounds/${name}.bin`, import.meta.url)));
     const { rate, sounds, pitches } = readRecorded(file.buffer);
     const sums = sounds.map((row) =>

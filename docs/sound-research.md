@@ -70,3 +70,26 @@ The recipe, the sources and the tasks are in Phases 7d and 7e of `docs/plan.md`.
 - **Notes:** a theme of eight bars, question and answer, is picked out of 200 candidates and comes back three to five times in its song. Chords come from 43 written progressions.
 - **Sound:** one microphone of each recording, never the sum of both, because they cancel the base tone of some piano notes. Fades differ a lot: the piano loses 12 to 24 dB from the first beat to the second. The bars of a phrase are balanced with these measured fades.
 - **Listen:** `node scripts/steady.mjs [seed] [seconds]` renders the music alone, `node scripts/listening.mjs 5 focus-steady-calm 10` as the app plays it.
+
+## Why the first "Lo-fi café" sounded like random beats
+
+**What the user said (30 December):** piano, bass and drums sounded "as if it's not a song but some random beats", and it should be calmer.
+
+**What was measured:** the rhythm of piano and bass was the same as two bars before in 5% of all bars. Strokes that belong together lay up to 63 ms apart. The chords changed for eight bars before they came back.
+
+**What the sources say**
+
+- Guides for producers describe lo-fi as short loops of about four bars that repeat, with few parts and the bass close to the kick ([Splice](https://splice.com/blog/lo-fi-hip-hop-beat-10-minutes), [Splice on chords](https://splice.com/blog/lo-fi-chord-progressions/), [LANDR](https://blog.landr.com/lofi-music/)). This is craft, not science.
+- Random rows of tones are rated as more musical after they have been repeated. The effect is small ([Margulis and Simchy-Gross 2016](https://collaborate.princeton.edu/en/publications/repetition-enhances-the-musicality-of-randomly-generated-tone-seq/)).
+- Listeners rate swing and funk best with the small time differences of real players, or with none. Larger ones make it worse ([Senn and others 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC5050221)).
+- Music that people use for studying resembles music for sleeping ([Scarratt and others 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10036617)).
+
+**How it is made now**
+
+- One loop of four chords for a song and a second one for the contrast, always played with the same keys.
+- One rhythm of two bars for the whole song. The piano's chords never strike without the bass, and where drums play, the bass never plays without the kick.
+- Strokes that belong together lie within about 10 ms. Only the snare drags, by 12 to 18 ms.
+- A tune of two bars, a few words, and silence for most of a bar or more. 60 to 72 beats a minute.
+- What changes is who plays. Every eight bars someone joins or leaves.
+
+**For the next kinds of music:** first the loop and the shared rhythm, then the tune. Measure how often the rhythm returns before the user hears it.

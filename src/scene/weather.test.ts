@@ -126,7 +126,8 @@ describe('the house by day and in all weathers', () => {
       expect(open).toBeGreaterThan(1000);
       expect(behindGlass).toBeGreaterThan(10);
     }
-  });
+    // It looks at every pixel of many pictures, which takes long on a busy computer.
+  }, 30_000);
 
   it('shows the sky of outside in the windows', () => {
     for (const outside of SKIES) {

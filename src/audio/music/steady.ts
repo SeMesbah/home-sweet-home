@@ -287,11 +287,13 @@ const partsOf = (form: string): Part[] => [
 /* ------------------------------------------------------------------------- writing the parts */
 
 type Role = 'tune' | 'under' | 'left' | 'harp' | 'bass' | 'cellos';
+/** The recorded instruments of this music. The others belong to the lo-fi café. */
+type Player = Exclude<Recorded, 'felt' | 'vibraphone'>;
 
 /** A written note. Beats are counted from the start of the song, pitches are where they sound. */
 interface Written {
   role: Role;
-  instrument: Recorded;
+  instrument: Player;
   beat: number;
   beats: number;
   midi: number;
@@ -305,7 +307,7 @@ interface Written {
 
 /** True if two notes grind: a half tone apart, or an octave or two more with the higher one above. */
 const rubs = (a: number, b: number) => a !== b && Math.abs(a - b) % 12 === 1;
-const inRange = (instrument: Recorded, midi: number) =>
+const inRange = (instrument: Player, midi: number) =>
   midi >= RECORDED_RANGE[instrument].low && midi <= RECORDED_RANGE[instrument].high;
 
 /** The deepest string of the bass that was recorded. */
@@ -442,7 +444,7 @@ function write(song: Song, random: Random): Written[] {
     const sounding = (from: number, to: number) => tune.filter((n) => n.beat < to && n.end > from);
     const add = (
       role: Role,
-      instrument: Recorded,
+      instrument: Player,
       beat: number,
       midi: number,
       more: Partial<Written> = {},
@@ -597,7 +599,7 @@ const TUNE_VELOCITY = 0.36;
 /** Seconds in which a string is damped, and between the notes of a rolled chord. */
 const RELEASE: Record<Role, number> = { tune: 0.28, under: 0.3, left: 0.35, harp: 0.6, bass: 0.18, cellos: 0.6 }; // prettier-ignore
 const TOUCH: Record<Role, number> = { tune: 0.52, under: 0.25, left: 0.2, harp: 0.4, bass: 0.45, cellos: 0.3 }; // prettier-ignore
-const PANS: Record<Recorded, number> = { grand: -0.1, harp: 0.35, contrabass: 0.05, cellos: -0.3, flute: 0.15 }; // prettier-ignore
+const PANS: Record<Player, number> = { grand: -0.1, harp: 0.35, contrabass: 0.05, cellos: -0.3, flute: 0.15 }; // prettier-ignore
 
 /**
  * Seconds until a struck or plucked string has lost 8.7 decibels, as measured in the recordings:

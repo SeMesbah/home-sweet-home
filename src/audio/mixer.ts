@@ -1,15 +1,17 @@
 /** The sound graph: one fader per layer, each made when first needed and dropped when silent. */
 import { createPlayer } from './music/player';
+import { cafeComposer } from './music/cafe';
 import { focusComposer } from './music/focus';
-import type { DrumKit } from './music/drums';
+import type { KitName } from './music/drums';
 import { jazzComposer } from './music/jazz';
 import { beatComposer } from './music/lofi';
-import type { Instrument, Recorded } from './music/note';
+import type { Instrument } from './music/note';
 import type { Score } from './music/player';
 import { createPulse } from './music/pulse';
 import { restComposer } from './music/rest';
-import { fetchRecorded, soundLoader } from './music/sounds';
+import { drumLoader, fetchRecorded, soundLoader, type SoundFile } from './music/sounds';
 import { steadyComposer } from './music/steady';
+import { createSway } from './music/sway';
 import { createEndless } from './endless';
 import { PIECE, rateOf } from './nature';
 import { LAYERS, type LayerGains, type LayerId, type SongKind } from './mix';
@@ -21,7 +23,7 @@ type MusicId = 'focusMusic' | 'restMusic' | 'beats' | 'jazz' | SongKind;
 interface Music {
   score: (seed: number) => Score;
   instruments: readonly Instrument[];
-  drums?: 'sticks' | 'brushes';
+  drums?: KitName;
   /** Brings it up or down to the loudness of the other layers. Set by measurement. */
   trim: number;
   /** Focus music is kept dullest, so that nothing in it calls for attention. */
@@ -29,9 +31,11 @@ interface Music {
   room: number;
   /** Seconds planned ahead: less where many notes would add up to too many audio nodes. */
   ahead: number;
+  /** The pitch of all of it wavers slowly like on a worn tape, by at most so many cents (up to 6). */
+  sway?: number;
 }
 
-const MUSIC: Record<MusicId, Music> = {
+export const MUSIC: Record<MusicId, Music> = {
   focusMusic: {
     score: (seed) => ({ notes: focusComposer(seed) }),
     instruments: ['piano', 'vibes', 'pad', 'strings'],
@@ -74,6 +78,16 @@ const MUSIC: Record<MusicId, Music> = {
     room: 0.3,
     ahead: 4,
   },
+  lofiCafe: {
+    score: cafeComposer,
+    instruments: ['felt', 'vibraphone', 'contrabass'],
+    drums: 'cafe',
+    trim: 1.29,
+    ceiling: 3300,
+    room: 0.3,
+    ahead: 3,
+    sway: 5,
+  },
 };
 
 interface Voice {
@@ -88,7 +102,7 @@ interface Voice {
 export interface MixerOptions {
   seed: number;
   make?: <T extends SynthResult>(request: SynthRequest) => Promise<T>;
-  load?: (instrument: Recorded) => Promise<ArrayBuffer>;
+  load?: (name: SoundFile) => Promise<ArrayBuffer>;
 }
 
 function toBuffer(context: BaseAudioContext, channels: Float32Array<ArrayBuffer>[], rate: number) {
@@ -123,8 +137,7 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
     load,
     keep: (samples, rate) => toBuffer(context, [samples], rate),
   });
-  const drums = (kit: NonNullable<Music['drums']>) =>
-    once(kit, () => make<DrumKit>({ make: 'drums', kit }));
+  const drums = drumLoader({ once, make, load });
   const roomSound = () =>
     once('room', async () => {
       const { sampleRate } = context;
@@ -133,7 +146,7 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
     });
 
   async function music(id: MusicId): Promise<Voice> {
-    const { score, instruments, trim, ceiling, room: roomLevel, drums: drummed, ahead } = MUSIC[id];
+    const { score, instruments, trim, ceiling, room: roomLevel, drums: drummed, ahead, sway } = MUSIC[id]; // prettier-ignore
     const [echo, kit, ...banks] = await Promise.all([
       roomSound(),
       drummed && drums(drummed),
@@ -150,7 +163,8 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
     const wet = new GainNode(context, { gain: roomLevel });
     // The pulse belongs to the work music only.
     const throb = id === 'focusMusic' ? createPulse(context, fader) : undefined;
-    input
+    const tape = sway ? createSway(context, sway) : undefined;
+    (tape ? input.connect(tape.node) : input)
       .connect(soften)
       .connect(soften2)
       .connect(throb?.input ?? fader);
@@ -167,9 +181,11 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
         player.end(at);
         heard.set(id, player.heardAt(at));
         throb?.stop(at);
+        tape?.stop(at);
       },
       disconnect() {
         throb?.disconnect();
+        tape?.disconnect();
         player.disconnect();
         for (const node of nodes) node.disconnect();
       },

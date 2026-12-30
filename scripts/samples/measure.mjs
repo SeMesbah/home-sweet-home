@@ -2,6 +2,7 @@
  * Measures every recorded note that list.json names and writes tools/samples/notes.json: where
  * each note begins, how long the file is and how high it really sounds. It stops when a note does
  * not fit its file name, and tells which files someone should not trust their ears with.
+ * The strokes of the drums have no pitch, so only their beginning and their level are measured.
  * Usage: node scripts/samples/measure.mjs
  */
 import { readFile, writeFile } from 'node:fs/promises';
@@ -13,6 +14,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const folder = join(here, '..', '..', 'tools', 'samples');
 const { libraries } = JSON.parse(await readFile(join(here, 'list.json'), 'utf8'));
 const MOST_CENTS = 40;
+/** Folders of strokes without a pitch. */
+const DRUMS = ['cafekit'];
+const touchOf = (instrument, file) => {
+  if (instrument === 'piano') return file.includes('_pp_') ? 'pp' : 'mf';
+  return 'soft';
+};
 
 const decibels = (value) => 20 * Math.log10(value || 1e-9);
 const loudness = (samples) =>
@@ -38,14 +45,15 @@ for (const { instruments } of libraries)
       const mono =
         channels.length === 1 ? channels[0] : channels[0].map((v, i) => (v + channels[1][i]) / 2);
       const onset = onsetOf(mono, rate);
-      const named = namedMidi(file);
-      const midi = pitchOf(mono, rate, named);
+      const drum = DRUMS.includes(instrument);
+      const named = drum ? undefined : namedMidi(file);
+      const midi = drum ? undefined : pitchOf(mono, rate, named);
       const peak = peakOf(mono);
       const before = mono.subarray(0, Math.floor(onset * rate));
       notes.push({
         instrument,
         file,
-        touch: instrument === 'piano' ? (file.includes('_pp_') ? 'pp' : 'mf') : 'soft',
+        touch: touchOf(instrument, file),
         midi,
         onset,
         seconds: mono.length / rate,
@@ -61,6 +69,7 @@ for (const { instruments } of libraries)
 
 const wrong = [];
 for (const instrument of new Set(notes.map((n) => n.instrument))) {
+  if (DRUMS.includes(instrument)) continue;
   const own = notes.filter((n) => n.instrument === instrument);
   // The octave that most names of this instrument are off by.
   const offsets = own.map((n) => Math.round((n.midi - n.named) / 12)).sort((a, b) => a - b);
@@ -94,7 +103,7 @@ console.log(
 );
 for (const n of notes)
   console.log(
-    [n.file, n.midi.toFixed(2), n.fromName.toFixed(0), n.onset.toFixed(3), n.seconds.toFixed(1), n.peak.toFixed(1), n.noise?.toFixed(0) ?? '-', n.end.toFixed(0), `${n.rate}, ${n.channels}`].join(' | '), // prettier-ignore
+    [n.file, n.midi?.toFixed(2) ?? '-', n.fromName?.toFixed(0) ?? '-', n.onset.toFixed(3), n.seconds.toFixed(1), n.peak.toFixed(1), n.noise?.toFixed(0) ?? '-', n.end.toFixed(0), `${n.rate}, ${n.channels}`].join(' | '), // prettier-ignore
   );
 
 const problems = notes.flatMap((n) => [
@@ -112,17 +121,18 @@ if (wrong.length) {
 
 notes.sort(
   (a, b) =>
-    a.instrument.localeCompare(b.instrument) || a.touch.localeCompare(b.touch) || a.midi - b.midi,
+    a.instrument.localeCompare(b.instrument) ||
+    a.touch.localeCompare(b.touch) ||
+    (a.midi ?? 0) - (b.midi ?? 0),
 );
 const round = (value, places) => Number(value.toFixed(places));
 const written = notes.map(({ instrument, file, touch, midi, onset, seconds }) => ({
   instrument,
   file,
   touch,
-  midi: round(midi, 3),
+  ...(midi && { midi: round(midi, 3), cents: round((midi - Math.round(midi)) * 100, 1) }),
   onset: round(onset, 4),
   seconds: round(seconds, 3),
-  cents: round((midi - Math.round(midi)) * 100, 1),
 }));
 await writeFile(join(folder, 'notes.json'), `${JSON.stringify(written, null, 2)}\n`);
 console.log(`\n${written.length} notes written to tools/samples/notes.json`);
