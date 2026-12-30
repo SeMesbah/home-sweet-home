@@ -91,6 +91,7 @@ public final class PlainTest {
         is("query", file("/?a=1#b"), "web/index.html text/html");
         is("script", file("/assets/index-B_x-1.js"), "web/assets/index-B_x-1.js text/javascript");
         is("font", file("/assets/a.woff2"), "web/assets/a.woff2 font/woff2");
+        is("sound", file("/assets/a.bin"), "web/assets/a.bin application/octet-stream");
         is("own script", file("/app/page.js"), "app/page.js text/javascript");
         for (String path : new String[] {
             "", ".evil.com/", "/../app/page.js", "/assets/../index.html", "/%2e%2e/a.js", "//a.js", "/_headers", "/a.exe", "/assets/", "/a\\b.js",

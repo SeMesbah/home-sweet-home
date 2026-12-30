@@ -63,6 +63,15 @@ function listenIn() {
     }
     return connect.apply(this, args);
   };
+  // Which files of recorded notes the page got. Without them other instruments would play.
+  window.recorded = [];
+  const load = window.fetch;
+  window.fetch = async (...args) => {
+    const answer = await load(...args);
+    const name = /([a-z]+)-[^/]*\.bin$/.exec(answer.url)?.[1];
+    if (name) window.recorded.push(`${name} ${answer.status}`);
+    return answer;
+  };
   window.blocked = [];
   addEventListener('securitypolicyviolation', (e) => window.blocked.push(e.violatedDirective));
 }
@@ -171,6 +180,12 @@ try {
   expect(await page.evaluate(() => Notification.permission)).not.toBe('granted');
   ok('sweetHome is there, no service worker');
 
+  await panelButton(page, 'Settings', 'Sound');
+  await page
+    .getByRole('group', { name: 'Sound while you focus' })
+    .getByText('Steady calm', { exact: true })
+    .click();
+  await closePanel(page);
   await panelButton(page, 'Settings', 'Rhythm');
   await page.getByRole('dialog').getByText('Custom', { exact: false }).first().click();
   await page.getByRole('dialog').getByRole('spinbutton').first().fill('2');
@@ -181,8 +196,11 @@ try {
   await logged('session {"title":"Focus"');
   ok('a round starts and the program hears of it');
 
+  await expect
+    .poll(() => page.evaluate(() => window.recorded.toSorted()), { timeout: 15_000 })
+    .toEqual(['cellos 200', 'contrabass 200', 'flute 200', 'grand 200', 'harp 200']);
   await expect.poll(() => level(page), { timeout: 15_000 }).toBeGreaterThan(-50);
-  ok(`sound at ${(await level(page)).toFixed(1)} dB`);
+  ok(`"Steady calm" on recorded instruments, sound at ${(await level(page)).toFixed(1)} dB`);
 
   await logged('floating True');
   const inFloating = () =>

@@ -20,6 +20,8 @@ final class SiteFiles: NSObject, WKURLSchemeHandler {
         "png": "image/png",
         "woff": "font/woff",
         "woff2": "font/woff2",
+        // The sound files.
+        "bin": "application/octet-stream",
     ]
 
     /// Every address there is. A path that tries to lead elsewhere is simply not among them.

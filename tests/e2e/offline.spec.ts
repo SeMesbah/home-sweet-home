@@ -3,9 +3,10 @@
  * that it can publish new versions and switch the server off.
  */
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { preview, type PreviewServer } from 'vite';
+import { offline } from '../../config/offline.ts';
 import { level, listenIn } from './listen.ts';
 import { choose, closePanel, openSettings, withoutFloatingWindow } from './panels.ts';
 
@@ -14,12 +15,37 @@ test.use({ serviceWorkers: 'allow' });
 let server: PreviewServer;
 let site: string;
 let address: string;
+/** What the server does with the made-up sound files, and how often each one was asked for. */
+let down: boolean;
+let refused: Map<string, 'error' | 'page'>;
+let asked: Map<string, number>;
 
 test.beforeEach(async () => {
   site = test.info().outputPath('site');
   cpSync(resolve(process.env.NOOK_DIST ?? 'dist'), site, { recursive: true });
+  down = false;
+  refused = new Map();
+  asked = new Map();
   server = await preview({
     logLevel: 'silent',
+    plugins: [
+      {
+        name: 'test-network',
+        configurePreviewServer(server) {
+          server.middlewares.use((request, response, next) => {
+            if (down) return void request.socket.destroy();
+            const name = /\/assets\/(test-.+)\.bin$/.exec(request.url ?? '')?.[1];
+            if (!name) return next();
+            asked.set(name, (asked.get(name) ?? 0) + 1);
+            const how = refused.get(name);
+            if (!how) return next();
+            response.statusCode = how === 'error' ? 503 : 200;
+            response.setHeader('Content-Type', 'text/html');
+            response.end('<!doctype html>');
+          });
+        },
+      },
+    ],
     build: { outDir: site },
     preview: { port: 4400 + test.info().parallelIndex, strictPort: false },
   });
@@ -248,4 +274,76 @@ test('Chrome finds an app that can be installed, with icons of the right sizes',
   // A test browser keeps nothing, like a private window, where Chrome never offers to install.
   const errors = installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito');
   expect(errors).toEqual([]);
+});
+
+/** Publishes a version with these made-up sound files. The build step writes its sw.js. */
+function publishSounds(...names: string[]) {
+  const folder = join(site, 'assets');
+  for (const file of readdirSync(folder))
+    if (/^test-.+\.bin$/.test(file)) rmSync(join(folder, file));
+  for (const name of names) writeFileSync(join(folder, `${name}.bin`), `sound ${name}`);
+  const write = offline({ publicBuild: false }).writeBundle as (options: { dir: string }) => void;
+  write({ dir: site });
+}
+
+/** The made-up sounds in the newest store. */
+const storedSounds = (page: Page) =>
+  page.evaluate(async () => {
+    const names = (await caches.keys()).filter((name) => name !== 'home-sweet-home-active');
+    const requests = await (await caches.open(names.at(-1) ?? '')).keys();
+    return requests
+      .map((request) => /\/(test-.+)\.bin$/.exec(request.url)?.[1])
+      .filter(Boolean)
+      .sort();
+  });
+
+const sound = (page: Page, name: string) =>
+  page.evaluate(async (name) => (await fetch(`/assets/${name}.bin`)).text(), name);
+
+test('a sound file that fails does not stop the page, and is stored later', async ({ page }) => {
+  publishSounds('test-a', 'test-b', 'test-c', 'test-d');
+  refused.set('test-b', 'error').set('test-c', 'page');
+  await install(page);
+  await expect.poll(() => storedSounds(page)).toEqual(['test-a', 'test-d']);
+  expect(asked.get('test-b')).toBeGreaterThan(0);
+
+  down = true;
+  await page.reload();
+  await expect(button(page, 'Start focus')).toBeVisible();
+  expect(await sound(page, 'test-a')).toBe('sound test-a');
+
+  // One is asked for by the page, the other is tried again at the next start.
+  down = false;
+  refused.delete('test-b');
+  expect(await sound(page, 'test-b')).toBe('sound test-b');
+  expect(await storedSounds(page)).toEqual(['test-a', 'test-b', 'test-d']);
+  refused.clear();
+  await page.reload();
+  await expect.poll(() => storedSounds(page)).toEqual(['test-a', 'test-b', 'test-c', 'test-d']);
+});
+
+test('a new version loads no unchanged sound file again', async ({ page }) => {
+  test.setTimeout(60_000);
+  publishSounds('test-a', 'test-b');
+  await install(page);
+  await expect.poll(() => storedSounds(page)).toEqual(['test-a', 'test-b']);
+  const first = await versions(page);
+
+  publishSounds('test-a', 'test-c');
+  await lookForUpdate(page);
+  await expect.poll(() => storedSounds(page), { timeout: 15_000 }).toEqual(['test-a', 'test-c']);
+
+  // The first store is deleted now. What it shared with the newer ones is still there.
+  publishSounds('test-a', 'test-c', 'test-d');
+  await lookForUpdate(page);
+  await expect
+    .poll(() => storedSounds(page), { timeout: 15_000 })
+    .toEqual(['test-a', 'test-c', 'test-d']);
+  await expect.poll(async () => (await versions(page)).includes(first[0] ?? '')).toBe(false);
+  expect(Object.fromEntries(asked)).toEqual({
+    'test-a': 1,
+    'test-b': 1,
+    'test-c': 1,
+    'test-d': 1,
+  });
 });

@@ -1,5 +1,11 @@
-export type Instrument =
+/** Made by the app from sine waves and noise. */
+export type Calculated =
   'piano' | 'guitar' | 'vibes' | 'keys' | 'bass' | 'pad' | 'strings' | 'upright';
+
+/** Played from recorded single notes. Their ranges are in recorded.ts. */
+export type Recorded = 'grand' | 'harp' | 'contrabass' | 'cellos' | 'flute';
+
+export type Instrument = Calculated | Recorded;
 
 export interface Note {
   /** Seconds on the music clock. */

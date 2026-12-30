@@ -45,6 +45,7 @@ export const text = {
   breakSound: 'Sound while you rest',
   presets: {
     rainyLibrary: 'Rainy library',
+    steadyCalm: 'Steady calm',
     fireside: 'Fireside',
     quietHum: 'Quiet hum',
     musicOnly: 'Music only',
@@ -59,6 +60,7 @@ export const text = {
   },
   presetNotes: {
     rainyLibrary: 'Rain on the roof and windows, a little fire and sparse music.',
+    steadyCalm: 'Slow and even, made after what studies found, with quiet pauses.',
     fireside: 'A crackling fire with sparse music.',
     quietHum: 'Deep brown noise. Popular, but not yet tested in studies.',
     musicOnly: 'Sparse, wordless music with nothing under it.',
@@ -83,7 +85,10 @@ export const text = {
     music: 'Music',
     beats: 'Beats',
     jazz: 'Jazz',
+    songs: 'Songs',
   },
+  songsNote:
+    'Composed by the app, played on recorded notes from VSCO 2 CE and VCSL by Versilian Studios (CC0).',
   rainKind: 'Kind of rain',
   rainKinds: {
     rainRoof: 'On the roof',

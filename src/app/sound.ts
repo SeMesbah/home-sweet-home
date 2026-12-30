@@ -34,7 +34,7 @@ function heard(...channels: Channel[]) {
 }
 
 /** Whether music can be heard: the gramophone plays along only then. */
-export const musicHeard = heard('music', 'beats', 'jazz');
+export const musicHeard = heard('music', 'beats', 'jazz', 'songs');
 const rainHeard = heard('rain');
 const snowHeard = heard('snow');
 

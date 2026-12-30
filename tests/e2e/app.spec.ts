@@ -217,6 +217,7 @@ const PIECES = [
   ['rest', { mood: 'rest', mix: mixOf({ music: 1 }) }],
   ['beats', { mood: 'rest', mix: mixOf({ beats: 1 }) }],
   ['jazz', { mood: 'rest', mix: mixOf({ jazz: 1 }) }],
+  ['steady calm', { mood: 'rest', mix: mixOf({ songs: 1 }) }],
 ] as const satisfies [string, { mood: Mood; mix: Mix }][];
 
 for (const [name, sound] of PIECES) {

@@ -289,3 +289,24 @@ Drawing is close to the plan's limit of 5 to 8. A run with a visible window fail
 The wargame found weak spots that already exist in the app today: Support is loaded later than the page and can open blank after an update, and one unknown value makes the app forget all settings. Both are fixed in Phase 5.
 
 Still open from earlier phases: the listening check (now Phase 7), a full workday, Windows Do Not Disturb and the two-week trial (now Phase 8).
+
+## 30 December 2026: Phase 7d, real instruments and "Steady calm"
+
+The user found the music "just okey": artificial, no real melody, not enough feeling. They heard one piece on recorded and on calculated instruments, chose "Real instruments", and said yes to a sample of "Steady calm".
+
+**What works**
+
+- "Steady calm" for focus and for breaks: songs of 4 to 6 minutes with a theme that returns, phrases of ten seconds, and after two songs two minutes in which only water is heard. Written by `src/audio/music/steady.ts`, `theme.ts` and `progressions.ts`.
+- Piano, harp, double bass, cellos and flute from single recorded notes (CC0, `assets-src/LICENSES.md`), 3.9 MB together. `scripts/samples/pack.mjs` makes the files, `src/audio/music/recorded.ts` reads them. They are loaded only when a music needs them. If one is missing, a calculated instrument plays.
+- The offline worker stores the sound files after the page, one by one. A new version takes over unchanged ones.
+- The older music is unchanged, note for note and sample for sample.
+
+**Measured in the app, ten seeds:** -22.6 to -23.8 LUFS, peaks at most -3.9 dBFS, no clicks.
+
+**Known limits**
+
+- The notes swell by 2 to 3 dB in a phrase. The echo of the room favours some pitches, so what is heard moves by 2.4 to 4.5 dB in a usual phrase and by about 7 dB in a few.
+- A song is composed in about 40 ms on this computer, in one go. A slow phone may drop a few pictures then.
+- That no melody resembles a known one cannot be proven. About 30 well-known openings are refused.
+
+**Not checked yet:** 30 minutes of work with it, a real phone.

@@ -54,6 +54,8 @@ final class Site {
             case "png": return "image/png";
             case "woff": return "font/woff";
             case "woff2": return "font/woff2";
+            // The sound files.
+            case "bin": return "application/octet-stream";
             case "webmanifest": return "application/manifest+json";
             default: return null;
         }

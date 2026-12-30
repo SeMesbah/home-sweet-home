@@ -407,7 +407,8 @@ test('the floating window offers the same, without scrolling', async ({ page }) 
   await button(page, 'Start focus').click();
   await expect(floating(page)).toContainText('asks for less movement');
   await expect(small(page).getByRole('slider')).toBeVisible();
-  expect(await fits(page)).toBe(true);
+  // The styles reach the new window a moment after its content.
+  await expect.poll(() => fits(page)).toBe(true);
   await tap(page, 'Let it move');
   await expect(floating(page)).not.toContainText('asks for less movement');
   const menu = await openMenu(page);

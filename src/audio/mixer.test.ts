@@ -84,6 +84,7 @@ const make = <T extends SynthResult>(request: SynthRequest): Promise<T> => {
           Array(TAKES).fill(new Float32Array(8)),
         ]),
       );
+    if (request.make === 'recorded') throw new Error('No music here plays recorded notes.');
     const { low, high, every, touches, seconds } = INSTRUMENTS[request.instrument];
     const note = silent(seconds, INSTRUMENT_RATE).left;
     return Array.from({ length: touches }, () => Array((high - low) / every + 1).fill(note));
@@ -171,6 +172,28 @@ describe('a long day', () => {
     // Only the output that was handed in is left.
     expect(live.size).toBe(1);
     expect(mixer.active()).toBe(0);
+  }, 30_000);
+});
+
+describe('songs on recorded instruments', () => {
+  it('keep the number of audio nodes low for two hours', async () => {
+    const audio = context as unknown as BaseAudioContext;
+    const load = vi.fn(() => Promise.reject(new Error('no files here')));
+    const output = new FakeNode() as unknown as AudioNode;
+    const mixer = createMixer(audio, output, { seed: 1, make, load });
+    const before = live.size;
+    await mixer.set(layerGains(FOCUS_PRESETS.steadyCalm, 'focus'), false, 10);
+    expect(load).toHaveBeenCalled();
+    let peak = 0;
+    for (let beat = 0; beat < 2 * HOUR * 4; beat++) {
+      advance(0.25);
+      mixer.tick();
+      await Promise.resolve();
+      peak = Math.max(peak, live.size - before);
+    }
+    // Without the files the calculated instruments play the same notes.
+    expect(peak).toBeGreaterThan(20);
+    expect(peak).toBeLessThan(150);
   }, 30_000);
 });
 

@@ -2,7 +2,7 @@
  * Makes files to listen to: every preset, each kind of sound alone, and "before and after" files
  * that begin with a minute of the sound as it was. All of it is rendered by the real mixer in a
  * hidden, muted Chrome, faster than it would play.
- * Usage: node scripts/listening.mjs [minutes] [part of a file name]
+ * Usage: node scripts/listening.mjs [minutes] [part of a file name] [seed]
  * The files land in the folder listening/, which is not part of the project's history.
  */
 import { execFileSync } from 'node:child_process';
@@ -15,7 +15,7 @@ import { build, preview } from 'vite';
 const minutes = Number(process.argv[2] ?? 10);
 const only = process.argv[3] ?? '';
 const folder = 'listening';
-const SEED = 5;
+const SEED = Number(process.argv[4] ?? 5);
 const AT_ONCE = 3;
 /** The last version before the sounds were renewed. */
 const BEFORE = 'dd6db2c';
@@ -32,11 +32,13 @@ const nothing = {
   music: 0,
   beats: 0,
   jazz: 0,
+  songs: 0,
 };
 const alone = (levels, { rainKind = 'rainRoof', fireKind = 'fire' } = {}) => ({
   noise: 'brown',
   rainKind,
   fireKind,
+  songKind: 'steadyCalm',
   pulse: false,
   levels: { ...nothing, ...levels },
 });

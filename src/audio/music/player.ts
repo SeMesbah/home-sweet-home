@@ -1,11 +1,12 @@
 /** Turns planned notes into sound, a little ahead of time. */
 import { drumBar, type DrumBar, type DrumKit } from './drums';
-import { INSTRUMENT_RATE, INSTRUMENTS, soundFor } from './instruments';
+import { INSTRUMENT_RATE } from './instruments';
 import type { StereoLoops } from '../noise';
 import type { Composer, Instrument, Note } from './note';
+import { choose, easedIn, mixStrike, type Sounds } from './strike';
 
 export interface MusicSounds {
-  notes: Partial<Record<Instrument, AudioBuffer[][]>>;
+  notes: Partial<Record<Instrument, Sounds<AudioBuffer>>>;
   drums?: DrumKit;
 }
 
@@ -64,11 +65,12 @@ export function createPlayer(
     source.stop(Math.min(stopAt, endsAt));
   }
 
-  function play(note: Note) {
-    const { touch, index, rate } = soundFor(note);
-    const buffer = sounds.notes[note.instrument]?.[touch]?.[index];
-    if (!buffer) return;
-    const held = INSTRUMENTS[note.instrument].held ?? false;
+  function play(planned: Note) {
+    const bank = sounds.notes[planned.instrument];
+    const found = choose(planned, bank);
+    if (!bank || !found) return;
+    const { sound: buffer, rate, held } = found;
+    const note = easedIn(planned, bank);
     const source = new AudioBufferSourceNode(context, { buffer, loop: held, playbackRate: rate });
     const gain = new GainNode(context, { gain: 0 });
     const rings = held ? Infinity : buffer.duration / rate;
@@ -87,42 +89,21 @@ export function createPlayer(
 
   /** A whole chord as one sound: it costs two audio nodes instead of ten. */
   function playStrike(chord: Note[]) {
-    const begin = Math.min(...chord.map((n) => n.time));
-    const voices = chord.flatMap((note) => {
-      const { touch, index, rate } = soundFor(note);
-      const samples = sounds.notes[note.instrument]?.[touch]?.[index]?.getChannelData(0);
-      if (!samples) return [];
-      const start = Math.round((note.time - begin) * INSTRUMENT_RATE);
-      const rings = Math.floor((samples.length - 2) / rate);
-      const length = Math.min(rings, Math.round(note.duration * INSTRUMENT_RATE));
-      return [{ ...note, samples, rate, start, length, letGo: length < rings }];
-    });
-    const longest = Math.max(1, ...voices.map((v) => v.start + v.length));
-    const [left, right] = [new Float32Array(longest), new Float32Array(longest)];
-    for (const { samples, rate, start, length, letGo, velocity, pan, attack, release } of voices) {
-      const angle = ((pan + 1) * Math.PI) / 4;
-      const [l, r] = [Math.cos(angle) * velocity, Math.sin(angle) * velocity];
-      const rise = attack * INSTRUMENT_RATE;
-      const fall = release * INSTRUMENT_RATE;
-      for (let i = 0; i < length; i++) {
-        const at = i * rate;
-        const n = Math.floor(at);
-        const here = samples[n] as number;
-        const level = Math.min(1, i / rise, letGo ? (length - i) / fall : 1);
-        const v = (here + ((samples[n + 1] as number) - here) * (at - n)) * level;
-        left[start + i] = (left[start + i] as number) + v * l;
-        right[start + i] = (right[start + i] as number) + v * r;
-      }
-    }
-    playStereo({ left, right }, begin);
+    // A loop that stands in for a recorded string cannot be mixed in, it is played by itself.
+    const bankOf = (instrument: Instrument) => sounds.notes[instrument];
+    const alone = chord.filter((note) => choose(note, bankOf(note.instrument))?.held);
+    alone.forEach(play);
+    if (alone.length === chord.length) return;
+    const { begin, rate, ...both } = mixStrike(chord, bankOf, (buffer) => buffer.getChannelData(0));
+    playStereo(both, begin, rate);
   }
 
   function playBar(kit: DrumKit, bar: DrumBar) {
-    playStereo(drumBar(kit, bar, INSTRUMENT_RATE), bar.time);
+    playStereo(drumBar(kit, bar, INSTRUMENT_RATE), bar.time, INSTRUMENT_RATE);
   }
 
-  function playStereo({ left, right }: StereoLoops, at: number) {
-    const buffer = context.createBuffer(2, left.length, INSTRUMENT_RATE);
+  function playStereo({ left, right }: StereoLoops, at: number, rate: number) {
+    const buffer = context.createBuffer(2, left.length, rate);
     buffer.copyToChannel(left, 0);
     buffer.copyToChannel(right, 1);
     const gain = new GainNode(context);

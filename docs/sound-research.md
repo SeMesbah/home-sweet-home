@@ -64,3 +64,9 @@ Answer of the user on 30 December 2026: it sounds artificial, it has no real mel
 **What studies say about calming music.** Across 104 trials music lowered stress, but 14 stricter experiments with healthy people found no reliable effect. Phrases of about 10 seconds, a pause of two minutes and small swells have some support from small groups at rest. Nothing is proven for music while working. No recipe is proven, and the app promises nothing.
 
 The recipe, the sources and the tasks are in Phases 7d and 7e of `docs/plan.md`.
+
+## How "Steady calm" is made
+
+- **Notes:** a theme of eight bars, question and answer, is picked out of 200 candidates and comes back three to five times in its song. Chords come from 43 written progressions.
+- **Sound:** one microphone of each recording, never the sum of both, because they cancel the base tone of some piano notes. Fades differ a lot: the piano loses 12 to 24 dB from the first beat to the second. The bars of a phrase are balanced with these measured fades.
+- **Listen:** `node scripts/steady.mjs [seed] [seconds]` renders the music alone, `node scripts/listening.mjs 5 focus-steady-calm 10` as the app plays it.

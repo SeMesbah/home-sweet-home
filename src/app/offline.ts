@@ -88,7 +88,11 @@ export function startOffline(nook: Nook) {
     });
   }
 
-  const start = () => void register().catch(() => undefined);
+  const start = () => {
+    void register().catch(() => undefined);
+    // The worker stores the sound files after the page, and tries again what failed before.
+    void workers.ready.then(({ active }) => active?.postMessage('keep-sounds'));
+  };
   // After loading, so that the first visit is not slowed down.
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start, { once: true });

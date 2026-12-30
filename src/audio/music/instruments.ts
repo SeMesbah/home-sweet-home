@@ -1,19 +1,18 @@
-/** Instrument notes and a room to play them in, all calculated: no recordings. */
+/** Instrument notes and a room to play them in. All of it is calculated, the recordings are in recorded.ts. */
 import { seededRandom } from '../../core/random';
 import { applyBiquad, highpass, lowpass } from '../filters';
 import { loudness } from '../loudness';
 import { TARGET_LUFS, type StereoLoops } from '../noise';
 import { envelope, filtered, whiteNoise, type Samples } from './grain';
-import { frequencyOf, type Instrument, type Note } from './note';
+import { frequencyOf, type Calculated, type Note, type Recorded } from './note';
+import { isRecorded, RECORDED_RANGE } from './recorded';
 
 /** The music is kept dull, so two thirds of the usual rate hold all of it. */
 export const INSTRUMENT_RATE = 24_000;
 
 interface Voice {
-  /** Pitches that are prepared. Those between are played from the nearest one, a little faster or slower. */
   low: number;
   high: number;
-  every: number;
   /** Strengths of touch, each with a brightness of its own. */
   touches: number;
   seconds: number;
@@ -21,7 +20,12 @@ interface Voice {
   held?: true;
 }
 
-export const INSTRUMENTS: Record<Instrument, Voice> = {
+interface CalculatedVoice extends Voice {
+  /** Half tones between two prepared pitches. Those between are played from the nearest one, a little faster or slower. */
+  every: number;
+}
+
+export const INSTRUMENTS: Record<Calculated, CalculatedVoice> & Record<Recorded, Voice> = {
   piano: { low: 42, high: 82, every: 4, touches: 3, seconds: 4.6 },
   guitar: { low: 42, high: 82, every: 4, touches: 2, seconds: 3.6 },
   vibes: { low: 58, high: 86, every: 4, touches: 2, seconds: 3.4 },
@@ -30,13 +34,36 @@ export const INSTRUMENTS: Record<Instrument, Voice> = {
   pad: { low: 46, high: 76, every: 6, touches: 1, seconds: 8, held: true },
   strings: { low: 38, high: 68, every: 6, touches: 1, seconds: 8, held: true },
   upright: { low: 28, high: 52, every: 4, touches: 3, seconds: 2.4 },
+  // Recorded: the seconds are those of the longest note.
+  grand: { ...RECORDED_RANGE.grand, touches: 3, seconds: 5 },
+  harp: { ...RECORDED_RANGE.harp, touches: 1, seconds: 5 },
+  contrabass: { ...RECORDED_RANGE.contrabass, touches: 1, seconds: 2.5 },
+  cellos: { ...RECORDED_RANGE.cellos, touches: 1, seconds: 6.5 },
+  flute: { ...RECORDED_RANGE.flute, touches: 1, seconds: 6.5 },
 };
 
 /** The sounds of one instrument, first by touch and then by pitch. */
 export type Bank = Samples[][];
 
-/** Which prepared sound plays a note, and how much faster or slower than it was made. */
-export function soundFor({ instrument, midi, touch }: Pick<Note, 'instrument' | 'midi' | 'touch'>) {
+/**
+ * Which prepared sound plays a note, and how much faster or slower than it was made. Recorded notes
+ * lie where they were played, so their pitches must be given, first by touch.
+ */
+export function soundFor(
+  { instrument, midi, touch }: Pick<Note, 'instrument' | 'midi' | 'touch'>,
+  pitches?: readonly (readonly number[])[],
+) {
+  if (pitches) {
+    const which = Math.min(pitches.length - 1, Math.floor(touch * pitches.length));
+    const own = pitches[which] ?? [];
+    let index = 0;
+    own.forEach((pitch, i) => {
+      if (Math.abs(pitch - midi) < Math.abs((own[index] as number) - midi)) index = i;
+    });
+    return { touch: which, index, rate: 2 ** ((midi - (own[index] ?? midi)) / 12) };
+  }
+  if (isRecorded(instrument))
+    throw new Error(`The pitches of the instrument ${instrument} are in its file.`);
   const { low, high, every, touches } = INSTRUMENTS[instrument];
   const last = (high - low) / every;
   const index = Math.min(last, Math.max(0, Math.round((midi - low) / every)));
@@ -95,7 +122,7 @@ type Strike = (
 ) => number;
 
 /** Each fills in the sound of one note, and returns the seconds it takes to rise. */
-const STRIKES: Record<Exclude<Instrument, 'pad' | 'strings'>, Strike> = {
+const STRIKES: Record<Exclude<Calculated, 'pad' | 'strings'>, Strike> = {
   /** Felt between hammer and string. Two strings a hair apart: one sings on when the other is gone. */
   piano(out, hertz, touch, sampleRate, seed) {
     const random = seededRandom(seed);
@@ -221,7 +248,7 @@ function level(samples: Samples, sampleRate: number): Samples {
   return samples;
 }
 
-export function instrumentBank(instrument: Instrument, sampleRate: number): Bank {
+export function instrumentBank(instrument: Calculated, sampleRate: number): Bank {
   const { low, high, every, touches, seconds } = INSTRUMENTS[instrument];
   const pitches = Array.from({ length: (high - low) / every + 1 }, (_, i) => low + i * every);
   return Array.from({ length: touches }, (_, t) =>

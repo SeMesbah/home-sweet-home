@@ -7,21 +7,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { onsetOf, peakOf, pitchOf, readWav } from './wav.mjs';
+import { namedMidi, onsetOf, peakOf, pitchOf, readWav } from './wav.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const folder = join(here, '..', '..', 'tools', 'samples');
 const { libraries } = JSON.parse(await readFile(join(here, 'list.json'), 'utf8'));
 const MOST_CENTS = 40;
-const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-
-/** The MIDI number that the file name means if middle C is called C4. */
-function namedMidi(name) {
-  const found = /_([A-G])(#?)(-?\d)_/.exec(name);
-  if (!found) throw new Error(`No note in the file name: ${name}`);
-  const [, letter, sharp, octave] = found;
-  return 12 * (Number(octave) + 1) + STEPS[letter] + (sharp ? 1 : 0);
-}
 
 const decibels = (value) => 20 * Math.log10(value || 1e-9);
 const loudness = (samples) =>

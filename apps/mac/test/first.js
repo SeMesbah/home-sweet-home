@@ -1,6 +1,15 @@
 /** Long enough to hear the sound first, short enough to end while the window is hidden. */
 const FOCUS_MINUTES = 2;
 let startedAt = 0;
+/** Which files of recorded notes the page got. Without them other instruments would play. */
+const recorded = [];
+const load = window.fetch;
+window.fetch = async (...args) => {
+  const answer = await load(...args);
+  const name = /([a-z]+)-[^/]*\.bin$/.exec(answer.url)?.[1];
+  if (name) recorded.push(`${name} ${answer.status}`);
+  return answer;
+};
 
 async function hideFor(seconds) {
   await ask({ do: 'close' });
@@ -116,6 +125,9 @@ run({
     await until('the settings', () => document.querySelector('.settings-menu'));
     await wait(1);
     await snapshot('3 settings');
+    // The first of the two lists is the sound for focus.
+    await tap('Steady calm', '.choices label');
+    await wait(0.5);
     await tap('Rhythm', '[role="tab"]');
     await tap('Custom', '.choices label');
     const minutes = await until('the minutes', () => document.querySelector('.custom input'));
@@ -137,6 +149,13 @@ run({
     expect(/^0[12]:\d\d Focus$/.test(title), `the window is called ${title}`);
     await wait(2);
     await snapshot('5 focus');
+  },
+  async 'The files of the recorded instruments arrive'() {
+    await until('five files', () => recorded.length >= 5, 40);
+    const names = ['cellos', 'contrabass', 'flute', 'grand', 'harp'];
+    const found = recorded.toSorted().join(', ');
+    expect(found === names.map((name) => `${name} 200`).join(', '), found);
+    return found;
   },
   async 'The sound can be heard'() {
     const began = ear?.context.currentTime ?? 0;

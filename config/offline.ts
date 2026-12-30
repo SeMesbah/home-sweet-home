@@ -1,4 +1,4 @@
-/** Build step for offline use: writes sw.js with the list of files a round needs. */
+/** Build step for offline use: writes sw.js with the lists of files a round needs. */
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
@@ -48,16 +48,23 @@ export function offline({ publicBuild }: { publicBuild: boolean }): Plugin {
       const source = readFileSync(resolve(import.meta.dirname, '../src/offline/sw.js'), 'utf8');
       const hash = createHash('sha256').update(source);
       const files: string[] = [];
+      // The sound files have a list of their own: they are large and are stored after the rest.
+      const sounds: string[] = [];
       for (const file of filesIn(folder)) {
         // .woff is the fallback of browsers that are too old to have a service worker.
         if (skip.has(file) || ['_headers', 'sw.js'].includes(file) || file.endsWith('.woff'))
           continue;
         const url = file === 'index.html' ? '/' : `/${file}`;
         hash.update(url).update(readFileSync(join(folder, file)));
-        files.push(url);
+        (file.endsWith('.bin') ? sounds : files).push(url);
       }
       const version = hash.digest('hex').slice(0, 12);
-      const head = `const VERSION = '${version}';\nconst FILES = ${JSON.stringify(files)};\n`;
+      const head = [
+        `const VERSION = '${version}';`,
+        `const FILES = ${JSON.stringify(files)};`,
+        `const SOUNDS = ${JSON.stringify(sounds)};`,
+        '',
+      ].join('\n');
       writeFileSync(join(folder, 'sw.js'), head + source);
       if (publicBuild) assertNoSpike(folder);
     },

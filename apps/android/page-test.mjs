@@ -49,6 +49,15 @@ try {
   page.on('pageerror', (error) => problems.push(String(error)));
   await page.addInitScript(() => {
     window.told = [];
+    // Which files of recorded notes the page got. Without them other instruments would play.
+    window.recorded = [];
+    const load = window.fetch;
+    window.fetch = async (...args) => {
+      const answer = await load(...args);
+      const name = /([a-z]+)-[^/]*\.bin$/.exec(answer.url)?.[1];
+      if (name) window.recorded.push(`${name} ${answer.status}`);
+      return answer;
+    };
     window.sweetHome = { post: (message) => window.told.push(JSON.parse(message)) };
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (...args) {
@@ -101,14 +110,27 @@ try {
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   console.log('ok  back closes a panel, and says when there is none');
 
+  await button('Settings').click();
+  await page
+    .getByRole('group', { name: 'Sound while you focus' })
+    .getByText('Steady calm', { exact: true })
+    .click();
+  await page.evaluate(() => window.sweetHomeApp.back());
+  await page.getByRole('dialog').waitFor({ state: 'detached' });
   await button('Start focus').click();
   await until('audible', () => window.told.some((m) => m.type === 'audible' && m.on));
   const [session] = await told('session');
   equal(session.session.title, 'Focus');
   ok(session.session.endsAt > Date.now());
+  await until('the recorded notes', () => window.recorded.length === 5);
+  deepEqual((await page.evaluate(() => window.recorded)).sort(), [
+    ...['cellos 200', 'contrabass 200', 'flute 200', 'grand 200', 'harp 200'],
+  ]);
   await page.waitForTimeout(3000);
   ok((await level()) > -50, `only ${await level()} dB`);
-  console.log(`ok  workers and sound, ${Math.round(await level())} dB`);
+  console.log(
+    `ok  workers and "Steady calm" on recorded instruments, ${Math.round(await level())} dB`,
+  );
 
   await page.evaluate(() => window.sweetHomeApp.hold(true));
   await until('suspended', () => window.context.state === 'suspended');

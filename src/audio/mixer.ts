@@ -1,21 +1,22 @@
 /** The sound graph: one fader per layer, each made when first needed and dropped when silent. */
 import { createPlayer } from './music/player';
 import { focusComposer } from './music/focus';
-import { INSTRUMENT_RATE, type Bank } from './music/instruments';
 import type { DrumKit } from './music/drums';
 import { jazzComposer } from './music/jazz';
 import { beatComposer } from './music/lofi';
-import type { Instrument } from './music/note';
+import type { Instrument, Recorded } from './music/note';
 import type { Score } from './music/player';
 import { createPulse } from './music/pulse';
 import { restComposer } from './music/rest';
+import { fetchRecorded, soundLoader } from './music/sounds';
+import { steadyComposer } from './music/steady';
 import { createEndless } from './endless';
 import { PIECE, rateOf } from './nature';
-import { LAYERS, type LayerGains, type LayerId } from './mix';
+import { LAYERS, type LayerGains, type LayerId, type SongKind } from './mix';
 import { NOISE_PIECE, type StereoLoops } from './noise';
 import { synthesizeInWorker, type SynthRequest, type SynthResult } from './synth';
 
-type MusicId = 'focusMusic' | 'restMusic' | 'beats' | 'jazz';
+type MusicId = 'focusMusic' | 'restMusic' | 'beats' | 'jazz' | SongKind;
 
 interface Music {
   score: (seed: number) => Score;
@@ -65,6 +66,14 @@ const MUSIC: Record<MusicId, Music> = {
     room: 0.28,
     ahead: 3,
   },
+  steadyCalm: {
+    score: steadyComposer,
+    instruments: ['grand', 'harp', 'contrabass', 'cellos', 'flute'],
+    trim: 1.11,
+    ceiling: 4000,
+    room: 0.3,
+    ahead: 4,
+  },
 };
 
 interface Voice {
@@ -79,6 +88,7 @@ interface Voice {
 export interface MixerOptions {
   seed: number;
   make?: <T extends SynthResult>(request: SynthRequest) => Promise<T>;
+  load?: (instrument: Recorded) => Promise<ArrayBuffer>;
 }
 
 function toBuffer(context: BaseAudioContext, channels: Float32Array<ArrayBuffer>[], rate: number) {
@@ -88,7 +98,7 @@ function toBuffer(context: BaseAudioContext, channels: Float32Array<ArrayBuffer>
 }
 
 export function createMixer(context: BaseAudioContext, output: AudioNode, options: MixerOptions) {
-  const { seed, make = synthesizeInWorker } = options;
+  const { seed, make = synthesizeInWorker, load = fetchRecorded } = options;
   const cache = new Map<string, Promise<unknown>>();
   const voices = new Map<LayerId, Voice>();
   const pending = new Set<LayerId>();
@@ -107,12 +117,12 @@ export function createMixer(context: BaseAudioContext, output: AudioNode, option
     return ready;
   }
 
-  const instrument = (name: Instrument) =>
-    once(`instrument ${name}`, async () =>
-      (await make<Bank>({ make: 'instrument', instrument: name })).map((pitches) =>
-        pitches.map((samples) => toBuffer(context, [samples], INSTRUMENT_RATE)),
-      ),
-    );
+  const instrument = soundLoader<AudioBuffer>({
+    once,
+    make,
+    load,
+    keep: (samples, rate) => toBuffer(context, [samples], rate),
+  });
   const drums = (kit: NonNullable<Music['drums']>) =>
     once(kit, () => make<DrumKit>({ make: 'drums', kit }));
   const roomSound = () =>

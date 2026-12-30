@@ -9,7 +9,7 @@ const folder = new URL('./fixtures/', import.meta.url);
 const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(name, folder), 'utf8')) as Backup;
 
-const latest = fixture('phase-7c.json');
+const latest = fixture('phase-7d.json');
 const record = latest.settings[0];
 if (!record) throw new Error('no settings in the fixture');
 const keys = Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[];
@@ -70,11 +70,11 @@ describe('settings from another build', () => {
     const mine = { preset: 'custom', noise: 'pink', pulse: true, levels };
     await store({ focusMix: mine });
     const { focusMix } = await db.loadSettings();
-    const kinds = { rainKind: 'rainRoof', fireKind: 'fire' };
+    const kinds = { rainKind: 'rainRoof', fireKind: 'fire', songKind: 'steadyCalm' };
     expect(focusMix).toEqual({
       ...mine,
       ...kinds,
-      levels: { ...levels, beats: 0, snow: 0, jazz: 0 },
+      levels: { ...levels, beats: 0, snow: 0, jazz: 0, songs: 0 },
     });
     await store({ focusMix: { ...mine, fireKind: 'bonfire', levels: { ...levels, beats: 0.5 } } });
     expect((await db.loadSettings()).focusMix).toMatchObject({ fireKind: 'fire', levels: { beats: 0.5 } }); // prettier-ignore

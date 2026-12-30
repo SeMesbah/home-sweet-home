@@ -70,6 +70,7 @@ function SoundPicker<P extends keyof typeof text.presets>(
               value={choice.levels[channel]}
               onChange={(level) => custom({ levels: { ...choice.levels, [channel]: level } })}
             />
+            {channel === 'songs' && <p className="note">{text.songsNote}</p>}
             {channel === 'rain' && (
               <Choices
                 legend={text.rainKind}

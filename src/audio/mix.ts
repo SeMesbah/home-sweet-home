@@ -11,6 +11,7 @@ export const CHANNELS = [
   'music',
   'beats',
   'jazz',
+  'songs',
 ] as const;
 export type Channel = (typeof CHANNELS)[number];
 
@@ -22,6 +23,10 @@ export type RainKind = (typeof RAINS)[number];
 export const FIRES = ['fire', 'fireBig', 'embers'] as const;
 export type FireKind = (typeof FIRES)[number];
 
+/** The kinds of songs, played on recorded instruments. Each is a layer of its own. */
+export const SONGS = ['steadyCalm'] as const;
+export type SongKind = (typeof SONGS)[number];
+
 /**
  * Goes up when presets sound different from before. A sound test compares two sounds, so one that
  * began with an older version is ended instead of mixing its ratings with new ones.
@@ -32,6 +37,7 @@ export interface Mix {
   noise: NoiseKind;
   rainKind: RainKind;
   fireKind: FireKind;
+  songKind: SongKind;
   /** Slider positions from 0 to 1. */
   levels: Record<Channel, number>;
   pulse: boolean;
@@ -41,17 +47,19 @@ export type Mood = 'focus' | 'rest';
 
 export const FOCUS_PRESET_IDS = [
   'rainyLibrary',
+  'steadyCalm',
   'fireside',
   'quietHum',
+  'lightJazz',
   'musicOnly',
   'lofiBeats',
-  'lightJazz',
   'lateNight',
   'quietSnow',
   'silence',
 ] as const;
 export const REST_PRESET_IDS = [
   'birdsStream',
+  'steadyCalm',
   'firesideMusic',
   'lofiBeats',
   'lightJazz',
@@ -62,19 +70,25 @@ export const REST_PRESET_IDS = [
 export type FocusPreset = (typeof FOCUS_PRESET_IDS)[number];
 export type RestPreset = (typeof REST_PRESET_IDS)[number];
 
-type Kinds = Pick<Mix, 'noise' | 'rainKind' | 'fireKind'>;
+type Kinds = Pick<Mix, 'noise' | 'rainKind' | 'fireKind' | 'songKind'>;
 
 export type MixChoice<P extends string = string> = Mix & { preset: P | 'custom' };
 
 /** A mix with these levels. Whatever kind is not named is the usual one. */
 export function mixOf(
   levels: Partial<Record<Channel, number>>,
-  { noise = 'brown', rainKind = 'rainRoof', fireKind = 'fire' }: Partial<Kinds> = {},
+  {
+    noise = 'brown',
+    rainKind = 'rainRoof',
+    fireKind = 'fire',
+    songKind = 'steadyCalm',
+  }: Partial<Kinds> = {},
 ): Mix {
   return {
     noise,
     rainKind,
     fireKind,
+    songKind,
     levels: {
       noise: 0,
       rain: 0,
@@ -85,6 +99,7 @@ export function mixOf(
       music: 0,
       beats: 0,
       jazz: 0,
+      songs: 0,
       ...levels,
     },
     pulse: false,
@@ -94,8 +109,12 @@ export function mixOf(
 /** Quieter than every other preset, because stillness is what falling snow sounds like. */
 const QUIET_SNOW = mixOf({ snow: 0.75 });
 
+/** The water goes on while the songs rest for two minutes. */
+const STEADY_CALM = mixOf({ songs: 1, stream: 0.45 });
+
 export const FOCUS_PRESETS: Record<FocusPreset, Mix> = {
   rainyLibrary: mixOf({ rain: 0.9, fire: 0.45, music: 0.75 }),
+  steadyCalm: STEADY_CALM,
   fireside: mixOf({ fire: 1, music: 0.65 }),
   quietHum: mixOf({ noise: 1 }),
   musicOnly: mixOf({ music: 1 }),
@@ -112,6 +131,7 @@ export const FOCUS_PRESETS: Record<FocusPreset, Mix> = {
 
 export const REST_PRESETS: Record<RestPreset, Mix> = {
   birdsStream: mixOf({ stream: 1, birds: 0.65 }),
+  steadyCalm: STEADY_CALM,
   firesideMusic: mixOf({ fire: 0.75, music: 0.92 }),
   lofiBeats: mixOf({ beats: 1 }),
   lightJazz: mixOf({ jazz: 1 }),
@@ -140,6 +160,7 @@ export const LAYERS = [
   'restMusic',
   'beats',
   'jazz',
+  ...SONGS,
 ] as const;
 export type LayerId = (typeof LAYERS)[number];
 export type LayerGains = Record<LayerId, number>;
@@ -161,6 +182,7 @@ export function layerGains(mix: Mix | null, mood: Mood): LayerGains {
   gains[mood === 'focus' ? 'focusMusic' : 'restMusic'] = levels.music ** 2;
   gains.beats = levels.beats ** 2;
   gains.jazz = levels.jazz ** 2;
+  gains[mix.songKind] = levels.songs ** 2;
   const power = LAYERS.reduce((sum, id) => sum + gains[id] ** 2, 0);
   if (power > 1) for (const id of LAYERS) gains[id] /= Math.sqrt(power);
   return gains;

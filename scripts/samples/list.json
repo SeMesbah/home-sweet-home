@@ -172,6 +172,106 @@
             "path": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G0_v1_rr1.wav",
             "size": 169640
           }
+        ],
+        "flute": [
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav",
+            "size": 2117124
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav",
+            "size": 1942296
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_A5_v1_1.wav",
+            "size": 1457676
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav",
+            "size": 2088144
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav",
+            "size": 2009832
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav",
+            "size": 1930938
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_C6_v1_1.wav",
+            "size": 1260120
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_E3_v1_1.wav",
+            "size": 2802054
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav",
+            "size": 2144718
+          },
+          {
+            "path": "Woodwinds/Flute/susvib/LDFlute_susvib_E5_v1_1.wav",
+            "size": 1586118
+          }
+        ],
+        "cellos": [
+          {
+            "path": "Strings/Cello Section/susvib/susvib_A2_v1_1.wav",
+            "size": 2336738
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_B1_v1_1.wav",
+            "size": 2372492
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_B3_v1_1.wav",
+            "size": 1690082
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_C1_v1_1.wav",
+            "size": 2347376
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_C3_v1_1.wav",
+            "size": 2444174
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
+            "size": 2550956
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_D4_v1_1.wav",
+            "size": 2153228
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_E1_v1_1.wav",
+            "size": 2468348
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_E1_v1_2.wav",
+            "size": 2439512
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_E3_v1_1.wav",
+            "size": 2456672
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_F2_v1_1.wav",
+            "size": 2186012
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_F4_v1_1.wav",
+            "size": 1922948
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_G1_v1_1.wav",
+            "size": 2161700
+          },
+          {
+            "path": "Strings/Cello Section/susvib/susvib_G3_v1_1.wav",
+            "size": 2431598
+          }
         ]
       }
     },

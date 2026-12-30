@@ -9,6 +9,7 @@ import {
   RAINS,
   REST_PRESET_IDS,
   REST_PRESETS,
+  SONGS,
   SOUND_VERSION,
   type Mix,
   type MixChoice,
@@ -28,6 +29,7 @@ const mix = <P extends string>(presets: readonly [P, ...P[]]) =>
     rainKind: z.enum(RAINS).catch('rainRoof'),
     // New with the beats. Settings from before, or from a later build, get today's small hearth.
     fireKind: z.enum(FIRES).catch('fire'),
+    songKind: z.enum(SONGS).catch('steadyCalm'),
     levels: z.object({
       noise: level,
       rain: level,
@@ -39,6 +41,7 @@ const mix = <P extends string>(presets: readonly [P, ...P[]]) =>
       music: level,
       beats: level.catch(0),
       jazz: level.catch(0),
+      songs: level.catch(0),
     }),
     pulse: z.boolean(),
   });

@@ -74,7 +74,7 @@ test('everything works with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Home');
   await tabTo(page, settings.getByRole('radio', { name: 'Rainy library' }));
   await page.keyboard.press('ArrowRight');
-  await expect(settings.getByRole('radio', { name: 'Fireside', exact: true })).toBeChecked();
+  await expect(settings.getByRole('radio', { name: 'Steady calm' }).first()).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(button(page, 'Settings')).toBeFocused();
 });
