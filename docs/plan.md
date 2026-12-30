@@ -541,7 +541,7 @@ Your wish of 30 December 2026: "i love the app, but the music is just okey". You
 - [x] (M) **"Steady calm".** Write `src/audio/music/steady.ts` after the recipe above. One function `phraseAt(time)` gives the start, length and swell of each phrase, so that a test can check it. The stream from `src/audio/nature/stream.ts` plays under it through the preset, not inside the music. _Built. The notes swell by 2 to 3 dB. The echo of the room favours some pitches by up to 5 dB, so what is heard moves by 3 to 4 dB in a usual phrase, about as much as in the piece you chose._
 - [x] (S) **One slider for all new music.** In `src/audio/mix.ts` add one channel `songs` with a kind, like `rain` with `rainKind`: `songKind` is `steadyCalm` now, and `lofiCafe`, `teaHouse`, `magicLibrary`, `flute` later. Each kind is a layer of its own. In `src/data/db.ts` the level falls back to 0 and the kind to `steadyCalm`. Add the preset `steadyCalm` for focus and break (songs 1, stream 0.45), texts in `src/ui/strings.ts`, a fixture `src/data/fixtures/phase-7d.json`. `SOUND_VERSION` stays 3, because no existing sound changes. _Built, with the stream at 0.45, so that the water carries the two minutes without music._
 - [x] (S) **[WARGAME] The file name is not the pitch.** Libraries count octaves differently. `pack.mjs` measures the pitch of every note and stops when it differs from the name by anything but whole octaves plus at most 40 cents. The measured pitch is stored.
-- [ ] (S) **[WARGAME] The files reach every app.** Check that the `.bin` files under `/assets/` are in the list of `config/offline.ts` and in the folders of `apps/windows`, `apps/android` and `apps/mac`, and that each app hands it out with status 200 and type `application/octet-stream`. Each app's own test chooses "Steady calm" and finds that sound was really made.
+- [x] (S) **[WARGAME] The files reach every app.** Check that the `.bin` files under `/assets/` are in the list of `config/offline.ts` and in the folders of `apps/windows`, `apps/android` and `apps/mac`, and that each app hands it out with status 200 and type `application/octet-stream`. Each app's own test chooses "Steady calm" and finds that sound was really made. _Built. The tests of all three apps choose "Steady calm" and get all five files._
 - [x] (S) **[WARGAME] A missing file is not silence.** When a sound file cannot be loaded or has another version, the player uses the calculated instrument (`grand` and `felt` become `piano`, `contrabass` becomes `upright`, `cellos` and `violins` become `strings`, all others `vibes`) and tries again when the music is next started. Vitest: the loader fails, music is still planned. _Built, tested in Vitest and in the page._
 - [x] (S) **[WARGAME] First visit stays quick.** `install` in `src/offline/sw.js` stores all files or none. Give the sound files a list of their own that is stored after the page, one by one, and a failure there does not stop the page from being stored. Because their names carry a hash, a new version of the app takes unchanged sounds from the old store instead of loading 8 MB again. Playwright: one blocked sound file, and the page still opens without internet; a second version loads no sound file twice. _Built, both page tests pass._
 
@@ -563,8 +563,8 @@ Your wish of 30 December 2026: "i love the app, but the music is just okey". You
 
 **Definition of Done:**
 
-- [ ] All tasks checked
-- [ ] Test plan passes
+- [x] All tasks checked
+- [ ] Test plan passes (open: 30 minutes of your own work with it, point 6)
 - [x] You said yes to the piece and to "Steady calm"
 - [x] `docs/development_report.md` and `docs/sound-research.md` updated, version tagged `phase-7d`
 
