@@ -778,3 +778,9 @@ input[type='range']::-moz-range-thumb {
     padding-block: 12px;
   }
 }
+/* Two rows for each list of sounds, so that the sound page fits without scrolling. */
+@container page (max-height: 640px) and (min-width: 701px) {
+  .settings-menu {
+    width: min(960px, 100% - 56px);
+  }
+}

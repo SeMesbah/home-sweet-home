@@ -133,7 +133,7 @@ describe('the sounds of the instruments', () => {
     const sounds = await together(instrument);
     for (const name of RECORDED) expect(sounds[name].plays).toBe(name);
     const heard = started({ notes: sounds }, NOTES);
-    expect(heard.map((h) => h.at)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(heard.map((h) => h.at)).toEqual(NOTES.map((n) => n.time));
     // Each buffer keeps its own rate, and the pitches between the recordings are reached.
     expect(heard.every((h) => h.rate === 32_000 && Math.abs(12 * Math.log2(h.speed)) < 3.6)).toBe(true); // prettier-ignore
     expect((await instrument('piano')).rate).toBe(24_000);
@@ -156,11 +156,13 @@ describe('the sounds of the instruments', () => {
       ['flute', 'vibes'],
       ['felt', 'piano'],
       ['vibraphone', 'vibes'],
+      ['chimes', 'vibes'],
+      ['violins', 'strings'],
     ]);
     expect(started({ notes: sounds }, NOTES)).toHaveLength(NOTES.length);
-    // As one chord: the loop of the strings is played by itself, all others as one sound.
+    // As one chord: the loops of cellos and violins are played by themselves, all others as one sound.
     const chord = NOTES.map((n) => ({ ...n, strike: 1 }));
-    expect(started({ notes: sounds }, chord)).toHaveLength(2);
+    expect(started({ notes: sounds }, chord)).toHaveLength(3);
   }); // prettier-ignore
 
   it('are asked for again after a failure, and only once after that', async () => {

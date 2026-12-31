@@ -26,6 +26,8 @@ export const RECORDED_RANGE: Record<Recorded, { low: number; high: number }> = {
   flute: { low: 60, high: 86 },
   felt: GRAND,
   vibraphone: { low: 57, high: 88 },
+  chimes: { low: 69, high: 96 },
+  violins: { low: 55, high: 86 },
 };
 
 export const isRecorded = (instrument: string): instrument is Recorded =>

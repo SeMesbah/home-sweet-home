@@ -8,6 +8,11 @@ import { openSettings } from './panels.ts';
 const SONGS: [name: string, mix: Mix, files: string[]][] = [
   ['Steady calm', mixOf({ songs: 1 }), ['cellos', 'contrabass', 'flute', 'grand', 'harp']],
   ['Lo-fi café', FOCUS_PRESETS.lofiCafe, ['cafeKit', 'contrabass', 'grand', 'vibraphone']],
+  [
+    'Magical library',
+    FOCUS_PRESETS.magicLibrary,
+    ['cellos', 'chimes', 'contrabass', 'flute', 'grand', 'harp', 'violins'],
+  ],
 ];
 
 async function chooseSong(page: Page, name: string) {
@@ -81,11 +86,11 @@ test('the kind of song can be changed in a mix of one’s own, and is kept', asy
   await focus.getByText('Adjust').click();
   const kinds = focus.getByRole('group', { name: 'Kind of song' });
   await expect(kinds.getByRole('radio', { name: 'Lo-fi café' })).toBeChecked();
-  await kinds.getByText('Steady calm').click();
+  await kinds.getByText('Magical library').click();
   await expect(focus.getByText('Custom', { exact: true })).toBeVisible();
   await page.waitForTimeout(300);
   await page.reload();
   await openSettings(page, 'Sound');
   await focus.getByText('Adjust').click();
-  await expect(kinds.getByRole('radio', { name: 'Steady calm' })).toBeChecked();
+  await expect(kinds.getByRole('radio', { name: 'Magical library' })).toBeChecked();
 });

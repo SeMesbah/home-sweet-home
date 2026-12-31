@@ -42,6 +42,8 @@ export const INSTRUMENTS: Record<Calculated, CalculatedVoice> & Record<Recorded,
   flute: { ...RECORDED_RANGE.flute, touches: 1, seconds: 6.5 },
   felt: { ...RECORDED_RANGE.felt, touches: 3, seconds: 5 },
   vibraphone: { ...RECORDED_RANGE.vibraphone, touches: 1, seconds: 4.5 },
+  chimes: { ...RECORDED_RANGE.chimes, touches: 1, seconds: 4.2 },
+  violins: { ...RECORDED_RANGE.violins, touches: 1, seconds: 6.5 },
 };
 
 /** The sounds of one instrument, first by touch and then by pitch. */

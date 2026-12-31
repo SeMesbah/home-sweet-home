@@ -182,6 +182,17 @@ try {
   expect(await page.evaluate(() => Notification.permission)).not.toBe('granted');
   ok('sweetHome is there, no service worker');
 
+  const everyFile = [
+    'cafeKit',
+    'cellos',
+    'chimes',
+    'contrabass',
+    'flute',
+    'grand',
+    'harp',
+    'vibraphone',
+    'violins',
+  ].map((name) => `${name} 200`);
   await panelButton(page, 'Settings', 'Sound');
   const sounds = page.getByRole('group', { name: 'Sound while you focus' });
   await sounds.getByText('Lo-fi café', { exact: true }).first().click();
@@ -191,6 +202,10 @@ try {
     .toEqual(['cafeKit 200', 'contrabass 200', 'grand 200', 'vibraphone 200']);
   await expect.poll(() => level(page), { timeout: 15_000 }).toBeGreaterThan(-50);
   ok(`"Lo-fi café" can be listened to, sound at ${(await level(page)).toFixed(1)} dB`);
+  await sounds.getByText('Magical library', { exact: true }).first().click();
+  await expect.poll(() => files(page), { timeout: 15_000 }).toEqual(everyFile);
+  await expect.poll(() => level(page), { timeout: 15_000 }).toBeGreaterThan(-50);
+  ok(`"Magical library" can be listened to, sound at ${(await level(page)).toFixed(1)} dB`);
   await sounds.getByText('Steady calm', { exact: true }).first().click();
   await closePanel(page);
   await panelButton(page, 'Settings', 'Rhythm');
@@ -203,13 +218,7 @@ try {
   await logged('session {"title":"Focus"');
   ok('a round starts and the program hears of it');
 
-  await expect
-    .poll(() => files(page), { timeout: 15_000 })
-    .toEqual(
-      ['cafeKit', 'cellos', 'contrabass', 'flute', 'grand', 'harp', 'vibraphone'].map(
-        (name) => `${name} 200`,
-      ),
-    );
+  await expect.poll(() => files(page), { timeout: 15_000 }).toEqual(everyFile);
   await expect.poll(() => level(page), { timeout: 15_000 }).toBeGreaterThan(-50);
   ok(`"Steady calm" on recorded instruments, sound at ${(await level(page)).toFixed(1)} dB`);
 

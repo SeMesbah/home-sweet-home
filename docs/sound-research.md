@@ -93,3 +93,21 @@ The recipe, the sources and the tasks are in Phases 7d and 7e of `docs/plan.md`.
 - What changes is who plays. Every eight bars someone joins or leaves.
 
 **For the next kinds of music:** first the loop and the shared rhythm, then the tune. Measure how often the rhythm returns before the user hears it.
+
+## How the "Magical library" is made
+
+**What the user said (31 December):** all three samples (chimes and harp, strings and flute, quiet piano) are good, combine them into one long version.
+
+**What the sources say.** Only summaries were read, not the full texts. This is about film music, not about calm or focus.
+
+- In fantasy films a move from a major to a minor chord tends to go with wonder ([Patrick 2023](https://theory.esm.rochester.edu/integral/36-2023/patrick/)).
+- Shifts between chords a third apart are described as wonder in film scores ([Dinsfriend, thesis](https://scholarsbank.uoregon.edu/bitstreams/f551273b-5bf6-4964-b917-711f9b5fb009/download)).
+- A harp needs few notes, because its low strings blur ([Harp Spectrum](https://harpspectrum.org/harpworks/composing_for_harp/composing_for_harp.shtml)).
+
+**How it is made**
+
+- One song lasts 5 to 6.5 minutes, in three-four time at 60 to 72 beats a minute, without drums.
+- It has chapters: chimes, strings and piano each lead one, in changing order. The harp leads from one to the next, where the next singer is heard with three notes. At the end all of them play together.
+- One theme goes through all chapters. Two contrasting tunes, each with its own chords, come between.
+- The harp keeps the same two bars of rhythm for the whole song. No two notes half a tone apart sound together for more than 0.4 seconds.
+- **Listen:** `node scripts/library.mjs [seed] [seconds]`. Without seconds it renders one whole song.

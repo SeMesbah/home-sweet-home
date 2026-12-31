@@ -27,6 +27,12 @@ The files in `src/audio/sounds/` are made from single notes of two free librarie
 **`vibraphone.bin`**, from VCSL, folder `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets`:
 `Vibes_soft_A4_v2_rr1_Main.wav`, `Vibes_soft_C3_v2_rr1_Main.wav`, `Vibes_soft_D4_v2_rr1_Main.wav`, `Vibes_soft_E5_v2_rr1_Main.wav`, `Vibes_soft_G3_v2_rr1_Main.wav`
 
+**`chimes.bin`**, from VCSL, folder `Idiophones/Struck Idiophones/Hand Chimes`:
+`sus_C4_r01_main.wav`, `sus_F#4_r01_main.wav`, `sus_C5_r01_main.wav`, `sus_F#5_r01_main.wav`, `sus_C6_r01_main.wav`
+
+**`violins.bin`**, from VSCO 2 CE, folder `Strings/Violin Section/susVib`:
+`VlnEns_susVib_G2_v1.wav`, `VlnEns_susVib_D3_v1.wav`, `VlnEns_susVib_A3_v1.wav`, `VlnEns_susVib_E4_v1.wav`, `VlnEns_susVib_B4_v1.wav`
+
 **`cafeKit.bin`**, from VCSL, three folders:
 
 - `Membranophones/Struck Membranophones/Bass Drum 1`: `BDrumNew_hit_v2_rr1_Sum.wav`, `BDrumNew_hit_v2_rr2_Sum.wav`, `BDrumNew_hit_v3_rr1_Sum.wav`, `BDrumNew_hit_v3_rr2_Sum.wav`, `BDrumNew_hit_v5_rr1_Sum.wav`, `BDrumNew_hit_v5_rr2_Sum.wav`
@@ -42,4 +48,6 @@ By `scripts/samples/pack.mjs`, for every note: one of the two microphones, no ru
 - Harp and bass: hard starts eased. The harp is dulled.
 - Cellos and flute: the slow swelling within a held note is evened out.
 - Vibraphone: dulled. The discs did not turn in the recordings, so it has no tremolo.
+- Chimes: dulled. Chimes and violins sound an octave higher than the names of their files say.
+- Violins: the slow swelling is evened out like that of the cellos.
 - Drums of the café: the highest and the lowest sounds taken away, hard starts eased, cut short. The takes of one stroke are equally loud, the strokes are not.

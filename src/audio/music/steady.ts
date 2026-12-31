@@ -287,8 +287,8 @@ const partsOf = (form: string): Part[] => [
 /* ------------------------------------------------------------------------- writing the parts */
 
 type Role = 'tune' | 'under' | 'left' | 'harp' | 'bass' | 'cellos';
-/** The recorded instruments of this music. The others belong to the lo-fi café. */
-type Player = Exclude<Recorded, 'felt' | 'vibraphone'>;
+/** The recorded instruments of this music. */
+type Player = Extract<Recorded, 'grand' | 'harp' | 'contrabass' | 'cellos' | 'flute'>;
 
 /** A written note. Beats are counted from the start of the song, pitches are where they sound. */
 interface Written {

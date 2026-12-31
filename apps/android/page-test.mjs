@@ -130,6 +130,24 @@ try {
   heard = await loudest();
   ok(heard > -50, `only ${heard} dB`);
   console.log(`ok  "Lo-fi café" can be listened to, ${Math.round(heard)} dB`);
+  await sounds.getByText('Magical library', { exact: true }).first().click();
+  await until('the notes of the library', () => new Set(window.recorded).size === 9);
+  const everyFile = [
+    'cafeKit',
+    'cellos',
+    'chimes',
+    'contrabass',
+    'flute',
+    'grand',
+    'harp',
+    'vibraphone',
+    'violins',
+  ].map((name) => `${name} 200`);
+  deepEqual(await files(), everyFile);
+  await page.waitForTimeout(1500);
+  heard = await loudest();
+  ok(heard > -50, `only ${heard} dB`);
+  console.log(`ok  "Magical library" can be listened to, ${Math.round(heard)} dB`);
   await sounds.getByText('Steady calm', { exact: true }).first().click();
   await page.evaluate(() => window.sweetHomeApp.back());
   await page.getByRole('dialog').waitFor({ state: 'detached' });
@@ -138,13 +156,7 @@ try {
   const [session] = await told('session');
   equal(session.session.title, 'Focus');
   ok(session.session.endsAt > Date.now());
-  await until('the recorded notes', () => new Set(window.recorded).size === 7);
-  deepEqual(
-    await files(),
-    ['cafeKit', 'cellos', 'contrabass', 'flute', 'grand', 'harp', 'vibraphone'].map(
-      (name) => `${name} 200`,
-    ),
-  );
+  deepEqual(await files(), everyFile);
   heard = await loudest();
   ok(heard > -50, `only ${heard} dB`);
   console.log(`ok  workers and "Steady calm" on recorded instruments, ${Math.round(heard)} dB`);

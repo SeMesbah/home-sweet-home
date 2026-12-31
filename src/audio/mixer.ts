@@ -4,6 +4,7 @@ import { cafeComposer } from './music/cafe';
 import { focusComposer } from './music/focus';
 import type { KitName } from './music/drums';
 import { jazzComposer } from './music/jazz';
+import { libraryComposer } from './music/library';
 import { beatComposer } from './music/lofi';
 import type { Instrument } from './music/note';
 import type { Score } from './music/player';
@@ -87,6 +88,14 @@ export const MUSIC: Record<MusicId, Music> = {
     room: 0.3,
     ahead: 3,
     sway: 5,
+  },
+  magicLibrary: {
+    score: libraryComposer,
+    instruments: ['chimes', 'harp', 'flute', 'violins', 'cellos', 'felt', 'contrabass'],
+    trim: 1.29,
+    ceiling: 4500,
+    room: 0.38,
+    ahead: 4,
   },
 };
 

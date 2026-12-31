@@ -97,6 +97,9 @@ describe('the recorded instruments', () => {
   it('and those of the café with its drums into 0.5 MB', () => {
     expect(together(['vibraphone', 'cafeKit'])).toBeLessThan(500_000);
   });
+  it('and the chimes and violins of the library into 0.9 MB', () => {
+    expect(together(['chimes', 'violins'])).toBeLessThan(900_000);
+  });
 
   describe.each(names)('%s', (name) => {
     const { sounds, pitches, rate } = bankOf(name);

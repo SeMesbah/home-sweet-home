@@ -272,6 +272,40 @@
             "path": "Strings/Cello Section/susvib/susvib_G3_v1_1.wav",
             "size": 2431598
           }
+        ],
+        "violins": [
+          {
+            "path": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v1.wav",
+            "size": 2341712
+          },
+          {
+            "path": "Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav",
+            "size": 2061808
+          },
+          {
+            "path": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v1.wav",
+            "size": 1585612
+          },
+          {
+            "path": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav",
+            "size": 1890316
+          },
+          {
+            "path": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav",
+            "size": 2063320
+          },
+          {
+            "path": "Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav",
+            "size": 2315540
+          },
+          {
+            "path": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v1.wav",
+            "size": 2330236
+          },
+          {
+            "path": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav",
+            "size": 2056964
+          }
         ]
       }
     },
@@ -516,6 +550,40 @@
           {
             "path": "Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitO_rr2_Mid.wav",
             "size": 1086072
+          }
+        ],
+        "chimes": [
+          {
+            "path": "Idiophones/Struck Idiophones/Hand Chimes/sus_C4_r01_main.wav",
+            "size": 2177592
+          },
+          {
+            "path": "Idiophones/Struck Idiophones/Hand Chimes/sus_F#4_r01_main.wav",
+            "size": 1218348
+          },
+          {
+            "path": "Idiophones/Struck Idiophones/Hand Chimes/sus_A4_r01_main.wav",
+            "size": 2349762
+          },
+          {
+            "path": "Idiophones/Struck Idiophones/Hand Chimes/sus_C5_r01_main.wav",
+            "size": 1894740
+          },
+          {
+            "path": "Idiophones/Struck Idiophones/Hand Chimes/sus_E5_r01_main.wav",
+            "size": 1359780
+          },
+          {
+            "path": "Idiophones/Struck Idiophones/Hand Chimes/sus_F#5_r01_main.wav",
+            "size": 1531950
+          },
+          {
+            "path": "Idiophones/Struck Idiophones/Hand Chimes/sus_A#5_r01_main.wav",
+            "size": 1083072
+          },
+          {
+            "path": "Idiophones/Struck Idiophones/Hand Chimes/sus_C6_r01_main.wav",
+            "size": 960096
           }
         ]
       }

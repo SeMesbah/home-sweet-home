@@ -1,11 +1,13 @@
 /** Gets the sounds of an instrument ready: calculated, or read from a file of recorded notes. */
 import cafeKit from '../sounds/cafeKit.bin?url';
 import cellos from '../sounds/cellos.bin?url';
+import chimes from '../sounds/chimes.bin?url';
 import contrabass from '../sounds/contrabass.bin?url';
 import flute from '../sounds/flute.bin?url';
 import grand from '../sounds/grand.bin?url';
 import harp from '../sounds/harp.bin?url';
 import vibraphone from '../sounds/vibraphone.bin?url';
+import violins from '../sounds/violins.bin?url';
 import { cafeStandIn, type DrumKit, type Drums, type KitName } from './drums';
 import { INSTRUMENT_RATE, type Bank } from './instruments';
 import type { Calculated, Instrument, Recorded } from './note';
@@ -28,6 +30,8 @@ const FILES: Record<SoundFile, string> = {
   cellos,
   flute,
   vibraphone,
+  chimes,
+  violins,
   cafeKit,
 };
 
@@ -40,6 +44,8 @@ export const STAND_IN: Record<Recorded, Calculated> = {
   flute: 'vibes',
   felt: 'piano',
   vibraphone: 'vibes',
+  chimes: 'vibes',
+  violins: 'strings',
 };
 
 /** After this the music starts without the file. */

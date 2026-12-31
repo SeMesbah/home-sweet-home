@@ -327,4 +327,23 @@ The first of the four kinds of music from the user's examples. They chose a pian
 
 **Not checked yet:** whether the loop becomes boring in half an hour of work, a real phone.
 
-**Next:** "Persian tea house", samples first. With 14 sounds the list needs its two groups, "Music" and "Nature and noise".
+## 31 December 2026: Phase 7e, second part: "Magical library"
+
+The user heard one song in three versions (chimes and harp, strings and flute, quiet piano), liked all of them and asked for one long version. After hearing it they said "Yes, put it in". "Persian tea house" was dropped on the same day, nothing of it was built in.
+
+**What works**
+
+- "Magical library" for focus and for breaks: slow waltzes of 5 to 6.5 minutes at 60 to 72 beats, without drums and without end. Written by `src/audio/music/library.ts`, explained in `docs/sound-research.md`.
+- Chimes, strings and piano each lead a chapter, in changing order. At the end all of them play together.
+- Hand chimes and violins from single recorded notes. Two new files, 0.84 MB together.
+- It is the third "Kind of song" in "Adjust the mix". Settings and backups from before open as they were. An older copy of the app that reads newer settings falls back to its usual sound.
+- On low windows the settings are 80 points wider, so that twelve sounds fit without scrolling at 1280 x 620.
+- The other music is unchanged, so `SOUND_VERSION` stays at 3 and a running sound test goes on.
+
+**Measured in the app, ten seeds:** -22.3 to -23.6 LUFS, peaks at most -7.6 dBFS, no clicks.
+
+**Known limits:** a song is composed in about 0.1 seconds on this computer, in one go. A slow phone may drop a few pictures then. That no melody resembles a known one cannot be proven.
+
+**Not checked yet:** half an hour of work with it, a real phone.
+
+**Next:** "Brown noise and flute", samples first. With it the list gets its two groups, "Music" and "Nature and noise".

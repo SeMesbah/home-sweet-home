@@ -130,6 +130,9 @@ run({
     await tap('Listen', '.listen');
     await until('the four files of the café', () => new Set(recorded).size >= 4, 40);
     await wait(2);
+    await tap('Magical library', '.choices label');
+    await until('the files of the library', () => new Set(recorded).size >= 9, 40);
+    await wait(2);
     await tap('Steady calm', '.choices label');
     await wait(0.5);
     await tap('Rhythm', '[role="tab"]');
@@ -155,8 +158,18 @@ run({
     await snapshot('5 focus');
   },
   async 'The files of the recorded instruments arrive'() {
-    await until('seven files', () => new Set(recorded).size >= 7, 40);
-    const names = ['cafeKit', 'cellos', 'contrabass', 'flute', 'grand', 'harp', 'vibraphone'];
+    await until('nine files', () => new Set(recorded).size >= 9, 40);
+    const names = [
+      'cafeKit',
+      'cellos',
+      'chimes',
+      'contrabass',
+      'flute',
+      'grand',
+      'harp',
+      'vibraphone',
+      'violins',
+    ];
     const found = [...new Set(recorded)].sort().join(', ');
     expect(found === names.map((name) => `${name} 200`).join(', '), found);
     return found;

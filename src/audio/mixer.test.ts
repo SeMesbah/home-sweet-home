@@ -186,7 +186,7 @@ describe('a long day', () => {
 });
 
 describe('songs on recorded instruments', () => {
-  it.each(['steadyCalm', 'lofiCafe'] as const)(
+  it.each(['steadyCalm', 'lofiCafe', 'magicLibrary'] as const)(
     'keep the number of audio nodes low for two hours of %s',
     async (preset) => {
       const audio = context as unknown as BaseAudioContext;

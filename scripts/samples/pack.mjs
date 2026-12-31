@@ -18,6 +18,7 @@ const target = join(root, 'src', 'audio', 'sounds');
 const MOST_BYTES = [
   { names: ['grand', 'harp', 'contrabass', 'cellos', 'flute'], most: 4_000_000 },
   { names: ['vibraphone', 'cafeKit'], most: 500_000 },
+  { names: ['chimes', 'violins'], most: 900_000 },
 ];
 const MOST_CENTS = 40;
 
@@ -27,6 +28,8 @@ const TOUCHES = [0.2, 0.5, 0.8];
 const HARP_TOUCH = 0.45;
 /** How dull the soft mallets of the vibraphone are. */
 const VIBRAPHONE_TOUCH = 0.6;
+/** How dull the chimes are, so that they glow and do not ring for attention. */
+const CHIMES_TOUCH = 0.7;
 /** Seconds for which a flute or a cello can be held, even where it is played faster. */
 const HELD = 5.3;
 
@@ -46,6 +49,9 @@ const TAKEN = {
   flute: ['C3', 'E3', 'A3', 'E4', 'A4', 'E5'],
   // The two lowest bars are left out: the knock of the mallet is louder than their tone.
   vibraphone: ['C3', 'G3', 'D4', 'A4', 'E5'],
+  // Both sound an octave higher than their names say.
+  chimes: ['C4', 'F#4', 'C5', 'F#5', 'C6'],
+  violins: ['G2', 'D3', 'A3', 'E4', 'B4'],
 };
 
 /**
@@ -217,6 +223,8 @@ const MAKERS = {
   cellos: held('cellos'),
   flute: held('flute'),
   vibraphone,
+  chimes: struck('chimes', 4.2, (samples) => dulled(samples, CHIMES_TOUCH)),
+  violins: held('violins'),
   cafeKit,
 };
 
