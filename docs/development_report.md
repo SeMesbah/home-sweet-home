@@ -353,7 +353,7 @@ The user heard one song in three versions (chimes and harp, strings and flute, q
 The user saw the two sitting on the floor in front of the sofa, and found the steam over the mugs too much. They picked the quietest of three drawings.
 
 - The sofa is a little taller and its seat 5 pixels higher (`SOFA.seat` in `base.ts`). The shoes hang free and the front of the sofa shows under them. The cat and the "z" of a sleeper follow the seat.
-- Steam over a mug is three dim pixels that shimmer over the rim (`drawMugSteam`). It still gets dimmer after 2 minutes, goes after 5 and never crosses a face. The boiling kettle keeps its two curls (`drawKettleSteam`).
+- Steam over a mug is three dim pixels that shimmer over the rim (`drawSteam`). It still gets dimmer after 2 minutes, goes after 5 and never crosses a face. The boiling kettle first kept its two curls; the user found those too much as well, so it now has the same breath of steam. Its lid still rattles.
 - The stored pictures were renewed. They differ from the old ones only at the sofa and in the steam.
 
 **Reset.** On the same day the user asked for a button beside Pause that starts the current round over instead of going on to the next part.

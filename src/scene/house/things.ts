@@ -5,7 +5,7 @@
 
 import type { Colour, Picture } from '../pixels/picture';
 import { box, brass, O, rr } from './base';
-import { drawKettleSteam, STEAM_AT } from './steam';
+import { drawSteam, STEAM_AT } from './steam';
 
 /**
  * On the stove. boiling: the lid rattles and the spout steams. lifted: somebody holds it, and only
@@ -29,7 +29,7 @@ export function drawKettle(p: Picture, { boiling = false, lifted = false, step =
   const up = boiling && step % 2 ? 1 : 0;
   p.rect(89, 122 - up, 3, 1, brass[3]);
   if (up) p.rect(88, 122, 5, 1, O);
-  if (boiling) drawKettleSteam(p, STEAM_AT.kettle.x, STEAM_AT.kettle.y, step);
+  if (boiling) drawSteam(p, STEAM_AT.kettle.x, STEAM_AT.kettle.y, step);
 }
 
 /** Where the two gleams are on the record, from its middle, per step. */

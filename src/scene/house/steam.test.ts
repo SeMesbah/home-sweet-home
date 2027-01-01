@@ -8,7 +8,7 @@ import type { Facing, Who } from '../life/picture';
 import { Picture, type Frame } from '../pixels/picture';
 import { SOFA } from './map';
 import { sheet, steamCells, stored } from './living-sheets';
-import { drawMugSteam, STEAM_AT, steamInHand } from './steam';
+import { drawSteam, STEAM_AT, steamInHand } from './steam';
 
 const FRAME = { left: 180, top: 140, width: 120, height: 70 };
 /** Skin, blush, eyes and mouth: what steam must not lie over. */
@@ -22,7 +22,7 @@ function steamOf(frame: Frame, at: { x: number; y: number; lean: number }): numb
   for (const heat of [1, 2] as const) {
     for (const step of [0, 1, 2, 3]) {
       const p = new Picture(frame);
-      drawMugSteam(p, at.x, at.y, step, heat, at.lean);
+      drawSteam(p, at.x, at.y, step, heat, at.lean);
       p.colour.forEach((c, i) => {
         if (c >= 0) painted.add(i);
       });
@@ -33,7 +33,7 @@ function steamOf(frame: Frame, at: { x: number; y: number; lean: number }): numb
 
 describe('the steam', () => {
   it('is pixel for pixel the finished drawing', () => {
-    expect(sheet(steamCells(drawMugSteam)).colour).toEqual(
+    expect(sheet(steamCells(drawSteam)).colour).toEqual(
       stored(new URL('./fixtures/steam.png', import.meta.url)),
     );
   });
@@ -42,7 +42,7 @@ describe('the steam', () => {
     for (const lean of [-6, 0, 6]) {
       const [a, b, c] = [0, 4, 1].map((step) => {
         const p = new Picture({ left: 0, top: 0, width: 24, height: 16 });
-        drawMugSteam(p, 12, 15, step, heat, lean);
+        drawSteam(p, 12, 15, step, heat, lean);
         return p;
       });
       expect(a?.colour).toEqual(b?.colour);
