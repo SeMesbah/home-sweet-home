@@ -204,7 +204,7 @@ for (const width of [1280, 813]) {
   test(`the buttons hide while you work and return, ${width} wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await begin(page);
-    const names = ['Menu', 'Settings', 'Pause', 'Rest now', 'I’m anxious now'];
+    const names = ['Menu', 'Settings', 'Pause', 'Reset', 'Rest now', 'I’m anxious now'];
     const all = async (opacity: number) => {
       for (const name of names) await expect.poll(() => seen(button(page, name))).toBe(opacity);
       expect(await seen(page.getByRole('timer'))).toBe(1);

@@ -67,6 +67,9 @@ function Session({ nook, state }: Props) {
         <button onClick={paused ? nook.resume : nook.pause}>
           {paused ? text.resume : text.pause}
         </button>
+        <button onClick={nook.reset} title={text.resetNote}>
+          {text.reset}
+        </button>
         {offersExtension(state.view) && <button onClick={nook.extend}>{text.extend}</button>}
         <button onClick={nook.skip}>{resting ? text.skipBreak : text.skipFocus}</button>
       </div>

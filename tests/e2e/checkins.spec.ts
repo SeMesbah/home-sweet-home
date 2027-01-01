@@ -324,7 +324,11 @@ test('the check-in works in the floating window without scrolling or taking focu
   await button(page, 'Start focus').click();
   await expect(floating(page)).toContainText('Focus');
   expect(await fits(page)).toBe(true);
-  await page.clock.fastForward('25:00');
+  // near the end there are four buttons
+  await page.clock.fastForward('21:00');
+  await expect(floating(page)).toContainText('5 more minutes');
+  expect(await fits(page)).toBe(true);
+  await page.clock.fastForward('04:00');
   await expect(floating(page)).toContainText('How anxious do you feel?');
   expect(
     await floating(page).evaluate((e) => e.ownerDocument.activeElement === e.ownerDocument.body),

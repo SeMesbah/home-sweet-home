@@ -8,7 +8,7 @@ import { Picture, type Frame } from '../pixels/picture';
 import type { drawCatCorner, drawFishSign } from './cat-corner';
 import { drawCatCushion, drawTableMugs } from './coffee-table';
 import { readPng } from './read-png';
-import type { drawHotSteam } from './steam';
+import type { drawMugSteam } from './steam';
 import {
   drawKettle,
   drawRecord,
@@ -105,7 +105,7 @@ export const cornerCells = (sign: typeof drawFishSign, corner: typeof drawCatCor
 
 export const STEAM_LEANS = [-6, -3, 0, 3, 6] as const;
 
-export const steamCells = (draw: typeof drawHotSteam): Cell[] =>
+export const steamCells = (draw: typeof drawMugSteam): Cell[] =>
   ([2, 1] as const).flatMap((heat) =>
     STEAM_LEANS.flatMap((lean) =>
       [0, 1, 2, 3].map((step) => ({

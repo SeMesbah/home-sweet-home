@@ -4,12 +4,14 @@ import {
   extend,
   pause,
   remainingMs,
+  reset,
   resume,
   skip,
   start,
   stop,
   tick,
   type RunningPhase,
+  type RunningState,
   type TimerConfig,
   type TimerResult,
   type TimerState,
@@ -82,26 +84,27 @@ export function createSession(options: SessionOptions) {
     options.onChange(current, { timer, open });
   }
 
+  /** Ends the open phase, in the log too if it lasted at least so long. */
+  function close(phase: RunningState, endedAt: number, outcome: Outcome, leastMs = 0) {
+    if (!open) return;
+    const pausedMs = open.pausedMs + (open.pausedAt === null ? 0 : endedAt - open.pausedAt);
+    const { startedAt, plannedMs } = open;
+    const actualMs = Math.max(0, endedAt - startedAt - pausedMs);
+    open = null;
+    if (actualMs < leastMs) return;
+    const { phase: type, round } = phase;
+    options.onLog({ type, round, startedAt, endedAt, plannedMs, actualMs, outcome });
+  }
+
   function apply(result: TimerResult, outcome: Outcome, automatic = false) {
     if (result.state === timer) return;
     const before = timer;
     const at = now();
     timer = result.state;
     const started = result.events.find((e) => e.type === 'phaseStarted');
-    if (before.phase !== 'idle' && open && (started || timer.phase === 'idle')) {
+    if (before.phase !== 'idle' && (started || timer.phase === 'idle')) {
       // A phase that ran out ended when it was due, even if the computer noticed later.
-      const endedAt = automatic ? before.phaseEndsAt : at;
-      const pausedMs = open.pausedMs + (open.pausedAt === null ? 0 : endedAt - open.pausedAt);
-      options.onLog({
-        type: before.phase,
-        round: before.round,
-        startedAt: open.startedAt,
-        endedAt,
-        plannedMs: open.plannedMs,
-        actualMs: Math.max(0, endedAt - open.startedAt - pausedMs),
-        outcome,
-      });
-      open = null;
+      close(before, automatic ? before.phaseEndsAt : at, outcome);
     }
     if (started && timer.phase !== 'idle') {
       open = { startedAt: at, plannedMs: timer.phaseEndsAt - at, pausedAt: null, pausedMs: 0 };
@@ -116,6 +119,18 @@ export function createSession(options: SessionOptions) {
     stop: () => apply(stop(), 'stopped'),
     skip: () => apply(skip(timer, config(), now()), 'skipped'),
     extend: () => apply(extend(timer, now()), 'postponed'),
+    /** The current phase from its beginning. What was done of it so far stays in the log. */
+    reset() {
+      if (timer.phase === 'idle') return;
+      const at = now();
+      const { state } = reset(timer, config(), at);
+      // A second press in a row leaves no empty record.
+      close(timer, at, 'stopped', 1000);
+      const pausedAt = timer.pausedRemainingMs === null ? null : at;
+      open = { startedAt: at, plannedMs: remainingMs(state, at), pausedAt, pausedMs: 0 };
+      timer = state;
+      publish();
+    },
     pause() {
       const at = now();
       if (open && open.pausedAt === null) open = { ...open, pausedAt: at };

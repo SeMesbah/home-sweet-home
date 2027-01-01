@@ -51,6 +51,36 @@ test('runs four rounds and a long break by itself', async ({ page }) => {
   await expect(page.getByText('Round 1/4')).toBeVisible();
 });
 
+test('Reset begins the same round again, running or paused', async ({ page }) => {
+  await begin(page);
+  const timer = page.getByRole('timer');
+  await page.clock.fastForward('10:00');
+  await expect(timer).toHaveText(/^1[45]:/);
+  await button(page, 'Reset').click();
+  await expect(timer).toHaveText(/^2[45]:/);
+  await expect(heading(page)).toHaveText('Focus');
+
+  await page.clock.fastForward('10:00');
+  await button(page, 'Pause').click();
+  await button(page, 'Reset').click();
+  await expect(timer).toHaveText('25:00');
+  await expect(heading(page)).toHaveText('Paused');
+  await page.reload();
+  await expect(timer).toHaveText('25:00');
+  await button(page, 'Resume').click();
+  await page.clock.fastForward('25:00');
+  await expect(heading(page)).toHaveText('Break');
+  await expect(page.getByText('Round 1/4')).toBeVisible();
+
+  await page.clock.fastForward('02:00');
+  await button(page, 'Reset').click();
+  await expect(timer).toHaveText(/^0[45]:/);
+  await expect(heading(page)).toHaveText('Break');
+  // The minutes before a reset were worked, but only the whole round counts as one.
+  const menu = await openMenu(page);
+  await expect(menu.getByText('1 focus round, 45 min')).toBeVisible();
+});
+
 test('allows five more minutes twice, then rests', async ({ page }) => {
   await begin(page);
   await page.clock.fastForward('25:00');

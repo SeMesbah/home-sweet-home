@@ -342,6 +342,10 @@ button.calm:hover {
   margin-top: 6px;
   flex-wrap: nowrap;
 }
+/* With "5 more minutes" there are four of them, too many for one line of this window. */
+.floating .session .buttons {
+  flex-wrap: wrap;
+}
 .floating button {
   min-height: 32px;
   padding: 2px 10px;

@@ -127,6 +127,21 @@ export function resume(state: TimerState, now: number): TimerResult {
   return same({ ...state, phaseEndsAt: now + state.pausedRemainingMs, pausedRemainingMs: null });
 }
 
+/**
+ * The same phase of the same round from its beginning. It goes on running, or stays paused. Nothing
+ * starts, so there is no event. A break keeps its uses of "5 more minutes", or the limit would be lost.
+ */
+export function reset(state: TimerState, config: TimerConfig, now: number): TimerResult {
+  if (state.phase === 'idle') return same(state);
+  const length = durationOf(state.phase, config);
+  return same({
+    ...state,
+    phaseEndsAt: now + length,
+    pausedRemainingMs: state.pausedRemainingMs === null ? null : length,
+    extensionsUsed: state.phase === 'focus' ? 0 : state.extensionsUsed,
+  });
+}
+
 export function canExtend(state: TimerState): boolean {
   return (
     state.phase !== 'idle' &&

@@ -24,7 +24,7 @@ import { AMBIENT, drawHouse } from './house';
 import { GROUPS, INDOORS, LightGroups, type Levels } from './lighting';
 import { CLEAR_NIGHT, lookFor, type Look } from './look';
 import { lampsFor, SOFA } from './map';
-import { drawHotSteam, STEAM_AT, steamInHand } from './steam';
+import { drawMugSteam, STEAM_AT, steamInHand } from './steam';
 import { drawClouds } from './wide/open-sky';
 import { drawKettle, drawNotes, drawRecord, drawScreen, drawShootingStar } from './things';
 
@@ -61,7 +61,7 @@ function behindFaces(p: Picture, { x, y }: Place, draw: () => void): void {
 /** Steam over one mug, if it is still warm enough to have any. */
 function steam(p: Picture, cup: CupPicture | undefined, at: Place, loop: number): void {
   const heat = cup?.heat;
-  if (heat) behindFaces(p, at, () => drawHotSteam(p, at.x, at.y, loop, heat, at.lean));
+  if (heat) behindFaces(p, at, () => drawMugSteam(p, at.x, at.y, loop, heat, at.lean));
 }
 
 const cupOf = ({ cups }: LifePicture, who: Who, where: CupPicture['where']) =>
@@ -147,7 +147,7 @@ function drawStanding(p: Picture, life: LifePicture, who: Who, person: PersonPic
   }
   draw();
   if (pose === 'pour' && hold === 'teapot') {
-    drawHotSteam(p, POURING.x, POURING.y, life.loop, 1, POURING.lean);
+    drawMugSteam(p, POURING.x, POURING.y, life.loop, 1, POURING.lean);
   }
   // from behind, the body hides the mug
   if (hold !== 'mug' || facing === 'back') return;

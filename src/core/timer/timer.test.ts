@@ -8,6 +8,7 @@ import {
   extend,
   pause,
   remainingMs,
+  reset,
   resume,
   skip,
   start,
@@ -79,6 +80,21 @@ describe('timer', () => {
     expect(rest.phase).toBe('break');
     expect(canExtend(rest)).toBe(false);
     expect(extend(rest, twice.phaseEndsAt).state).toBe(rest);
+  });
+
+  it('resets the phase to its full length, paused or running', () => {
+    const later = T0 + 20 * 60_000;
+    const extended = extend(begin(), T0).state;
+    const again = reset(extended, c, later);
+    expect(again.events).toEqual([]);
+    expect(again.state).toEqual({ ...begin(), phaseEndsAt: later + c.focusMs });
+    const paused = reset(pause(begin(), T0 + 60_000).state, c, later).state;
+    expect(remainingMs(paused, later + 3_600_000)).toBe(c.focusMs);
+    expect(reset(IDLE, c, later).state).toBe(IDLE);
+    // in a break the two "5 more minutes" do not come back
+    const rest = skip(extended, c, T0).state;
+    expect(reset(rest, c, later).state).toMatchObject({ phase: 'break', extensionsUsed: 1 });
+    expect(remainingMs(reset(rest, c, later).state, later)).toBe(c.breakMs);
   });
 
   it('restores both extensions in the following focus round', () => {

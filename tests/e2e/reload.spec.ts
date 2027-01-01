@@ -68,6 +68,8 @@ test('the open question is there again after a reload, until the break ends', as
   await rate(page, '3');
   await expect(card(page).getByRole('heading', { level: 3 })).not.toHaveText(first);
   const second = await question(page);
+  // The break may begin again, its question stays.
+  await button(page, 'Reset').click();
   await reload(page);
   await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(second);
 

@@ -279,6 +279,12 @@ export function createNook() {
       closeAlert();
     },
     skip: () => session?.skip(),
+    /** The current phase from its beginning, running or paused as it was. */
+    reset() {
+      session?.reset();
+      // The phase has a new start, and an open question belongs to it.
+      keepCheckIn();
+    },
     extend() {
       extending = state.view.timer.phase !== 'focus';
       session?.extend();

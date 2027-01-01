@@ -16,6 +16,8 @@ export const text = {
   start: 'Start focus',
   pause: 'Pause',
   resume: 'Resume',
+  reset: 'Reset',
+  resetNote: 'Start this part again with its full time',
   extend: '5 more minutes',
   skipBreak: 'Skip break',
   skipFocus: 'Rest now',

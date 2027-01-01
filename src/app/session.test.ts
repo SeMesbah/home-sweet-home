@@ -74,6 +74,62 @@ describe('session', () => {
     ]);
   });
 
+  it('resets the current phase, and nothing else', () => {
+    const { session, seen, wait } = setup();
+    session.reset();
+    expect(session.view().timer.phase).toBe('idle');
+    session.start();
+    wait(10 * MIN);
+    session.reset();
+    expect(session.view()).toMatchObject({
+      timer: { phase: 'focus', round: 1, pausedRemainingMs: null },
+      remainingSeconds: 25 * 60,
+      lengthMs: 25 * MIN,
+    });
+    // no bell and no new question, because no phase began
+    expect(seen.phases).toEqual(['focus:button']);
+    wait(25 * MIN);
+    expect(session.view().timer).toMatchObject({ phase: 'break', round: 1 });
+    wait(2 * MIN);
+    session.reset();
+    expect(session.view()).toMatchObject({ timer: { phase: 'break' }, remainingSeconds: 5 * 60 });
+    expect(seen.logs.map((l) => [l.type, l.actualMs / MIN, l.outcome])).toEqual([
+      ['focus', 10, 'stopped'],
+      ['focus', 25, 'completed'],
+      ['break', 2, 'stopped'],
+    ]);
+  });
+
+  it('stays paused after a reset and waits for Resume, also over a reload', () => {
+    const { session, seen, wait } = setup();
+    session.start();
+    wait(10 * MIN);
+    session.pause();
+    wait(3 * MIN);
+    session.reset();
+    wait(7 * MIN);
+    expect(session.view()).toMatchObject({ remainingSeconds: 25 * 60, lengthMs: 25 * MIN });
+    const again = setup(seen.saved);
+    again.clock.t += 60 * MIN;
+    expect(again.session.view().remainingSeconds).toBe(25 * 60);
+    session.resume();
+    wait(25 * MIN);
+    expect(seen.logs).toMatchObject([
+      { actualMs: 10 * MIN, outcome: 'stopped' },
+      { actualMs: 25 * MIN, outcome: 'completed' },
+    ]);
+  });
+
+  it('logs nothing for a second reset in a row', () => {
+    const { session, seen, clock, wait } = setup();
+    session.start();
+    wait(MIN);
+    session.reset();
+    clock.t += 300;
+    session.reset();
+    expect(seen.logs).toHaveLength(1);
+  });
+
   it('ends an interrupted phase at its due time', () => {
     const { session, seen, wait } = setup();
     session.start();

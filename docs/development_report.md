@@ -347,3 +347,18 @@ The user heard one song in three versions (chimes and harp, strings and flute, q
 **Not checked yet:** half an hour of work with it, a real phone.
 
 **Next:** "Brown noise and flute", samples first. With it the list gets its two groups, "Music" and "Nature and noise".
+
+## 1 January 2027: higher on the sofa, and quieter steam
+
+The user saw the two sitting on the floor in front of the sofa, and found the steam over the mugs too much. They picked the quietest of three drawings.
+
+- The sofa is a little taller and its seat 5 pixels higher (`SOFA.seat` in `base.ts`). The shoes hang free and the front of the sofa shows under them. The cat and the "z" of a sleeper follow the seat.
+- Steam over a mug is three dim pixels that shimmer over the rim (`drawMugSteam`). It still gets dimmer after 2 minutes, goes after 5 and never crosses a face. The boiling kettle keeps its two curls (`drawKettleSteam`).
+- The stored pictures were renewed. They differ from the old ones only at the sofa and in the steam.
+
+**Reset.** On the same day the user asked for a button beside Pause that starts the current round over instead of going on to the next part.
+
+- "Reset" gives the current focus or break its full time again, in the same round (`reset` in `src/core/timer/timer.ts`). A running timer goes on running, a paused one waits for "Resume".
+- No bell rings and no new question comes, because no part begins. An open check-in stays open, also over a reload.
+- The minutes before the reset stay in the log as `stopped`. They count as focus minutes, but not as a finished round.
+- It is in the page and in the floating window, whose buttons may now take two lines.

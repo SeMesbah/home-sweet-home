@@ -72,6 +72,9 @@ export function TimerBar({ nook, state, tall, behindPanel, calmButtons }: TimerB
             <button onClick={paused ? nook.resume : nook.pause}>
               {paused ? text.resume : text.pause}
             </button>
+            <button onClick={nook.reset} title={text.resetNote}>
+              {text.reset}
+            </button>
             <button onClick={nook.skip}>
               {timer.phase === 'focus' ? text.skipFocus : text.skipBreak}
             </button>

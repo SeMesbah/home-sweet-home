@@ -1,4 +1,7 @@
-/** Red sofa and rug. The seat is 13 above the feet line, so feet rest on the back of the rug. */
+/**
+ * Red sofa and rug. The seat is so high that the feet of the two hang free: the front of the sofa
+ * shows under their shoes, and one sees that they sit on it and not on the floor.
+ */
 
 import type { Picture } from '../pixels/picture';
 import { box, brass, O, pick, ROOMS, rr, shadow, SOFA, wine, type Colours5 } from './base';
@@ -20,11 +23,11 @@ export function drawSofa(p: Picture): void {
   }
   shadow(p, cx, back + 1, w / 2 + 2, 2.5, 0.55);
   // back with buttons
-  box(p, x + 5, 171, w - 10, 26, vel[2], 8);
-  rr(p, x + 9, 172, w - 18, 3, vel[3], 1);
+  box(p, x + 5, 168, w - 10, 26, vel[2], 8);
+  rr(p, x + 9, 169, w - 18, 3, vel[3], 1);
   for (let i = x + 13; i < x + w - 10; i += 9) {
-    for (const y of [179, 187]) {
-      const a = i + (y === 187 ? 4 : 0);
+    for (const y of [176, 184]) {
+      const a = i + (y === 184 ? 4 : 0);
       if (a > x + w - 12) continue;
       p.px(a, y, vel[0]);
       p.px(a, y - 1, vel[3]);
@@ -33,25 +36,28 @@ export function drawSofa(p: Picture): void {
     }
   }
   // seat
-  box(p, x + 4, seat - 3, w - 8, 10, vel[1], 2);
-  rr(p, x + 5, seat - 3, w - 10, 5, vel[3], 2);
+  box(p, x + 4, seat - 3, w - 8, back - seat + 2, vel[1], 2);
+  rr(p, x + 5, seat - 3, w - 10, 7, vel[3], 2);
+  // the edge where the cushions lie on the frame
+  p.rect(x + 6, seat + 4, w - 12, 1, vel[0]);
+  p.rect(x + 5, seat + 5, w - 10, 3, vel[2]);
   p.rect(x + 9, seat - 3, w - 18, 1, vel[4]);
-  p.rect(cx, seat - 2, 1, 4, vel[1]);
+  p.rect(cx, seat - 2, 1, 6, vel[1]);
   for (let i = x + 7; i < x + w - 5; i += 4) p.px(i, back - 2, brass[3]);
   // arms
   for (const a of [x, x + w - 12]) {
-    box(p, a, 185, 12, 19, vel[2], 5);
-    rr(p, a + 1, 186, 10, 6, vel[3], 3);
-    p.rect(a + 3, 187, 5, 1, vel[4]);
-    p.ellipse(a + 5.5, 196.5, 2.6, 2.6, vel[1]);
-    p.rect(a + 5, 196, 2, 2, brass[3]);
+    box(p, a, 181, 12, 23, vel[2], 5);
+    rr(p, a + 1, 182, 10, 6, vel[3], 3);
+    p.rect(a + 3, 183, 5, 1, vel[4]);
+    p.ellipse(a + 5.5, 194.5, 2.6, 2.6, vel[1]);
+    p.rect(a + 5, 194, 2, 2, brass[3]);
   }
   for (const a of [x + 2, x + w - 6]) box(p, a, back, 4, 1, brass[2], 0);
   // knitted blanket over the left end of the back
   const knit = [0xcf9a3c, 0xcf9a3c, 0xe8d8b0, 0x3f7a70];
-  for (let y = 170; y < 184; y++) {
+  for (let y = 167; y < 181; y++) {
     for (let i = x + 6; i < x + 15; i++) {
-      if (y < 182 || i % 2) p.px(i, y, pick(knit, Math.floor((y + (i % 2)) / 3) % 4));
+      if (y < 179 || i % 2) p.px(i, y, pick(knit, Math.floor((y + 3 + (i % 2)) / 3) % 4));
     }
   }
 }
